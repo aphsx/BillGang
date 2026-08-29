@@ -1,0 +1,76 @@
+export type User = {
+  id: string;
+  email: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  promptpay_number: string | null;
+  created_at?: string;
+};
+
+export type Bill = {
+  id: string;
+  name: string;
+  date: string;
+  created_by: string;
+  paid_by: string | null;
+  status: string;
+  receipt_image_url?: string | null;
+  service_charge_pct: number;
+  vat_pct: number;
+  invite_code?: string | null;
+  created_at?: string;
+  member_count?: number;
+};
+
+export type BillItem = {
+  id: string;
+  bill_id: string;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  created_at?: string;
+  item_assigns?: { id?: string; user_id: string }[];
+};
+
+export type Member = {
+  bill_id: string;
+  user_id: string;
+  role: string;
+  joined_at?: string;
+  user: User;
+};
+
+export type BillDetails = {
+  bill: Bill;
+  items: BillItem[];
+  members: Member[];
+  assigns: { id?: string; bill_item_id?: string; item_id?: string; user_id: string }[];
+};
+
+export type Transfer = {
+  from_user_id: string;
+  to_user_id: string;
+  amount: number;
+};
+
+export type DebtSummary = {
+  per_person: Record<string, { subtotal: number; owed: number; balance: number }>;
+  transfers: Transfer[];
+  bill: Bill;
+};
+
+export type Payment = {
+  id: string;
+  bill_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  amount: number;
+  status: string;
+  slip_url?: string | null;
+  created_at?: string;
+  from_user?: User;
+  to_user?: User;
+};
+
+export type ApiUserResponse = { token: string; user: User };
+export type ApiError = { message?: string };

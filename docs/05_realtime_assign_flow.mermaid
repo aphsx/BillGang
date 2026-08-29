@@ -1,0 +1,54 @@
+sequenceDiagram
+    participant UA as User A (Flutter)
+    participant WS as ElysiaJS WebSocket
+    participant DB as Neon DB
+    participant UB as User B (Flutter)
+
+    Note over UA,UB: ── Both users connect to same bill room ──
+
+    UA->>WS: WS connect /ws/bills/:id
+    WS->>WS: subscribe room "bill:id"
+    WS-->>UA: connected ✓
+
+    UB->>WS: WS connect /ws/bills/:id
+    WS->>WS: subscribe room "bill:id"
+    WS-->>UB: connected ✓
+
+    Note over UA,UB: ── User A adds a new item ──
+
+    UA->>UA: optimistic update (show item immediately)
+    UA->>API: POST /bills/:id/items {name:"ผัดไทย", unit_price:150}
+    API->>DB: INSERT bill_items
+    DB-->>API: item {id, name, unit_price}
+    API-->>UA: confirmed
+    API->>WS: Broadcast {type:"item_added", item}
+    WS-->>UB: {type:"item_added", item}
+    UB->>UB: item appears in list live
+
+    Note over UA,UB: ── Both assign themselves simultaneously ──
+
+    UA->>API: POST /bills/:id/items/:itemId/assign {user_id:A}
+    UB->>API: POST /bills/:id/items/:itemId/assign {user_id:B}
+
+    API->>DB: INSERT item_assigns {item_id, user_id:A}
+    API->>DB: INSERT item_assigns {item_id, user_id:B}
+
+    API->>WS: Broadcast {type:"item_assigned", assign:A}
+    API->>WS: Broadcast {type:"item_assigned", assign:B}
+
+    WS-->>UA: {type:"item_assigned", assign:A}
+    WS-->>UB: {type:"item_assigned", assign:A}
+    WS-->>UA: {type:"item_assigned", assign:B}
+    WS-->>UB: {type:"item_assigned", assign:B}
+
+    Note over UA,UB: Both see both avatars on the item live
+
+    Note over UA,UB: ── User A disconnects (e.g. goes background) ──
+
+    UA->>WS: disconnect
+    WS->>WS: unsubscribe room "bill:id"
+    UA->>UA: auto-reconnect after 2s (retry logic)
+    UA->>WS: WS connect /ws/bills/:id
+    WS->>DB: SELECT current bill state
+    DB-->>WS: latest items + assigns
+    WS-->>UA: {type:"sync", items, assigns} ← full state resync

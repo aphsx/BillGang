@@ -1,0 +1,159 @@
+import type {
+  ApiUserResponse,
+  BillDetails,
+  BillItem,
+  DebtSummary,
+  Payment,
+  User,
+} from "@/lib/types";
+
+const API_BASE = "/api";
+
+export function getToken() {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem("billgang_token");
+}
+
+export function saveToken(token: string) {
+  window.localStorage.setItem("billgang_token", token);
+}
+
+export function clearToken() {
+  window.localStorage.removeItem("billgang_token");
+}
+
+async function request<T>(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+    cache: "no-store",
+  });
+  const body = (await response.json().catch(() => ({}))) as T & { message?: string };
+  if (!response.ok) throw new Error(body.message || `Request failed (${response.status})`);
+  return body;
+}
+
+export const api = {
+  login: (email: string, password: string) =>
+    request<ApiUserResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  register: (data: {
+    email: string;
+    password: string;
+    password_confirm: string;
+    display_name: string;
+    promptpay_number: string;
+  }) =>
+    request<ApiUserResponse>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  me: () => request<ApiUserResponse>("/auth/me"),
+  updateProfile: (data: FormData | Partial<User>) =>
+    request<ApiUserResponse>("/auth/profile", {
+      method: "PUT",
+      body: data instanceof FormData ? data : JSON.stringify(data),
+    }),
+  bills: () => request<{ bills: import("@/lib/types").Bill[] }>("/bills"),
+  bill: (id: string) => request<BillDetails>(`/bills/${id}`),
+  createBill: (data: {
+    name: string;
+    date: string;
+    vat_pct: number;
+    service_charge_pct: number;
+  }) =>
+    request<{ bill: import("@/lib/types").Bill }>("/bills", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  deleteBill: (id: string) => request<{ message: string }>(`/bills/${id}`, { method: "DELETE" }),
+  addItem: (billId: string, data: { name: string; quantity: number; unit_price: number }) =>
+    request<{ items: BillItem[] }>(`/bills/${billId}/items`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateItem: (billId: string, itemId: string, data: Partial<BillItem>) =>
+    request<{ item: BillItem }>(`/bills/${billId}/items/${itemId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  deleteItem: (billId: string, itemId: string) =>
+    request<{ message: string }>(`/bills/${billId}/items/${itemId}`, { method: "DELETE" }),
+  assign: (billId: string, itemId: string, userId: string) =>
+    request<{ message: string }>(`/bills/${billId}/items/${itemId}/assign`, {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    }),
+  unassign: (billId: string, itemId: string, userId: string) =>
+    request<{ message: string }>(`/bills/${billId}/items/${itemId}/assign/${userId}`, {
+      method: "DELETE",
+    }),
+  invite: (billId: string) =>
+    request<{ invite_code: string; deep_link: string }>(`/bills/${billId}/invite`, {
+      method: "POST",
+    }),
+  join: (code: string) => request<BillDetails>(`/bills/join/${code}`, { method: "POST" }),
+  debts: (billId: string) => request<DebtSummary>(`/bills/${billId}/debts`),
+  payer: (billId: string, paid_by: string) =>
+    request<{ bill: import("@/lib/types").Bill }>(`/bills/${billId}/payer`, {
+      method: "PATCH",
+      body: JSON.stringify({ paid_by }),
+    }),
+  ocr: (billId: string, input: string | File) => {
+    if (input instanceof File) {
+      const form = new FormData();
+      form.append("image", input);
+      return request<{ items: { name: string; quantity: number; unit_price: number }[] }>(
+        `/bills/${billId}/ocr`,
+        { method: "POST", body: form },
+      );
+    }
+    return request<{ items: { name: string; quantity: number; unit_price: number }[] }>(
+      `/bills/${billId}/ocr`,
+      { method: "POST", body: JSON.stringify({ raw_text: input }) },
+    );
+  },
+  payments: (billId: string) => request<{ payments: Payment[] }>(`/payments?bill_id=${billId}`),
+  createPayment: (data: {
+    bill_id: string;
+    from_user_id: string;
+    to_user_id: string;
+    amount: number;
+  }) =>
+    request<{ payment: Payment; qr_data: string; to_user: User }>("/payments", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  confirmPayment: (paymentId: string, slip: File) => {
+    const form = new FormData();
+    form.append("slip", slip);
+    return request<{ payment: Payment; bill_settled: boolean }>(`/payments/${paymentId}/confirm`, {
+      method: "PUT",
+      body: form,
+    });
+  },
+  stats: () =>
+    request<{
+      total_paid: number;
+      total_received: number;
+      bills_count: number;
+      bills_owned: number;
+    }>("/users/me/stats"),
+};
+
+export function money(value: number) {
+  return new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(value);
+}
+
+export function shortDate(value: string) {
+  return new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric" }).format(
+    new Date(value),
+  );
+}
