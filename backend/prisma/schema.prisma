@@ -23,7 +23,7 @@ generator prismabox {
 model Users {
   id               String   @id @default(uuid()) @db.Uuid
   email            String   @unique @db.VarChar(255)
-  password_hash    String   @db.VarChar(255)
+  password_hash    String?  @db.VarChar(255)
   display_name     String?  @db.VarChar(255)
   avatar_url       String?  @db.Text
   promptpay_number String?  @db.VarChar(50)
@@ -35,9 +35,24 @@ model Users {
   item_assigns      ItemAssigns[]
   payments_sent     Payments[]    @relation("PaymentFromUser")
   payments_received Payments[]    @relation("PaymentToUser")
+  auth_accounts     AuthAccounts[]
   stats             UserStats?
 
   @@map("users")
+}
+
+model AuthAccounts {
+  id                  String   @id @default(uuid()) @db.Uuid
+  user_id             String   @db.Uuid
+  provider            String   @db.VarChar(50)
+  provider_account_id String   @db.VarChar(255)
+  created_at          DateTime @default(now()) @db.Timestamp(6)
+
+  user Users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([provider, provider_account_id])
+  @@index([user_id])
+  @@map("auth_accounts")
 }
 
 model Bills {

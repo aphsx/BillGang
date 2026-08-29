@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
 import { AuthModel } from "./model";
-import { AuthService } from "./service";
+import { AuthService, GoogleAuthError } from "./service";
 import { authPlugin } from "../utils/auth";
 import { uploadImage } from "../utils/storage";
 
@@ -37,6 +37,33 @@ export const AuthModule = new Elysia({ prefix: "/auth" })
         400: "auth.error",
         409: "auth.error",
         500: "auth.error",
+      },
+    },
+  )
+
+  .post(
+    "/google",
+    async ({ body, jwt, set }) => {
+      try {
+        const user = await AuthService.loginWithGoogle(body.id_token);
+        const token = await jwt.sign({ sub: user.id });
+        return { token, user };
+      } catch (err) {
+        if (err instanceof GoogleAuthError) {
+          set.status = err.status;
+          return { message: err.message };
+        }
+        set.status = 500;
+        return { message: "Google sign-in failed" };
+      }
+    },
+    {
+      body: "auth.google.request",
+      response: {
+        200: "auth.response",
+        401: "auth.error",
+        500: "auth.error",
+        503: "auth.error",
       },
     },
   )

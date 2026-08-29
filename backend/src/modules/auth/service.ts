@@ -1,7 +1,52 @@
+import { OAuth2Client } from "google-auth-library";
 import { prisma } from "../../db";
+
+const GOOGLE_PROVIDER = "google";
+const GOOGLE_ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
+const googleClient = new OAuth2Client();
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
+}
+
+export class GoogleAuthError extends Error {
+  constructor(
+    message: string,
+    public readonly status: 401 | 503 = 401,
+  ) {
+    super(message);
+  }
+}
+
+async function verifyGoogleToken(idToken: string) {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) {
+    throw new GoogleAuthError("Google Sign-In is not configured", 503);
+  }
+
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken,
+      audience: clientId,
+    });
+    const payload = ticket.getPayload();
+
+    if (
+      !payload ||
+      !payload.sub ||
+      !payload.email ||
+      payload.email_verified !== true ||
+      !payload.iss ||
+      !GOOGLE_ISSUERS.has(payload.iss)
+    ) {
+      throw new Error("Invalid Google claims");
+    }
+
+    return payload;
+  } catch (error) {
+    if (error instanceof GoogleAuthError) throw error;
+    throw new GoogleAuthError("Invalid Google credential");
+  }
 }
 
 export class AuthService {
@@ -53,10 +98,57 @@ export class AuthService {
     const user = await prisma.users.findUnique({
       where: { email: normalizeEmail(data.email) },
     });
-    if (!user) return null;
+    if (!user?.password_hash) return null;
     const valid = await Bun.password.verify(data.password, user.password_hash);
     if (!valid) return null;
     const { password_hash, ...safeUser } = user;
+    return safeUser;
+  }
+
+  static async loginWithGoogle(idToken: string) {
+    const payload = await verifyGoogleToken(idToken);
+    const email = normalizeEmail(payload.email!);
+    const providerAccountId = payload.sub!;
+
+    const user = await prisma.$transaction(async (tx) => {
+      const linkedAccount = await tx.authAccounts.findUnique({
+        where: {
+          provider_provider_account_id: {
+            provider: GOOGLE_PROVIDER,
+            provider_account_id: providerAccountId,
+          },
+        },
+        include: { user: true },
+      });
+      if (linkedAccount) return linkedAccount.user;
+
+      const existingUser = await tx.users.findUnique({ where: { email } });
+      const localUser = existingUser ?? await tx.users.create({
+        data: {
+          email,
+          password_hash: null,
+          display_name: payload.name?.trim() || email.split("@")[0],
+          avatar_url: payload.picture ?? null,
+        },
+      });
+
+      await tx.authAccounts.create({
+        data: {
+          user_id: localUser.id,
+          provider: GOOGLE_PROVIDER,
+          provider_account_id: providerAccountId,
+        },
+      });
+      await tx.userStats.upsert({
+        where: { user_id: localUser.id },
+        update: { updated_at: new Date() },
+        create: { user_id: localUser.id },
+      });
+
+      return localUser;
+    });
+
+    const { password_hash: _passwordHash, ...safeUser } = user;
     return safeUser;
   }
 

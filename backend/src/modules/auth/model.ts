@@ -18,6 +18,10 @@ const LoginPayload = t.Object({
   password: Password,
 });
 
+const GoogleLoginPayload = t.Object({
+  id_token: t.String({ minLength: 1 }),
+});
+
 const AuthResponse = t.Object({
   token: t.String(),
   user: t.Omit(UsersPlain, ["password_hash"]),
@@ -35,6 +39,7 @@ const ErrorResponse = t.Object({ message: t.String() });
 export const AuthModel = new Elysia({ name: "Model.Auth" }).model({
   "auth.register.request": RegisterPayload,
   "auth.login.request": LoginPayload,
+  "auth.google.request": GoogleLoginPayload,
   "auth.profile.update.request": ProfileUpdatePayload,
   "auth.response": AuthResponse,
   "auth.error": ErrorResponse,
