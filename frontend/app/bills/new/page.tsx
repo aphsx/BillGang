@@ -16,8 +16,6 @@ function NewBillForm() {
   const [saving, setSaving] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState("");
-  const [scanProcessing, setScanProcessing] = useState(false);
-  const [scanBillId, setScanBillId] = useState<string | null>(null);
   const update = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setError(""); setSaving(true);
@@ -42,7 +40,8 @@ function NewBillForm() {
   }
 
   async function scanAndCreate(file: File) {
-    setScanProcessing(true); setSaving(true); setError("");
+    setSaving(true); setError("");
+    let createdBillId: string | null = null;
     try {
       const result = await api.createBill({
         name: "Scanned receipt",
@@ -50,7 +49,8 @@ function NewBillForm() {
         service_charge_pct: 0,
         vat_pct: 0,
       });
-      setScanBillId(result.bill.id);
+      createdBillId = result.bill.id;
+      router.push(`/bills/${createdBillId}/items?ocr=processing`);
       const ocrResult = await api.ocr(result.bill.id, file);
       await api.updateBill(result.bill.id, {
         name: ocrResult.store_name?.trim() || "Scanned receipt",
@@ -60,19 +60,21 @@ function NewBillForm() {
       });
       if (ocrResult.items.length === 0) throw new Error("No items were detected. You can add them manually.");
       await api.addItem(result.bill.id, { items: ocrResult.items });
-      router.push(`/bills/${result.bill.id}/items`);
+      router.replace(`/bills/${result.bill.id}/items?ocr=done`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not scan receipt");
+      if (createdBillId) {
+        router.replace(`/bills/${createdBillId}/items?ocr=failed`);
+      } else {
+        setError(err instanceof Error ? err.message : "Could not scan receipt");
+      }
     } finally {
       setSaving(false);
-      setScanProcessing(false);
     }
   }
 
   function openCamera() {
     setError("");
     setCameraError("");
-    setScanBillId(null);
     setCameraOpen(true);
   }
 
@@ -100,14 +102,6 @@ function NewBillForm() {
     </div>
   </main>;
 
-  if (scanProcessing) return <main className="fixed inset-0 z-50 grid place-items-center bg-black px-8 text-center text-white">
-    <div>
-      <span className="mx-auto mb-5 grid h-16 w-16 animate-pulse place-items-center rounded-full bg-white/15"><Camera size={30} /></span>
-      <h1 className="text-2xl font-bold">Reading receipt...</h1>
-      <p className="mt-3 text-sm text-white/70">Detecting store name, date, VAT, service charge, and items automatically.</p>
-    </div>
-  </main>;
-
   return <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
     <ScreenAppBar title="Create Bill" />
     <section className="pt-4 text-center">
@@ -125,7 +119,6 @@ function NewBillForm() {
         <span className="min-w-0 flex-1"><strong className="block">Scan a receipt</strong><span className="mt-1 block text-xs text-muted">Take a photo or choose one from your album.</span></span>
         <Button type="button" variant="ghost" className="min-h-10 px-3" loading={saving} onClick={openCamera}>Scan</Button>
       </div>
-      {scanBillId && <Button type="button" variant="ghost" className="mb-5 min-h-12 w-full" disabled={saving} onClick={() => router.push(`/bills/${scanBillId}/items`)}>Continue to add items manually</Button>}
       <h2 className="mb-4">Create manually</h2>
       <form onSubmit={submit}>
         <div className="mb-4 grid gap-1.5"><label className="text-xs font-bold text-muted" htmlFor="name">Bill Name</label><Input id="name" data-testid="bill-name" required value={form.name} onChange={update("name")} placeholder="Dinner at Joe's" /></div>
