@@ -109,20 +109,10 @@ function ItemsPageContent() {
         <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> {ocrState === "failed" ? "Retry Scan" : "Scan Receipt"}</Link>
       </div>}
       {error && <ErrorMessage>{error}</ErrorMessage>}
-      {waitingForOcr ? (
-        <div className="rounded-2xl border border-dashed border-blue/35 bg-indigo-50 p-10 text-center">
-          <span className="mx-auto mb-4 grid h-14 w-14 animate-pulse place-items-center rounded-full bg-soft text-blue"><ScanLine size={28} /></span>
-          <h2>Reading receipt...</h2>
-          <p className="mt-2 text-sm text-muted">Your detected items will appear here automatically.</p>
-          <div className="mx-auto mt-6 grid max-w-xs gap-2 text-left">
-            {OCR_LOADING_STEPS.map((step, index) => (
-              <div className={`rounded-xl px-3 py-2 text-sm transition-colors ${index === ocrStep ? "bg-white font-bold text-blue shadow-sm" : "text-muted"}`} key={step}>
-                <span className="mr-2 inline-block w-4 text-center">{index === ocrStep ? "•" : "○"}</span>{step}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
+      {waitingForOcr ? <div className="grid gap-3 opacity-30" aria-hidden="true">
+        <div className="h-24 rounded-2xl border border-line bg-white" />
+        <div className="h-24 rounded-2xl border border-line bg-white" />
+      </div> : (
         <div className="grid gap-3">
           {details.items.length === 0 ? <div className="p-12 px-5 text-center"><ReceiptIcon /><h3>No items yet</h3><p className="mb-6 text-muted">Add items below or scan a receipt.</p><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> Scan Receipt</Link></div> : details.items.map((item) => <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border border-line bg-white p-4" key={item.id}><div className="min-w-0 break-words"><strong>{item.name}</strong><div className="text-muted">x{item.quantity} · {money(item.unit_price)}</div></div><div className="text-right font-bold">{money(item.quantity * item.unit_price)}</div><div className="col-span-2 flex items-center justify-end gap-1.5"><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, Math.max(1, item.quantity - 1))}><Minus size={15} /></button><span>{item.quantity}</span><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, item.quantity + 1)}><Plus size={15} /></button><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void remove(item)}><Trash2 size={15} /></button></div></div>)}
         </div>
@@ -143,6 +133,20 @@ function ItemsPageContent() {
         <Button type="submit" className="min-h-14 w-full" data-testid="add-item" loading={saving}><Plus size={17} /> Add Item</Button>
       </form>
     </section>}
+    {waitingForOcr && <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 px-5" role="alertdialog" aria-modal="true" aria-labelledby="ocr-loading-title">
+      <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+        <span className="mx-auto mb-5 grid h-16 w-16 animate-pulse place-items-center rounded-full bg-soft text-blue"><ScanLine size={30} /></span>
+        <h2 id="ocr-loading-title">Reading receipt...</h2>
+        <p className="mt-2 text-sm text-muted">Items will appear here automatically.</p>
+        <div className="mt-6 grid gap-2 text-left">
+          {OCR_LOADING_STEPS.map((step, index) => (
+            <div className={`rounded-xl px-3 py-2 text-sm transition-colors ${index === ocrStep ? "bg-indigo-50 font-bold text-blue" : "text-muted"}`} key={step}>
+              <span className="mr-2 inline-block w-4 text-center">{index === ocrStep ? "•" : "○"}</span>{step}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>}
   </main>;
 }
 function ReceiptIcon() { return <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue"><Receipt size={26} /></div>; }
