@@ -44,6 +44,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
+  googleLogin: (idToken: string) =>
+    request<ApiUserResponse>("/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ id_token: idToken }),
+    }),
   register: (data: {
     email: string;
     password: string;

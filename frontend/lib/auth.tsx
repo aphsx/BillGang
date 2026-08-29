@@ -8,6 +8,7 @@ type AuthContextValue = {
   user: User | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: (idToken: string) => Promise<void>;
   signUp: (data: Parameters<typeof api.register>[0]) => Promise<void>;
   signOut: () => void;
   refresh: () => Promise<void>;
@@ -45,6 +46,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     signIn: async (email, password) => {
       const result = await api.login(email, password);
+      saveToken(result.token);
+      setUser(result.user);
+    },
+    signInWithGoogle: async (idToken) => {
+      const result = await api.googleLogin(idToken);
       saveToken(result.token);
       setUser(result.user);
     },

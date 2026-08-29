@@ -22,7 +22,7 @@ BillGang is a collaborative bill-splitting app. Create a bill, invite friends, a
 | OCR              | LLM API                          |
 | Routing          | Next.js App Router               |
 | HTTP             | Fetch via Next.js API proxy      |
-| Auth             | JWT + browser storage            |
+| Auth             | JWT + Google Sign-In             |
 | Storage          | Cloudflare R2                    |
 
 ## User Flow
@@ -53,6 +53,20 @@ npm run dev
 ```
 
 The web app runs at `http://localhost:3001`; the API runs at `http://localhost:3000`.
+
+### Configure Google Sign-In
+
+Create a Google OAuth 2.0 Web client ID, then add it to both environments:
+
+```env
+# frontend/.env.local
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-oauth-web-client-id
+
+# backend environment (the root .env is used locally)
+GOOGLE_CLIENT_ID=your-google-oauth-web-client-id
+```
+
+Add `http://localhost:3001` and the production frontend origin to the OAuth client's authorized JavaScript origins. Do not expose `GOOGLE_CLIENT_ID` through a `NEXT_PUBLIC_` variable on the backend.
 
 ### Run Backend
 
