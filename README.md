@@ -81,8 +81,6 @@ bun run dev
 Create an Ollama Cloud API key, then add these server-side variables to the root `.env`:
 
 ```env
-OCR_PROVIDER=ollama
-OLLAMA_BASE_URL=https://ollama.com
 OLLAMA_OCR_MODEL=gemma4:31b-cloud
 OLLAMA_API_KEY=your-ollama-cloud-api-key
 ```

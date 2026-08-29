@@ -16,6 +16,7 @@ function NewBillForm() {
   const [saving, setSaving] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState("");
+  const [scanProcessing, setScanProcessing] = useState(false);
   const update = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setError(""); setSaving(true);
@@ -40,7 +41,7 @@ function NewBillForm() {
   }
 
   async function scanAndCreate(file: File) {
-    setSaving(true); setError("");
+    setScanProcessing(true); setSaving(true); setError("");
     let createdBillId: string | null = null;
     try {
       const result = await api.createBill({
@@ -69,6 +70,7 @@ function NewBillForm() {
       }
     } finally {
       setSaving(false);
+      setScanProcessing(false);
     }
   }
 
@@ -99,6 +101,14 @@ function NewBillForm() {
         <Images size={22} />
       </label>
       <button type="button" className="grid h-20 w-20 place-items-center rounded-full border-4 border-white bg-white/25 text-white shadow-lg" onClick={() => void captureReceipt()} aria-label="Take photo"><Camera size={32} /></button>
+    </div>
+  </main>;
+
+  if (scanProcessing) return <main className="fixed inset-0 z-50 grid place-items-center bg-bg px-8 text-center">
+    <div>
+      <span className="mx-auto mb-5 grid h-16 w-16 animate-pulse place-items-center rounded-full bg-soft text-blue"><Receipt size={30} /></span>
+      <h1 className="text-2xl font-bold">Preparing your bill...</h1>
+      <p className="mt-3 text-sm text-muted">Uploading your receipt and opening the items page.</p>
     </div>
   </main>;
 
