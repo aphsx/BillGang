@@ -49,9 +49,9 @@ export function Logo() {
   return <Link className="inline-flex items-center text-xl font-bold text-blue" href="/">BillGang</Link>;
 }
 
-export function Avatar({ user, size = "normal" }: { user?: { display_name?: string | null; avatar_url?: string | null }; size?: "small" | "normal" }) {
+export function Avatar({ user, size = "normal" }: { user?: { display_name?: string | null; avatar_url?: string | null }; size?: "small" | "normal" | "large" }) {
   const name = user?.display_name || "Member";
-  const sizeClass = size === "small" ? "h-7 w-7 text-xs" : "h-10 w-10";
+  const sizeClass = size === "small" ? "h-7 w-7 text-xs" : size === "large" ? "h-24 w-24 text-3xl" : "h-10 w-10";
   const commonClass = `grid flex-none place-items-center rounded-full bg-indigo-100 font-bold text-blue object-cover ${sizeClass}`;
   return user?.avatar_url ? <img className={commonClass} src={user.avatar_url} alt={name} /> : <span className={commonClass}>{name.slice(0, 1).toUpperCase()}</span>;
 }
