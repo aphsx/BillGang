@@ -80,6 +80,6 @@ export function Protected({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loading && !user) window.location.href = "/login";
   }, [loading, user]);
-  if (loading || !user) return <div className="grid min-h-screen place-items-center"><span className="h-7 w-7 animate-spin rounded-full border-[3px] border-soft border-t-blue" /></div>;
+  if (loading || !user) return <div className="grid min-h-screen place-items-center"><span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" /></div>;
   return <>{children}</>;
 }
