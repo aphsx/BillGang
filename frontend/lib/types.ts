@@ -51,10 +51,21 @@ export type Transfer = {
   from_user_id: string;
   to_user_id: string;
   amount: number;
+  from_user?: User | null;
+  to_user?: User | null;
+};
+
+export type DebtPerson = {
+  user_id: string;
+  user: User;
+  subtotal: number;
+  owed: number;
+  balance: number;
+  item_ids?: string[];
 };
 
 export type DebtSummary = {
-  per_person: Record<string, { subtotal: number; owed: number; balance: number }>;
+  per_person: DebtPerson[];
   transfers: Transfer[];
   bill: Bill;
 };

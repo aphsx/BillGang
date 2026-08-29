@@ -132,7 +132,7 @@ export const api = {
     to_user_id: string;
     amount: number;
   }) =>
-    request<{ payment: Payment; qr_data: string; to_user: User }>("/payments", {
+    request<{ payment: Payment; qr_data: string | null; to_user: User }>("/payments", {
       method: "POST",
       body: JSON.stringify(data),
     }),

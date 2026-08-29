@@ -56,6 +56,19 @@ export function Avatar({ user, size = "normal" }: { user?: { display_name?: stri
   return user?.avatar_url ? <img className={commonClass} src={user.avatar_url} alt={name} /> : <span className={commonClass}>{name.slice(0, 1).toUpperCase()}</span>;
 }
 
+export function downloadSvg(id: string, filename: string) {
+  const svg = document.getElementById(id);
+  if (!(svg instanceof SVGSVGElement)) return;
+  const source = new XMLSerializer().serializeToString(svg);
+  const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export function ScreenAppBar({
   title,
   backHref = "/",
