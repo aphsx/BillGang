@@ -68,8 +68,8 @@ export function Avatar({
   const sizeClass = size === "tiny" ? "h-5 w-5 text-[10px]" : size === "small" ? "h-7 w-7 text-xs" : size === "large" ? "h-24 w-24 text-3xl" : "h-10 w-10";
   const commonClass = `grid flex-none shrink-0 place-items-center overflow-hidden rounded-full bg-indigo-100 font-bold text-blue object-cover ${sizeClass} ${className}`.trim();
   return user?.avatar_url
-    ? <img className={commonClass} src={user.avatar_url} alt={name} title={name} />
-    : <span className={commonClass} title={name}>{initials.slice(0, 1).toUpperCase()}</span>;
+    ? <img className={commonClass} src={user.avatar_url} alt={name} />
+    : <span className={commonClass}>{initials.slice(0, 1).toUpperCase()}</span>;
 }
 
 /** Compact assigned-person faces that stay within the row. */

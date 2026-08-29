@@ -138,9 +138,9 @@ function AssignContent() {
           ))}
         </div>
       )}
-      <div className="mb-3 rounded-2xl border border-line bg-white px-4 py-3">
+      <div className="mb-3 min-w-0 overflow-hidden rounded-2xl border border-line bg-white px-4 py-3">
         <span className="mb-2 block text-xs font-bold text-muted">Assign to</span>
-        <div className="flex gap-3 overflow-x-auto">
+        <div className="flex min-w-0 flex-wrap items-start justify-start gap-x-2 gap-y-1">
           {details.members.map((member) => {
             const selected = selectedUserId === member.user_id;
             return (
@@ -150,14 +150,14 @@ function AssignContent() {
                 data-testid={`assign-person-${member.user_id}`}
                 aria-pressed={selected}
                 onClick={() => setSelectedUserId(member.user_id)}
-                className={`grid flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs ${
+                className={`grid w-14 flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs ${
                   selected ? "font-bold text-blue" : "text-muted"
                 }`}
               >
-                <span className={selected ? "rounded-full ring-2 ring-blue ring-offset-2" : ""}>
-                  <Avatar size="tiny" user={member.user} />
+                <span className={`grid h-8 w-8 place-items-center rounded-full ${selected ? "ring-2 ring-blue ring-offset-1" : ""}`}>
+                  <Avatar size="tiny" className="h-6 w-6 text-xs" user={member.user} />
                 </span>
-                <span className="max-w-24 break-words text-center text-[11px] leading-tight">{fullName(member.user)}</span>
+                <span className="text-center text-[11px] leading-tight">{shortName(member.user)}</span>
               </button>
             );
           })}
