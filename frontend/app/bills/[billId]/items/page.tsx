@@ -10,6 +10,12 @@ import { BillNav } from "@/components/bill-nav";
 import { Button, ErrorMessage, Input } from "@/components/ui";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 
+const OCR_LOADING_STEPS = [
+  "Uploading receipt image",
+  "Reading Thai text",
+  "Organizing items and prices",
+];
+
 function ItemsPageContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
@@ -21,6 +27,7 @@ function ItemsPageContent() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(ocrState === "processing");
+  const [ocrStep, setOcrStep] = useState(0);
   const load = useCallback(async () => {
     try {
       const nextDetails = await api.bill(billId);
@@ -40,6 +47,14 @@ function ItemsPageContent() {
     const interval = window.setInterval(() => void load(), 1200);
     return () => window.clearInterval(interval);
   }, [load, ocrState]);
+  useEffect(() => {
+    if (ocrState !== "processing") return;
+    setOcrStep(0);
+    const interval = window.setInterval(() => {
+      setOcrStep((current) => (current + 1) % OCR_LOADING_STEPS.length);
+    }, 2200);
+    return () => window.clearInterval(interval);
+  }, [ocrState]);
   function addItem(event: React.FormEvent) {
     event.preventDefault();
     if (!form.name.trim() || !form.price) {
@@ -91,7 +106,7 @@ function ItemsPageContent() {
     />
     <section className="px-0 py-4">
       {!waitingForOcr && <div className="mb-4 flex justify-start">
-        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> Scan Receipt</Link>
+        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> {ocrState === "failed" ? "Retry Scan" : "Scan Receipt"}</Link>
       </div>}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {waitingForOcr ? (
@@ -99,6 +114,13 @@ function ItemsPageContent() {
           <span className="mx-auto mb-4 grid h-14 w-14 animate-pulse place-items-center rounded-full bg-soft text-blue"><ScanLine size={28} /></span>
           <h2>Reading receipt...</h2>
           <p className="mt-2 text-sm text-muted">Your detected items will appear here automatically.</p>
+          <div className="mx-auto mt-6 grid max-w-xs gap-2 text-left">
+            {OCR_LOADING_STEPS.map((step, index) => (
+              <div className={`rounded-xl px-3 py-2 text-sm transition-colors ${index === ocrStep ? "bg-white font-bold text-blue shadow-sm" : "text-muted"}`} key={step}>
+                <span className="mr-2 inline-block w-4 text-center">{index === ocrStep ? "•" : "○"}</span>{step}
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <div className="grid gap-3">
