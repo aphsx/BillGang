@@ -6,7 +6,7 @@ import {
   round2,
 } from "../utils/billmath";
 import { minCashFlow, type Transfer } from "../utils/mincashflow";
-import { parseReceiptText, type ParsedItem } from "../utils/ocr";
+import { parseReceiptText } from "../utils/ocr";
 import { broadcast } from "../utils/broker";
 import { UserStatsService } from "../users/service";
 import type {
@@ -253,8 +253,8 @@ export class BillService {
         data: { receipt_image_url: imageUrl },
       });
     }
-    const items = await parseReceiptText(rawText, imageBase64, imageMimeType);
-    return { items } as { items: ParsedItem[] };
+    const parsed = await parseReceiptText(rawText, imageBase64, imageMimeType);
+    return parsed;
   }
 
   static async getInvite(userid: string, billId: string) {

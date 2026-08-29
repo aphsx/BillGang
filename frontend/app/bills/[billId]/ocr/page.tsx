@@ -46,7 +46,7 @@ function OcrContent() {
     setWorking(true);
     setError("");
     try {
-      await Promise.all(items.map((item) => api.addItem(billId, item)));
+      await api.addItem(billId, { items });
       window.location.href = `/bills/${billId}/items`;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save scanned items");

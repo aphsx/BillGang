@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LoaderCircle } from "lucide-react";
 
 const GOOGLE_SCRIPT_ID = "google-identity-services";
 const GOOGLE_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 
 type GoogleSignInProps = {
   onCredential: (credential: string) => Promise<void>;
+  loading?: boolean;
 };
 
-export function GoogleSignIn({ onCredential }: GoogleSignInProps) {
+export function GoogleSignIn({ onCredential, loading = false }: GoogleSignInProps) {
   const buttonRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
@@ -81,16 +83,16 @@ export function GoogleSignIn({ onCredential }: GoogleSignInProps) {
   return (
     <div className="relative grid w-full justify-items-center">
       {!ready && <p className="mb-3 text-center text-sm text-muted">Loading Google Sign-In...</p>}
-      <button type="button" className="inline-flex min-h-14 w-full max-w-sm items-center justify-center gap-3 rounded-2xl border border-line bg-white px-4 font-bold text-ink shadow-sm" disabled={!ready}>
-        <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24">
+      <button type="button" className="inline-flex min-h-14 w-full max-w-sm items-center justify-center gap-3 rounded-2xl border border-line bg-white px-4 font-bold text-ink shadow-sm" disabled={!ready || loading}>
+        {loading ? <LoaderCircle className="animate-spin" size={20} /> : <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24">
           <path fill="#4285F4" d="M21.35 12.27c0-.78-.07-1.54-.24-2.27H12v4.3h5.24c-.23 1.48-1.69 2.74-3.49 3.58v3h2.82c1.65-1.52 2.78-3.76 2.78-6.61Z" />
           <path fill="#34A853" d="M12 21.99c2.43 0 4.47-.8 5.96-2.17l-2.82-3c-.78.52-1.78.83-3.14.83-2.4 0-4.43-1.62-5.16-3.8H3.92v3.09A9 9 0 0 0 12 21.99Z" />
           <path fill="#FBBC05" d="M6.84 13.85c-.18-.52-.28-1.08-.28-1.65s.1-1.13.28-1.65V7.46H3.92A9 9 0 0 0 3 12.2c0 1.45.35 2.81.92 4.02l2.92-2.37Z" />
           <path fill="#EA4335" d="M12 5.2c1.32 0 2.5.45 3.43 1.34l2.58-2.58C16.46 2.52 14.43 1.5 12 1.5a9 9 0 0 0-8.08 4.74l2.92 2.37C7.57 6.82 9.6 5.2 12 5.2Z" />
-        </svg>
-        Sign in with Google
+        </svg>}
+        {loading ? "Signing in with Google..." : "Sign in with Google"}
       </button>
-      <div className="absolute inset-0 z-10 w-full max-w-sm opacity-0" ref={buttonRef} />
+      <div className={`absolute inset-0 z-10 w-full max-w-sm opacity-0 ${loading ? "pointer-events-none" : ""}`} ref={buttonRef} />
     </div>
   );
 }

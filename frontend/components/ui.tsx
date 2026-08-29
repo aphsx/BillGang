@@ -34,11 +34,11 @@ export function ErrorMessage({ children }: { children: React.ReactNode }) {
   return <div className="mb-4 flex items-center gap-2 rounded-xl border border-red/25 bg-red-50 px-3 py-2.5 text-sm text-red"><CircleAlert size={17} />{children}</div>;
 }
 
-export function EmptyState({ title, text, href, action }: { title: string; text: string; href?: string; action?: string }) {
+export function EmptyState({ title, text, href, action }: { title?: string; text: string; href?: string; action?: string }) {
   return (
     <div className="p-12 px-5 text-center">
       <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue"><Receipt size={26} /></div>
-      <h3>{title}</h3>
+      {title && <h3>{title}</h3>}
       {text && <p className="mb-6 text-muted">{text}</p>}
       {href && <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue px-4 font-bold text-white" href={href}>{action || "Get started"} <ArrowRight size={17} /></Link>}
     </div>
@@ -60,15 +60,16 @@ export function Avatar({
   className = "",
 }: {
   user?: { display_name?: string | null; email?: string | null; avatar_url?: string | null };
-  size?: "tiny" | "small" | "normal";
+  size?: "tiny" | "small" | "normal" | "large";
   className?: string;
 }) {
-  const name = shortName(user);
-  const sizeClass = size === "tiny" ? "h-5 w-5 text-[10px]" : size === "small" ? "h-7 w-7 text-xs" : "h-10 w-10";
+  const name = user?.display_name || user?.email || "Member";
+  const initials = shortName(user);
+  const sizeClass = size === "tiny" ? "h-5 w-5 text-[10px]" : size === "small" ? "h-7 w-7 text-xs" : size === "large" ? "h-24 w-24 text-3xl" : "h-10 w-10";
   const commonClass = `grid flex-none place-items-center rounded-full bg-indigo-100 font-bold text-blue object-cover ${sizeClass} ${className}`.trim();
   return user?.avatar_url
-    ? <img className={commonClass} src={user.avatar_url} alt={name} title={user.display_name || user.email || name} />
-    : <span className={commonClass} title={user?.display_name || user?.email || name}>{name.slice(0, 1).toUpperCase()}</span>;
+    ? <img className={commonClass} src={user.avatar_url} alt={name} title={name} />
+    : <span className={commonClass} title={name}>{initials.slice(0, 1).toUpperCase()}</span>;
 }
 
 /** Overlapping faces, GitHub commit co-author style. */
