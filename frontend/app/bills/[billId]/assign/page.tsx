@@ -37,6 +37,10 @@ function toggleLocal(details: BillDetails, itemId: string, userId: string, remov
   };
 }
 
+function fullName(user: { display_name?: string | null; email?: string | null }) {
+  return user.display_name || user.email || "Member";
+}
+
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
   const [details, setDetails] = useState<BillDetails | null>(null);
@@ -151,16 +155,16 @@ function AssignContent() {
                 }`}
               >
                 <span className={selected ? "rounded-full ring-2 ring-blue ring-offset-2" : ""}>
-                  <Avatar size="small" user={member.user} />
+                  <Avatar size="tiny" user={member.user} />
                 </span>
-                <span>{shortName(member.user)}</span>
+                <span className="max-w-24 break-words text-center text-[11px] leading-tight">{fullName(member.user)}</span>
               </button>
             );
           })}
         </div>
         {selectedMember && (
           <p className="mt-3 text-sm text-muted">
-            Tap items below to assign them to <strong className="text-ink">{shortName(selectedMember.user)}</strong>.
+            Tap items below to assign them to <strong className="text-ink">{fullName(selectedMember.user)}</strong>.
           </p>
         )}
       </div>

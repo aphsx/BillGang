@@ -51,7 +51,7 @@ export function Logo() {
 
 export function shortName(user?: { display_name?: string | null; email?: string | null }) {
   const raw = (user?.display_name || user?.email?.split("@")[0] || "Member").trim();
-  return (raw.split(/\s+/)[0] || raw).slice(0, 4);
+  return (raw.split(/\s+/)[0] || raw).slice(0, 3);
 }
 
 export function Avatar({
@@ -66,13 +66,13 @@ export function Avatar({
   const name = user?.display_name || user?.email || "Member";
   const initials = shortName(user);
   const sizeClass = size === "tiny" ? "h-5 w-5 text-[10px]" : size === "small" ? "h-7 w-7 text-xs" : size === "large" ? "h-24 w-24 text-3xl" : "h-10 w-10";
-  const commonClass = `grid flex-none place-items-center rounded-full bg-indigo-100 font-bold text-blue object-cover ${sizeClass} ${className}`.trim();
+  const commonClass = `grid flex-none shrink-0 place-items-center overflow-hidden rounded-full bg-indigo-100 font-bold text-blue object-cover ${sizeClass} ${className}`.trim();
   return user?.avatar_url
     ? <img className={commonClass} src={user.avatar_url} alt={name} title={name} />
     : <span className={commonClass} title={name}>{initials.slice(0, 1).toUpperCase()}</span>;
 }
 
-/** Overlapping faces, GitHub commit co-author style. */
+/** Compact assigned-person faces that stay within the row. */
 export function AvatarStack({
   users,
   max = 5,
@@ -84,17 +84,17 @@ export function AvatarStack({
   const shown = users.slice(0, max);
   const extra = users.length - shown.length;
   return (
-    <div className="flex items-center" aria-label="Assigned people">
+    <div className="flex shrink-0 items-center gap-1" aria-label="Assigned people">
       {shown.map((user, index) => (
         <Avatar
           key={`${user.display_name || user.email || "m"}-${index}`}
           size="tiny"
           user={user}
-          className={`ring-2 ring-white ${index === 0 ? "" : "-ml-2"}`}
+          className="ring-2 ring-white"
         />
       ))}
       {extra > 0 && (
-        <span className="-ml-2 grid h-5 min-w-5 place-items-center rounded-full bg-slate-100 px-1 text-[10px] font-bold text-muted ring-2 ring-white">
+        <span className="grid h-5 min-w-5 place-items-center rounded-full bg-slate-100 px-1 text-[10px] font-bold text-muted ring-2 ring-white">
           +{extra}
         </span>
       )}
