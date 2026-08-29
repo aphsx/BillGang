@@ -79,7 +79,7 @@ export const api = {
       body: JSON.stringify(data),
     }),
   deleteBill: (id: string) => request<{ message: string }>(`/bills/${id}`, { method: "DELETE" }),
-  addItem: (billId: string, data: { name: string; quantity: number; unit_price: number }) =>
+  addItem: (billId: string, data: { name: string; quantity: number; unit_price: number } | { items: { name: string; quantity: number; unit_price: number }[] }) =>
     request<{ items: BillItem[] }>(`/bills/${billId}/items`, {
       method: "POST",
       body: JSON.stringify(data),

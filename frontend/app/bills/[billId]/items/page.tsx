@@ -8,36 +8,60 @@ import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
 import { Button, ErrorMessage, Input } from "@/components/ui";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
 function ItemsPageContent() {
   const { billId } = useParams<{ billId: string }>();
+  const router = useRouter();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [form, setForm] = useState({ name: "", quantity: "1", price: "" });
+  const [draftItems, setDraftItems] = useState<BillItem[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const load = async () => { try { setDetails(await api.bill(billId)); } catch (err) { setError(err instanceof Error ? err.message : "Could not load this bill"); } };
   useEffect(() => { void load(); }, [billId]);
-  async function addItem(event: React.FormEvent) {
+  function addItem(event: React.FormEvent) {
     event.preventDefault();
     if (!form.name.trim() || !form.price) {
       setError("Enter an item name and price");
       return;
     }
-    setSaving(true); setError("");
     const optimistic: BillItem = { id: `pending-${Date.now()}`, bill_id: billId, name: form.name, quantity: Number(form.quantity), unit_price: Number(form.price) };
     setDetails((current) => current && { ...current, items: [...current.items, optimistic] });
+    setDraftItems((current) => [...current, optimistic]);
     setForm({ name: "", quantity: "1", price: "" });
-    try { await api.addItem(billId, { name: optimistic.name, quantity: optimistic.quantity, unit_price: optimistic.unit_price }); await load(); }
-    catch (err) { setDetails((current) => current && { ...current, items: current.items.filter((item) => item.id !== optimistic.id) }); setError(err instanceof Error ? err.message : "Could not add item"); }
-    finally { setSaving(false); }
+  }
+  async function finishItems() {
+    if (draftItems.length === 0) { router.push(`/bills/${billId}/assign`); return; }
+    setSaving(true); setError("");
+    try {
+      await api.addItem(billId, {
+        items: draftItems.map(({ name, quantity, unit_price }) => ({ name, quantity, unit_price })),
+      });
+      router.push(`/bills/${billId}/assign`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save items");
+      setSaving(false);
+    }
   }
   async function remove(item: BillItem) {
     setDetails((current) => current && { ...current, items: current.items.filter((row) => row.id !== item.id) });
+    if (item.id.startsWith("pending-")) {
+      setDraftItems((current) => current.filter((row) => row.id !== item.id));
+      return;
+    }
     try { await api.deleteItem(billId, item.id); } catch (err) { await load(); setError(err instanceof Error ? err.message : "Could not remove item"); }
   }
+  function changeQuantity(item: BillItem, quantity: number) {
+    setDetails((current) => current && { ...current, items: current.items.map((row) => row.id === item.id ? { ...row, quantity } : row) });
+    if (item.id.startsWith("pending-")) {
+      setDraftItems((current) => current.map((row) => row.id === item.id ? { ...row, quantity } : row));
+      return;
+    }
+    void api.updateItem(billId, item.id, { quantity }).then(load).catch((err) => setError(err instanceof Error ? err.message : "Could not update item"));
+  }
   if (!details) return <div className="grid min-h-screen place-items-center"><span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" /></div>;
-  return <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8"><BillNav bill={details.bill} title="Add Items" action={<Link className="text-blue" href={`/bills/${billId}/assign`}>Done</Link>} /><section className="px-0 py-4"><div className="mb-4 flex justify-start"><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> Scan Receipt</Link></div>{error && <ErrorMessage>{error}</ErrorMessage>}<div className="grid gap-3">{details.items.length === 0 ? <div className="p-12 px-5 text-center"><ReceiptIcon /><h3>No items yet</h3><p className="mb-6 text-muted">Add items below or scan a receipt.</p><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> Scan Receipt</Link></div> : details.items.map((item) => <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border border-line bg-white p-4" key={item.id}><div className="min-w-0 break-words"><strong>{item.name}</strong><div className="text-muted">x{item.quantity} · {money(item.unit_price)}</div></div><div className="text-right font-bold">{money(item.quantity * item.unit_price)}</div><div className="col-span-2 flex items-center justify-end gap-1.5"><button className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void api.updateItem(billId, item.id, { quantity: Math.max(1, item.quantity - 1) }).then(load)}><Minus size={15} /></button><span>{item.quantity}</span><button className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void api.updateItem(billId, item.id, { quantity: item.quantity + 1 }).then(load)}><Plus size={15} /></button><button className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void remove(item)}><Trash2 size={15} /></button></div></div>)}</div></section><section className="sticky bottom-0 z-10 -mx-5 rounded-t-2xl bg-white px-5 pb-6 pt-4 shadow-md"><h3 className="mb-3">Add Item</h3><form onSubmit={addItem} className="grid gap-3"><Input id="item" data-testid="item-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Item name" /><div className="grid grid-cols-2 gap-3"><div className="flex min-w-0 items-center rounded-lg border border-line bg-input"><button type="button" className="m-1 grid h-9 w-9 flex-none place-items-center rounded-lg border-0 bg-soft text-blue" onClick={() => setForm({ ...form, quantity: String(Math.max(1, Number(form.quantity) - 1)) })}><Minus size={17} /></button><Input className="min-w-0 border-0 bg-transparent text-center shadow-none" id="quantity" data-testid="item-quantity" type="number" min="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /><button type="button" className="m-1 grid h-9 w-9 flex-none place-items-center rounded-lg border-0 bg-soft text-blue" onClick={() => setForm({ ...form, quantity: String(Number(form.quantity) + 1) })}><Plus size={17} /></button></div><Input id="price" data-testid="item-price" type="number" min="0" step=".01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="Price" /></div><Button type="submit" className="min-h-14 w-full" data-testid="add-item" loading={saving}><Plus size={17} /> Add Item</Button></form></section></main>;
+  return <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8"><BillNav bill={details.bill} title="Add Items" action={<button type="button" className="border-0 bg-transparent font-bold text-blue disabled:opacity-50" onClick={() => void finishItems()} disabled={saving}>{saving ? "Saving..." : "Done"}</button>} /><section className="px-0 py-4"><div className="mb-4 flex justify-start"><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> Scan Receipt</Link></div>{error && <ErrorMessage>{error}</ErrorMessage>}<div className="grid gap-3">{details.items.length === 0 ? <div className="p-12 px-5 text-center"><ReceiptIcon /><h3>No items yet</h3><p className="mb-6 text-muted">Add items below or scan a receipt.</p><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> Scan Receipt</Link></div> : details.items.map((item) => <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border border-line bg-white p-4" key={item.id}><div className="min-w-0 break-words"><strong>{item.name}</strong><div className="text-muted">x{item.quantity} · {money(item.unit_price)}</div></div><div className="text-right font-bold">{money(item.quantity * item.unit_price)}</div><div className="col-span-2 flex items-center justify-end gap-1.5"><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, Math.max(1, item.quantity - 1))}><Minus size={15} /></button><span>{item.quantity}</span><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, item.quantity + 1)}><Plus size={15} /></button><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void remove(item)}><Trash2 size={15} /></button></div></div>)}</div></section><section className="sticky bottom-0 z-10 -mx-5 rounded-t-2xl bg-white px-5 pb-6 pt-4 shadow-md"><h3 className="mb-3">Add Item</h3><form onSubmit={addItem} className="grid gap-3"><Input id="item" data-testid="item-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Item name" /><div className="grid grid-cols-2 gap-3"><div className="flex min-w-0 items-center rounded-lg border border-line bg-input"><button type="button" className="m-1 grid h-9 w-9 flex-none place-items-center rounded-lg border-0 bg-soft text-blue" onClick={() => setForm({ ...form, quantity: String(Math.max(1, Number(form.quantity) - 1)) })}><Minus size={17} /></button><Input className="min-w-0 border-0 bg-transparent text-center shadow-none" id="quantity" data-testid="item-quantity" type="number" min="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /><button type="button" className="m-1 grid h-9 w-9 flex-none place-items-center rounded-lg border-0 bg-soft text-blue" onClick={() => setForm({ ...form, quantity: String(Number(form.quantity) + 1) })}><Plus size={17} /></button></div><Input id="price" data-testid="item-price" type="number" min="0" step=".01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="Price" /></div><Button type="submit" className="min-h-14 w-full" data-testid="add-item" loading={saving}><Plus size={17} /> Add Item</Button></form></section></main>;
 }
 function ReceiptIcon() { return <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue"><Receipt size={26} /></div>; }
 export default function ItemsPage() { return <Protected><ItemsPageContent /></Protected>; }
