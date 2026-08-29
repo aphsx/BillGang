@@ -22,8 +22,12 @@ export const AuthModule = new Elysia({ prefix: "/auth" })
         set.status = 201;
         return { token, user };
       } catch (err: any) {
-        set.status = 409;
-        return { message: err.message ?? "Registration failed" };
+        if (err?.code === "P2002" || err?.message === "Email already registered") {
+          set.status = 409;
+          return { message: "Email already registered" };
+        }
+        set.status = 500;
+        return { message: "Registration failed" };
       }
     },
     {
@@ -32,6 +36,7 @@ export const AuthModule = new Elysia({ prefix: "/auth" })
         201: "auth.response",
         400: "auth.error",
         409: "auth.error",
+        500: "auth.error",
       },
     },
   )

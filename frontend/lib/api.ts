@@ -49,7 +49,7 @@ export const api = {
     password: string;
     password_confirm: string;
     display_name: string;
-    promptpay_number: string;
+    promptpay_number: string | null;
   }) =>
     request<ApiUserResponse>("/auth/register", {
       method: "POST",

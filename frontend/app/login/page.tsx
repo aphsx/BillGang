@@ -20,7 +20,7 @@ export default function LoginPage() {
     event.preventDefault();
     setError("");
     setSubmitting(true);
-    try { await signIn(email, password); window.location.href = "/"; }
+    try { await signIn(email.trim(), password); window.location.href = "/"; }
     catch (err) { setError(err instanceof Error ? err.message : "Unable to sign in"); }
     finally { setSubmitting(false); }
   }
@@ -31,8 +31,8 @@ export default function LoginPage() {
         <div className="auth-heading"><Logo /><h1>Welcome back</h1><p className="muted">Split the bill. Keep the friendship.</p></div>
         <form onSubmit={submit}>
           {error && <ErrorMessage>{error}</ErrorMessage>}
-          <div className="field"><label htmlFor="email">Email address</label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></div>
-          <div className="field"><label htmlFor="password">Password</label><Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" /></div>
+          <div className="field"><label htmlFor="email">Email address</label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></div>
+          <div className="field"><label htmlFor="password">Password</label><Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" autoComplete="current-password" /></div>
           <Button type="submit" className="button-large" loading={submitting}>Sign in</Button>
         </form>
         <p className="auth-switch">New to BillGang? <Link href="/register">Create an account</Link></p>

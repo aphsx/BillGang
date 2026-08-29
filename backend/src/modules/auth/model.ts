@@ -2,18 +2,20 @@ import Elysia, { t } from "elysia";
 import { UsersPlain } from "../../../generated/prismabox/Users";
 import { __nullable__ } from "../../../generated/prismabox/__nullable__";
 
+const Password = t.String({ minLength: 8 });
+
 const RegisterPayload = t.Object({
   email: t.String({ format: "email" }),
   display_name: t.Optional(__nullable__(t.String())),
   avatar_url: t.Optional(__nullable__(t.String())),
   promptpay_number: t.Optional(__nullable__(t.String())),
-  password: t.String({ minLength: 8 }),
-  password_confirm: t.String({ minLength: 8 }),
+  password: Password,
+  password_confirm: Password,
 });
 
 const LoginPayload = t.Object({
   email: t.String({ format: "email" }),
-  password: t.String({ minLength: 8 }),
+  password: Password,
 });
 
 const AuthResponse = t.Object({
