@@ -52,6 +52,8 @@ cp .env.example .env.local
 npm run dev
 ```
 
+The web app runs at `http://localhost:3001`; the API runs at `http://localhost:3000`.
+
 ### Run Backend
 
 ```bash
