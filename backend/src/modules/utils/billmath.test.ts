@@ -1,0 +1,44 @@
+import { describe, expect, test } from "bun:test";
+import {
+  billLineTotals,
+  computeOwedAndBalances,
+  computePersonSubtotals,
+  taxMultiplier,
+} from "./billmath";
+import { minCashFlow } from "./mincashflow";
+
+describe("bill math", () => {
+  test("applies service then VAT", () => {
+    expect(taxMultiplier(7, 10)).toBeCloseTo(1.177, 6);
+    expect(billLineTotals(1000, 7, 10)).toEqual({
+      subtotal: 1000,
+      service: 100,
+      vat: 77,
+      total: 1177,
+    });
+  });
+
+  test("splits shared items equally and ignores unassigned items", () => {
+    const subtotal = computePersonSubtotals(["a", "b", "c"], [
+      { unit_price: 100, quantity: 1, assignees: ["a"] },
+      { unit_price: 200, quantity: 1, assignees: ["b"] },
+      { unit_price: 80, quantity: 2, assignees: ["a", "b"] },
+      { unit_price: 90, quantity: 1, assignees: ["a", "b", "c"] },
+      { unit_price: 50, quantity: 1, assignees: [] },
+    ]);
+    expect(subtotal).toEqual({ a: 210, b: 310, c: 30 });
+  });
+
+  test("computes person-by-person debts and min cash flow", () => {
+    const subtotal = { a: 210, b: 310, c: 30 };
+    const { owed, balances } = computeOwedAndBalances(subtotal, 7, 10, "a");
+    expect(owed.a).toBeCloseTo(247.17, 2);
+    expect(owed.b).toBeCloseTo(364.87, 2);
+    expect(owed.c).toBeCloseTo(35.31, 2);
+
+    const transfers = minCashFlow(balances);
+    expect(transfers).toHaveLength(2);
+    expect(transfers.find((t) => t.from === "b" && t.to === "a")?.amount).toBeCloseTo(364.87, 2);
+    expect(transfers.find((t) => t.from === "c" && t.to === "a")?.amount).toBeCloseTo(35.31, 2);
+  });
+});

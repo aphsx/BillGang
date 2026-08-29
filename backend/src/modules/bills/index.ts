@@ -216,7 +216,7 @@ export const BillModule = new Elysia({ prefix: "/bills" })
         return await BillService.runOcr(
           userid,
           params.id,
-          body.raw_text,
+          body.raw_text ?? "",
           body.image_url,
           imageBase64,
           body.image?.type,

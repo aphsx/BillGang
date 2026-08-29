@@ -92,6 +92,8 @@ app.*.map.json
 # Environment
 .env
 .env.*
+!.env.example
+!**/.env.example
 
 # Node.js / Bun
 **/node_modules/
