@@ -158,7 +158,7 @@ export function money(value: number) {
 }
 
 export function shortDate(value: string) {
-  return new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric" }).format(
+  return new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric" }).format(
     new Date(value),
   );
 }

@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ScanLine, Trash2 } from "lucide-react";
+import { ScanLine, Trash2 } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Protected } from "@/lib/auth";
 import { api } from "@/lib/api";
@@ -62,13 +61,11 @@ function OcrContent() {
   if (!bill) return <div className="screen-center"><span className="spinner" /></div>;
   return (
     <main className="page">
-      <BillNav bill={bill} />
-      <section className="card form-card" style={{ width: "min(680px,100%)" }}>
-        <Link className="muted" href={`/bills/${billId}/items`}><ArrowLeft size={15} /> Back to items</Link>
-        <div className="auth-heading" style={{ marginTop: 26 }}>
-          <div className="stat-icon" style={{ margin: "0 auto 18px" }}><ScanLine /></div>
-          <h2>Scan a receipt</h2>
-          <p className="muted">Upload a receipt image or paste text copied from a receipt. Review everything before saving.</p>
+      <BillNav bill={bill} title="Scan Receipt" backHref={`/bills/${billId}/items`} />
+      <section className="card form-card ocr-card" style={{ width: "min(680px,100%)" }}>
+        <div className="ocr-heading">
+          <div className="stat-icon"><ScanLine /></div>
+          <div><h2>Receipt Scanner</h2><p className="muted">ML Kit reads text on-device, then our AI structures it.</p></div>
         </div>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <form onSubmit={scan}>
