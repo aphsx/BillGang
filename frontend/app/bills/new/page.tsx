@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, CalendarDays, Plus, Receipt } from "lucide-react";
+import { Camera, CalendarDays, Images, Plus, Receipt } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Webcam, type WebcamHandle } from "react-webcam-kit";
 import { Protected } from "@/lib/auth";
@@ -16,6 +16,7 @@ function NewBillForm() {
   const [saving, setSaving] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState("");
+  const [scanProcessing, setScanProcessing] = useState(false);
   const [scanBillId, setScanBillId] = useState<string | null>(null);
   const update = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   async function submit(event: React.FormEvent) {
@@ -41,22 +42,30 @@ function NewBillForm() {
   }
 
   async function scanAndCreate(file: File) {
-    setSaving(true); setError("");
+    setScanProcessing(true); setSaving(true); setError("");
     try {
       const result = await api.createBill({
-        name: form.name.trim() || "Scanned receipt",
-        date: form.date,
-        service_charge_pct: Number(form.service),
-        vat_pct: Number(form.vat),
+        name: "Scanned receipt",
+        date: new Date().toISOString().slice(0, 10),
+        service_charge_pct: 0,
+        vat_pct: 0,
       });
       setScanBillId(result.bill.id);
       const ocrResult = await api.ocr(result.bill.id, file);
+      await api.updateBill(result.bill.id, {
+        name: ocrResult.store_name?.trim() || "Scanned receipt",
+        date: ocrResult.date || new Date().toISOString().slice(0, 10),
+        vat_pct: ocrResult.vat_pct ?? 0,
+        service_charge_pct: ocrResult.service_charge_pct ?? 0,
+      });
       if (ocrResult.items.length === 0) throw new Error("No items were detected. You can add them manually.");
       await api.addItem(result.bill.id, { items: ocrResult.items });
       router.push(`/bills/${result.bill.id}/items`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not scan receipt");
+    } finally {
       setSaving(false);
+      setScanProcessing(false);
     }
   }
 
@@ -66,6 +75,38 @@ function NewBillForm() {
     setScanBillId(null);
     setCameraOpen(true);
   }
+
+  if (cameraOpen) return <main className="fixed inset-0 z-50 bg-black" role="dialog" aria-label="Scan receipt">
+    <Webcam
+      ref={webcamRef}
+      audio={false}
+      startOnMount
+      videoConstraints={{ width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: { ideal: "environment" } }}
+      onError={(camera) => setCameraError("message" in camera ? camera.message : "Could not access the camera.")}
+      fallback={<div className="grid h-full place-items-center p-6 text-center text-sm text-white">Camera is not available in this browser.</div>}
+      className="h-full w-full object-cover"
+    />
+    <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent p-5">
+      <span className="font-bold text-white">Scan Receipt</span>
+      <button type="button" className="rounded-full border border-white/70 px-4 py-2 text-sm font-bold text-white" onClick={() => { webcamRef.current?.stop(); setCameraOpen(false); setCameraError(""); }}>Close</button>
+    </div>
+    {cameraError && <div className="absolute inset-x-5 bottom-36 rounded-xl bg-red-600/90 px-4 py-3 text-center text-sm text-white">{cameraError}</div>}
+    <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-10 bg-gradient-to-t from-black/80 to-transparent px-6 pb-10 pt-20">
+      <label className="grid h-14 w-14 cursor-pointer place-items-center rounded-full border-2 border-white text-white" aria-label="Choose photo from album">
+        <input className="sr-only" type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; webcamRef.current?.stop(); setCameraOpen(false); setCameraError(""); void scanAndCreate(file); }} />
+        <Images size={22} />
+      </label>
+      <button type="button" className="grid h-20 w-20 place-items-center rounded-full border-4 border-white bg-white/25 text-white shadow-lg" onClick={() => void captureReceipt()} aria-label="Take photo"><Camera size={32} /></button>
+    </div>
+  </main>;
+
+  if (scanProcessing) return <main className="fixed inset-0 z-50 grid place-items-center bg-black px-8 text-center text-white">
+    <div>
+      <span className="mx-auto mb-5 grid h-16 w-16 animate-pulse place-items-center rounded-full bg-white/15"><Camera size={30} /></span>
+      <h1 className="text-2xl font-bold">Reading receipt...</h1>
+      <p className="mt-3 text-sm text-white/70">Detecting store name, date, VAT, service charge, and items automatically.</p>
+    </div>
+  </main>;
 
   return <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
     <ScreenAppBar title="Create Bill" />
@@ -93,29 +134,6 @@ function NewBillForm() {
         <Button type="submit" className="min-h-14 w-full" data-testid="create-bill" loading={saving}>Create Bill</Button>
       </form>
     </section>
-    {cameraOpen && <div className="fixed inset-0 z-50 bg-black" role="dialog" aria-label="Scan receipt">
-      <Webcam
-        ref={webcamRef}
-        audio={false}
-        startOnMount
-        videoConstraints={{ width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: { ideal: "environment" } }}
-        onError={(camera) => setCameraError("message" in camera ? camera.message : "Could not access the camera.")}
-        fallback={<div className="grid h-full place-items-center p-6 text-center text-sm text-white">Camera is not available in this browser.</div>}
-        className="h-full w-full object-cover"
-      />
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent p-5">
-        <span className="font-bold text-white">Scan Receipt</span>
-        <button type="button" className="rounded-full border border-white/70 px-4 py-2 text-sm font-bold text-white" onClick={() => { webcamRef.current?.stop(); setCameraOpen(false); setCameraError(""); }}>Close</button>
-      </div>
-      {cameraError && <div className="absolute inset-x-5 bottom-36 rounded-xl bg-red-600/90 px-4 py-3 text-center text-sm text-white">{cameraError}</div>}
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-10 bg-gradient-to-t from-black/80 to-transparent px-6 pb-10 pt-20">
-        <label className="grid h-14 w-14 cursor-pointer place-items-center rounded-full border-2 border-white text-white" aria-label="Choose photo from album">
-          <input className="sr-only" type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; webcamRef.current?.stop(); setCameraOpen(false); setCameraError(""); void scanAndCreate(file); }} />
-          <Receipt size={22} />
-        </label>
-        <button type="button" className="grid h-20 w-20 place-items-center rounded-full border-4 border-white bg-white/25 text-white shadow-lg" onClick={() => void captureReceipt()} aria-label="Take photo"><Camera size={32} /></button>
-      </div>
-    </div>}
   </main>;
 }
 export default function NewBillPage() { return <Protected><NewBillForm /></Protected>; }

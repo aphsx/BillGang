@@ -109,6 +109,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+  updateBill: (
+    id: string,
+    data: Partial<{
+      name: string;
+      date: string;
+      vat_pct: number;
+      service_charge_pct: number;
+    }>,
+  ) =>
+    request<{ bill: import("@/lib/types").Bill }>(`/bills/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   deleteBill: (id: string) => request<{ message: string }>(`/bills/${id}`, { method: "DELETE" }),
   addItem: (billId: string, data: { name: string; quantity: number; unit_price: number } | { items: { name: string; quantity: number; unit_price: number }[] }) =>
     request<{ items: BillItem[] }>(`/bills/${billId}/items`, {
@@ -146,12 +159,24 @@ export const api = {
     if (input instanceof File) {
       const form = new FormData();
       form.append("image", input);
-      return request<{ items: { name: string; quantity: number; unit_price: number }[] }>(
+      return request<{
+        items: { name: string; quantity: number; unit_price: number }[];
+        store_name: string | null;
+        date: string | null;
+        vat_pct: number | null;
+        service_charge_pct: number | null;
+      }>(
         `/bills/${billId}/ocr`,
         { method: "POST", body: form },
       );
     }
-    return request<{ items: { name: string; quantity: number; unit_price: number }[] }>(
+    return request<{
+      items: { name: string; quantity: number; unit_price: number }[];
+      store_name: string | null;
+      date: string | null;
+      vat_pct: number | null;
+      service_charge_pct: number | null;
+    }>(
       `/bills/${billId}/ocr`,
       { method: "POST", body: JSON.stringify({ raw_text: input }) },
     );
