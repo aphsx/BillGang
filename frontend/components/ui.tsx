@@ -34,11 +34,11 @@ export function ErrorMessage({ children }: { children: React.ReactNode }) {
   return <div className="mb-4 flex items-center gap-2 rounded-xl border border-red/25 bg-red-50 px-3 py-2.5 text-sm text-red"><CircleAlert size={17} />{children}</div>;
 }
 
-export function EmptyState({ title, text, href, action }: { title: string; text: string; href?: string; action?: string }) {
+export function EmptyState({ title, text, href, action }: { title?: string; text: string; href?: string; action?: string }) {
   return (
     <div className="p-12 px-5 text-center">
       <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue"><Receipt size={26} /></div>
-      <h3>{title}</h3>
+      {title && <h3>{title}</h3>}
       {text && <p className="mb-6 text-muted">{text}</p>}
       {href && <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue px-4 font-bold text-white" href={href}>{action || "Get started"} <ArrowRight size={17} /></Link>}
     </div>
