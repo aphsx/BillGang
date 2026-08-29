@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, CreditCard, ExternalLink, UserCheck } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Protected, useAuth } from "@/lib/auth";
-import { api, getToken, money } from "@/lib/api";
+import { api, money } from "@/lib/api";
 import { billLineTotals } from "@/lib/billmath";
 import type { BillDetails, DebtSummary, Payment } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
@@ -37,17 +37,6 @@ function SummaryContent() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    const token = getToken();
-    if (!token) return;
-    const socket = new WebSocket(`${process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:3000"}/ws/bills/${billId}?token=${encodeURIComponent(token)}`);
-    socket.onmessage = (event) => {
-      const message = JSON.parse(event.data) as { type?: string };
-      if (message.type !== "sync") void load();
-    };
-    return () => socket.close();
-  }, [billId, load]);
 
   async function choosePayer() {
     if (!user) return;

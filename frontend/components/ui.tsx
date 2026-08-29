@@ -49,11 +49,56 @@ export function Logo() {
   return <Link className="inline-flex items-center text-xl font-bold text-blue" href="/">BillGang</Link>;
 }
 
-export function Avatar({ user, size = "normal" }: { user?: { display_name?: string | null; avatar_url?: string | null }; size?: "small" | "normal" }) {
-  const name = user?.display_name || "Member";
-  const sizeClass = size === "small" ? "h-7 w-7 text-xs" : "h-10 w-10";
-  const commonClass = `grid flex-none place-items-center rounded-full bg-indigo-100 font-bold text-blue object-cover ${sizeClass}`;
-  return user?.avatar_url ? <img className={commonClass} src={user.avatar_url} alt={name} /> : <span className={commonClass}>{name.slice(0, 1).toUpperCase()}</span>;
+export function shortName(user?: { display_name?: string | null; email?: string | null }) {
+  const raw = (user?.display_name || user?.email?.split("@")[0] || "Member").trim();
+  return (raw.split(/\s+/)[0] || raw).slice(0, 4);
+}
+
+export function Avatar({
+  user,
+  size = "normal",
+  className = "",
+}: {
+  user?: { display_name?: string | null; email?: string | null; avatar_url?: string | null };
+  size?: "tiny" | "small" | "normal";
+  className?: string;
+}) {
+  const name = shortName(user);
+  const sizeClass = size === "tiny" ? "h-5 w-5 text-[10px]" : size === "small" ? "h-7 w-7 text-xs" : "h-10 w-10";
+  const commonClass = `grid flex-none place-items-center rounded-full bg-indigo-100 font-bold text-blue object-cover ${sizeClass} ${className}`.trim();
+  return user?.avatar_url
+    ? <img className={commonClass} src={user.avatar_url} alt={name} title={user.display_name || user.email || name} />
+    : <span className={commonClass} title={user?.display_name || user?.email || name}>{name.slice(0, 1).toUpperCase()}</span>;
+}
+
+/** Overlapping faces, GitHub commit co-author style. */
+export function AvatarStack({
+  users,
+  max = 5,
+}: {
+  users: { display_name?: string | null; email?: string | null; avatar_url?: string | null }[];
+  max?: number;
+}) {
+  if (users.length === 0) return null;
+  const shown = users.slice(0, max);
+  const extra = users.length - shown.length;
+  return (
+    <div className="flex items-center" aria-label="Assigned people">
+      {shown.map((user, index) => (
+        <Avatar
+          key={`${user.display_name || user.email || "m"}-${index}`}
+          size="tiny"
+          user={user}
+          className={`ring-2 ring-white ${index === 0 ? "" : "-ml-2"}`}
+        />
+      ))}
+      {extra > 0 && (
+        <span className="-ml-2 grid h-5 min-w-5 place-items-center rounded-full bg-slate-100 px-1 text-[10px] font-bold text-muted ring-2 ring-white">
+          +{extra}
+        </span>
+      )}
+    </div>
+  );
 }
 
 export function downloadSvg(id: string, filename: string) {
