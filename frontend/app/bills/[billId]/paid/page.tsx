@@ -3,69 +3,78 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
-import { CheckCircle2, Download, Upload, UserRound } from "lucide-react";
+import { CheckCircle2, Download, UserRound, WalletCards } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Protected, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { BillNav } from "@/components/bill-nav";
 import { Button, ErrorMessage, downloadSvg } from "@/components/ui";
-import type { Bill, User } from "@/lib/types";
+import type { Bill, Payment, User } from "@/lib/types";
 
 function PaymentContent() {
   const { billId } = useParams<{ billId: string }>();
   const params = useSearchParams();
   const { user } = useAuth();
   const [bill, setBill] = useState<Bill | null>(null);
-  const [qrData, setQrData] = useState<string | null>(null);
+  const [payment, setPayment] = useState<Payment | null>(null);
   const [toUser, setToUser] = useState<User | null>(null);
-  const [paymentId, setPaymentId] = useState("");
-  const [slip, setSlip] = useState<File | null>(null);
-  const [slipPreview, setSlipPreview] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [qrData, setQrData] = useState<string | null>(null);
+  const amountParam = Number(params.get("amount") || 0);
+  const [amount, setAmount] = useState(amountParam);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [billSettled, setBillSettled] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const from = params.get("from") || user?.id || "";
   const to = params.get("to") || "";
-  const amount = Number(params.get("amount") || 0);
-
-  useEffect(() => {
-    if (!slip || !slip.type.startsWith("image/")) {
-      setSlipPreview("");
-      return;
-    }
-    const objectUrl = URL.createObjectURL(slip);
-    setSlipPreview(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [slip]);
+  const paymentId = params.get("paymentId") || "";
 
   useEffect(() => {
     let cancelled = false;
     async function loadPayment() {
       setLoading(true);
       setError("");
-      if (!from || !to || !Number.isFinite(amount) || amount <= 0) {
-        setError("This payment link is missing the payer details.");
-        setLoading(false);
-        return;
-      }
       try {
+        if (paymentId) {
+          const [billResult, paymentResult] = await Promise.all([
+            api.bill(billId),
+            api.payment(paymentId),
+          ]);
+          if (cancelled) return;
+          if (paymentResult.payment.bill_id !== billId) {
+            throw new Error("This payment does not belong to this bill.");
+          }
+          setBill(billResult.bill);
+          setPayment(paymentResult.payment);
+          setAmount(paymentResult.payment.amount);
+          setToUser(paymentResult.payment.to_user || null);
+          setQrData(paymentResult.qr_data);
+          setConfirmed(paymentResult.payment.status === "confirmed");
+          return;
+        }
+
+        if (!from || !to || !Number.isFinite(amountParam) || amountParam <= 0) {
+          throw new Error("This payment link is missing the payer details.");
+        }
         const [billResult, paymentResult] = await Promise.all([
           api.bill(billId),
           api.createPayment({
             bill_id: billId,
             from_user_id: from,
             to_user_id: to,
-            amount,
+            amount: amountParam,
           }),
         ]);
         if (cancelled) return;
         setBill(billResult.bill);
+        setPayment(paymentResult.payment);
+        setAmount(paymentResult.amount);
         setToUser(paymentResult.to_user);
         setQrData(paymentResult.qr_data);
-        setPaymentId(paymentResult.payment.id);
+        setConfirmed(paymentResult.payment.status === "confirmed");
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Could not create payment");
       } finally {
@@ -76,14 +85,22 @@ function PaymentContent() {
     return () => {
       cancelled = true;
     };
-  }, [amount, billId, from, retryKey, to]);
+  }, [amountParam, billId, from, paymentId, retryKey, to]);
 
-  async function confirm() {
-    if (!slip || !paymentId) return;
-    setWorking(true); setError("");
-    try { await api.confirmPayment(paymentId, slip); setSubmitted(true); }
-    catch (err) { setError(err instanceof Error ? err.message : "Could not upload slip"); }
-    finally { setWorking(false); }
+  async function confirmPayment() {
+    if (!payment || payment.status === "confirmed") return;
+    setWorking(true);
+    setError("");
+    try {
+      const result = await api.confirmPayment(payment.id);
+      setPayment(result.payment);
+      setConfirmed(true);
+      setBillSettled(result.bill_settled);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not confirm payment");
+    } finally {
+      setWorking(false);
+    }
   }
 
   if (!bill) {
@@ -111,12 +128,13 @@ function PaymentContent() {
       <Download size={20} />
     </button>
   ) : null;
+  const isPayer = payment?.from_user_id === user?.id;
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-md bg-bg pb-8">
       <BillNav
         bill={bill}
-        title={`฿${params.get("amount") || amount.toFixed(2)}`}
+        title={`฿${amount.toFixed(2)}`}
         backHref={`/bills/${billId}/summary`}
         action={saveAction}
       />
@@ -126,10 +144,32 @@ function PaymentContent() {
           <div className="grid min-h-[70vh] place-items-center">
             <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
           </div>
+        ) : confirmed ? (
+          <div className="grid min-h-[70vh] place-items-center text-center">
+            <div>
+              <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-success">
+                <CheckCircle2 size={30} />
+              </div>
+              <h2>Payment confirmed</h2>
+              <p className="mb-6 text-muted">
+                {billSettled
+                  ? "This bill is fully settled."
+                  : "Your payment has been marked as paid."}
+              </p>
+              <Link
+                className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-blue px-5 font-bold text-white"
+                href={`/bills/${billId}/summary`}
+              >
+                Back to summary
+              </Link>
+            </div>
+          </div>
         ) : !qrData ? (
           <div className="grid min-h-[70vh] place-items-center text-center">
             <div>
-              <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue">▣</div>
+              <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue">
+                <WalletCards size={25} />
+              </div>
               <h2>No PromptPay number set</h2>
               <p className="mb-6 text-muted">
                 {toUser?.display_name || "The recipient"} has not added a PromptPay number yet.
@@ -172,82 +212,46 @@ function PaymentContent() {
               </div>
             </section>
 
-            {!submitted ? (
-              <label
-                htmlFor="payment-slip"
-                className={`grid cursor-pointer gap-3 rounded-2xl border bg-white p-6 text-center ${
-                  slip ? "border-2 border-success" : "border-line"
-                }`}
-              >
-                {slipPreview ? (
-                  <Image
-                    src={slipPreview}
-                    alt="Selected payment slip"
-                    width={640}
-                    height={360}
-                    unoptimized
-                    className="h-40 w-full rounded-xl object-cover"
-                  />
-                ) : (
-                  <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-soft text-blue">
-                    <Upload size={28} />
-                  </span>
-                )}
-                <strong className={slip ? "text-success" : "text-ink"}>
-                  {slip ? "Slip selected" : "Upload transfer slip"}
-                </strong>
-                <span className="text-sm text-muted">
-                  {slip ? "Tap to change slip" : "Tap to choose a slip from gallery"}
-                </span>
-                <input
-                  id="payment-slip"
-                  className="hidden"
-                  type="file"
-                  accept="image/*,application/pdf"
-                  onChange={(event) => setSlip(event.target.files?.[0] || null)}
-                />
-              </label>
+            <div className="rounded-2xl bg-soft px-4 py-4 text-center text-sm text-slate-600">
+              Scan this QR code with your banking app, complete the transfer, then tap the button below.
+            </div>
+
+            {isPayer ? (
+              <div className="sticky bottom-0 z-10 -mx-5 grid gap-3 bg-bg px-5 pb-4 pt-1">
+                <Button className="min-h-14 w-full" loading={working} onClick={() => void confirmPayment()}>
+                  I have paid
+                </Button>
+              </div>
             ) : (
-              <div className="flex items-center gap-3 rounded-2xl border border-success/30 bg-emerald-50 p-4 text-sm font-semibold text-success">
-                {slipPreview && (
-                  <Image
-                    src={slipPreview}
-                    alt=""
-                    width={56}
-                    height={56}
-                    unoptimized
-                    className="h-14 w-14 rounded-lg object-cover"
-                  />
-                )}
-                <span className="flex-1">Slip uploaded. Waiting for recipient review</span>
-                <CheckCircle2 size={28} />
+              <div className="rounded-2xl bg-white px-4 py-4 text-center text-sm font-semibold text-muted">
+                Waiting for the payer to confirm the payment.
               </div>
             )}
-
-            <div className="sticky bottom-0 z-10 -mx-5 grid gap-3 bg-bg px-5 pb-4 pt-1">
-              {submitted ? (
-                <Link
-                  className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-blue px-4 font-bold text-white"
-                  href={`/bills/${billId}/summary`}
-                >
-                  Done
-                </Link>
-              ) : (
-                <Button
-                  className={`min-h-14 w-full ${slip ? "bg-success hover:bg-success" : "bg-[#dcdfea]"}`}
-                  loading={working}
-                  disabled={!slip}
-                  onClick={() => void confirm()}
-                >
-                  {slip ? "Confirm Slip" : "Select a slip above first"}
-                </Button>
-              )}
-            </div>
           </div>
         )}
       </div>
     </main>
   );
 }
-function PaymentPageInner() { return <Suspense fallback={<div className="grid min-h-screen place-items-center"><span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" /></div>}><PaymentContent /></Suspense>; }
-export default function PaidPage() { return <Protected><PaymentPageInner /></Protected>; }
+
+function PaymentPageInner() {
+  return (
+    <Suspense
+      fallback={
+        <div className="grid min-h-screen place-items-center">
+          <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
+        </div>
+      }
+    >
+      <PaymentContent />
+    </Suspense>
+  );
+}
+
+export default function PaidPage() {
+  return (
+    <Protected>
+      <PaymentPageInner />
+    </Protected>
+  );
+}
