@@ -1,5 +1,10 @@
 import { prisma } from "../../db";
 import { decimalToNumber } from "../utils/decimal";
+import {
+  computeOwedAndBalances,
+  computePersonSubtotals,
+  round2,
+} from "../utils/billmath";
 import { minCashFlow, type Transfer } from "../utils/mincashflow";
 import { parseReceiptText, type ParsedItem } from "../utils/ocr";
 import { broadcast } from "../utils/broker";
@@ -220,6 +225,7 @@ export class BillService {
 
   static async assignItem(userid: string, billId: string, itemId: string, assignUserId: string) {
     await this.assertMember(userid, billId);
+    await this.assertMember(assignUserId, billId);
     await prisma.itemAssigns.upsert({
       where: { bill_item_id_user_id: { bill_item_id: itemId, user_id: assignUserId } },
       create: { bill_item_id: itemId, user_id: assignUserId },
@@ -245,6 +251,9 @@ export class BillService {
     imageMimeType?: string,
   ) {
     await this.assertMember(userid, billId);
+    if (!rawText && !imageBase64 && !imageUrl) {
+      throw new Error("RECEIPT_REQUIRED");
+    }
     if (imageUrl) {
       await prisma.bills.update({
         where: { id: billId },
@@ -316,35 +325,18 @@ export class BillService {
     const rawPayerId = bill.paid_by;
     const payerId = (rawPayerId === null || rawPayerId === undefined || rawPayerId === 'null') ? bill.created_by : rawPayerId;
 
-    const subtotal: Record<string, number> = {};
-    for (const member of bill.bill_members) subtotal[member.user_id] = 0;
+    const subtotal = computePersonSubtotals(
+      bill.bill_members.map((m) => m.user_id),
+      bill.bill_items.map((item) => ({
+        unit_price: Number(decimalToNumber(item.unit_price) ?? 0),
+        quantity: item.quantity,
+        assignees: item.item_assigns.map((a) => a.user_id),
+      })),
+    );
 
-    for (const item of bill.bill_items) {
-      const price = Number(decimalToNumber(item.unit_price) ?? 0);
-      const lineTotal = price * item.quantity;
-      const assignees = item.item_assigns.map((a) => a.user_id);
-      if (assignees.length === 0) continue;
-      const share = lineTotal / assignees.length;
-      for (const u of assignees) subtotal[u] = (subtotal[u] ?? 0) + share;
-    }
-
-    const vat = Number(decimalToNumber(bill.vat_pct) ?? 0) / 100;
-    const service = Number(decimalToNumber(bill.service_charge_pct) ?? 0) / 100;
-    const multiplier = (1 + service) * (1 + vat);
-
-    const owed: Record<string, number> = {};
-    let totalOwed = 0;
-    for (const [userId, amt] of Object.entries(subtotal)) {
-      const final = amt * multiplier;
-      owed[userId] = final;
-      totalOwed += final;
-    }
-
-    const balances: Record<string, number> = {};
-    for (const userId of Object.keys(owed)) {
-      balances[userId] = -owed[userId];
-    }
-    balances[payerId] = (balances[payerId] ?? 0) + totalOwed;
+    const vatPct = Number(decimalToNumber(bill.vat_pct) ?? 0);
+    const servicePct = Number(decimalToNumber(bill.service_charge_pct) ?? 0);
+    const { owed, balances } = computeOwedAndBalances(subtotal, vatPct, servicePct, payerId);
 
     const transfers: Transfer[] = minCashFlow(balances);
 
@@ -384,4 +376,3 @@ export class BillService {
   }
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;

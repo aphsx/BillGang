@@ -1,7 +1,15 @@
 import { PrismaNeon } from "@prisma/adapter-neon";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/index.js";
+import { Pool } from "pg";
 
-const adapter = new PrismaNeon({ connectionString: process.env.DATABASE_URL });
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error("DATABASE_URL is required");
+}
+
+const adapter = /neon\.(tech|build)/i.test(connectionString)
+  ? new PrismaNeon({ connectionString })
+  : new PrismaPg(new Pool({ connectionString }));
 
 export const prisma = new PrismaClient({ adapter });
- 
