@@ -15,7 +15,7 @@
 
 * { box-sizing: border-box; }
 html, body { min-height: 100%; }
-body { margin: 0; color: var(--ink); background: var(--bg); font-family: Roboto, Arial, sans-serif; }
+body { margin: 0; color: var(--ink); background: #e6e8ef; font-family: Roboto, Arial, sans-serif; }
 a { color: inherit; text-decoration: none; }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
@@ -24,7 +24,7 @@ h1 { margin-bottom: 8px; font-size: 28px; line-height: 1.2; font-weight: 700; }
 h2 { font-size: 20px; line-height: 1.25; font-weight: 700; }
 h3 { margin-bottom: 7px; font-size: 16px; }
 
-.app-shell { min-height: 100vh; }
+.app-shell, .auth-page { width: min(100%, 430px); min-height: 100vh; margin: 0 auto; background: var(--bg); }
 .topbar, .screen-appbar {
   height: 64px;
   display: flex;
@@ -45,7 +45,7 @@ h3 { margin-bottom: 7px; font-size: 16px; }
 .topbar-actions { display: flex; align-items: center; gap: 10px; }
 .topbar-actions > .muted { display: none; }
 
-.page { width: min(100%, 560px); margin: 0 auto; padding: 0 20px 32px; }
+.page { width: min(100%, 430px); min-height: 100vh; margin: 0 auto; padding: 0 20px 32px; background: var(--bg); }
 .page > .screen-appbar { margin-right: -20px; margin-left: -20px; }
 .page > .back-link { margin: 4px 0 8px; }
 .hero { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 24px; }
@@ -129,7 +129,7 @@ h3 { margin-bottom: 7px; font-size: 16px; }
 .ocr-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
 .ocr-heading h2, .ocr-heading p { margin-bottom: 3px; }
 .ocr-heading p { font-size: 12px; line-height: 1.35; }
-.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); }
+.auth-page { display: grid; place-items: center; padding: 24px; }
 .auth-card { width: min(100%, 440px); border: 0; box-shadow: none; background: transparent; padding: 0; }
 .auth-heading { text-align: center; margin-bottom: 30px; }
 .auth-heading .brand { justify-content: center; margin-bottom: 32px; font-size: 28px; }
@@ -231,13 +231,13 @@ h3 { margin-bottom: 7px; font-size: 16px; }
 .dropzone input { margin-top: 12px; }
 .footer-note { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
 .fab {
-  position: fixed; right: max(20px, calc((100vw - 560px) / 2 + 20px)); bottom: 24px;
+  position: fixed; right: max(20px, calc((100vw - 430px) / 2 + 20px)); bottom: 24px;
   display: grid; place-items: center; width: 56px; height: 56px; border: 0;
   border-radius: 50%; color: white; background: var(--blue); box-shadow: 0 6px 16px #4e54c850;
 }
 .bottom-sheet-backdrop { position: fixed; inset: 0; z-index: 10; background: #18203d55; }
 .bottom-sheet {
-  position: absolute; right: 0; bottom: 0; left: 0; padding: 24px;
+  position: absolute; right: 0; bottom: 0; left: 0; width: min(100%, 430px); margin: 0 auto; padding: 24px;
   border-radius: 24px 24px 0 0; background: var(--white);
 }
 .sheet-handle { width: 40px; height: 4px; margin: -4px auto 20px; border-radius: 2px; background: #c9cedb; }
