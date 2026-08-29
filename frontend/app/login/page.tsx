@@ -52,7 +52,7 @@ export default function LoginPage() {
         </form>
         <div className="my-5 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line"><span>or</span></div>
         {googleSubmitting && <p className="mb-3 text-center text-sm text-muted">Signing in with Google...</p>}
-        <GoogleSignIn onCredential={handleGoogleCredential} />
+        <GoogleSignIn onCredential={handleGoogleCredential} loading={googleSubmitting} />
         <p className="my-5 text-center text-sm text-muted">New to BillGang? <Link className="font-bold text-blue" href="/register">Create an account</Link></p>
       </section>
     </main>

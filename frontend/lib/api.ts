@@ -8,6 +8,14 @@ import type {
 } from "@/lib/types";
 
 const API_BASE = "/api";
+const MAX_ATTEMPTS = 3;
+const REQUEST_TIMEOUT_MS = 15000;
+const RETRY_DELAY_MS = 700;
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+function wait(milliseconds: number) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
 
 export function getToken() {
   if (typeof window === "undefined") return null;
@@ -28,14 +36,37 @@ async function request<T>(path: string, init: RequestInit = {}) {
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
-  const body = (await response.json().catch(() => ({}))) as T & { message?: string };
-  if (!response.ok) throw new Error(body.message || `Request failed (${response.status})`);
-  return body;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        headers,
+        cache: "no-store",
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (attempt === MAX_ATTEMPTS - 1) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          throw new Error("The server took too long to respond. Please try again.");
+        }
+        throw error instanceof Error ? error : new Error("Unable to reach the server. Please try again.");
+      }
+      await wait(RETRY_DELAY_MS * (attempt + 1));
+      continue;
+    } finally {
+      clearTimeout(timeout);
+    }
+    const body = (await response.json().catch(() => ({}))) as T & { message?: string };
+    if (response.ok) return body;
+    if (!RETRYABLE_STATUSES.has(response.status) || attempt === MAX_ATTEMPTS - 1) {
+      throw new Error(body.message || `Request failed (${response.status})`);
+    }
+    await wait(RETRY_DELAY_MS * (attempt + 1));
+  }
+  throw new Error("Unable to reach the server. Please try again.");
 }
 
 export const api = {
