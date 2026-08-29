@@ -75,12 +75,12 @@ export function GoogleSignIn({ onCredential }: GoogleSignInProps) {
     });
   }, [clientId, onCredential, ready]);
 
-  if (!clientId) return <p className="muted google-auth-status">{error || "Google Sign-In is not configured"}</p>;
-  if (error) return <p className="muted google-auth-status">{error}</p>;
+  if (!clientId) return <p className="mb-3 text-center text-[13px] text-muted">{error || "Google Sign-In is not configured"}</p>;
+  if (error) return <p className="mb-3 text-center text-[13px] text-muted">{error}</p>;
 
   return (
-    <div className="google-auth">
-      {!ready && <p className="muted google-auth-status">Loading Google Sign-In...</p>}
+    <div className="grid min-h-10 justify-items-center">
+      {!ready && <p className="mb-3 text-center text-[13px] text-muted">Loading Google Sign-In...</p>}
       <div ref={buttonRef} />
     </div>
   );
