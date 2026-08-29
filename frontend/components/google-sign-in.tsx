@@ -58,6 +58,7 @@ export function GoogleSignIn({ onCredential }: GoogleSignInProps) {
     if (!clientId || !ready || !buttonRef.current || !window.google) return;
 
     buttonRef.current.replaceChildren();
+    const buttonWidth = Math.min(400, buttonRef.current.clientWidth || 400);
     window.google.accounts.id.initialize({
       client_id: clientId,
       callback: (response) => {
@@ -69,7 +70,7 @@ export function GoogleSignIn({ onCredential }: GoogleSignInProps) {
     window.google.accounts.id.renderButton(buttonRef.current, {
       theme: "outline",
       size: "large",
-      width: 400,
+      width: buttonWidth,
       text: "continue_with",
     });
   }, [clientId, onCredential, ready]);

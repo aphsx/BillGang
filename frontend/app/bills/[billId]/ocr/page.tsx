@@ -62,7 +62,7 @@ function OcrContent() {
   return (
     <main className="page">
       <BillNav bill={bill} title="Scan Receipt" backHref={`/bills/${billId}/items`} />
-      <section className="card form-card ocr-card" style={{ width: "min(680px,100%)" }}>
+      <section className="card form-card ocr-card max-w-2xl">
         <div className="ocr-heading">
           <div className="stat-icon"><ScanLine /></div>
           <div><h2>Receipt Scanner</h2><p className="muted">ML Kit reads text on-device, then our AI structures it.</p></div>
@@ -70,14 +70,14 @@ function OcrContent() {
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <form onSubmit={scan}>
           <div className="dropzone"><strong>Receipt image</strong><br /><span>JPG, PNG, or HEIC</span><br /><input type="file" accept="image/*" onChange={(event) => setFile(event.target.files?.[0] || null)} /></div>
-          <div className="field" style={{ marginTop: 18 }}>
+          <div className="field mt-[18px]">
             <label htmlFor="raw-text">Receipt text <span className="muted">(optional)</span></label>
             <textarea id="raw-text" rows={5} value={rawText} onChange={(event) => setRawText(event.target.value)} placeholder={"Pad Thai 120\nTom Yum 180"} />
           </div>
           <Button type="submit" className="button-large" loading={working}><ScanLine size={17} /> Read receipt</Button>
         </form>
         {items.length > 0 && (
-          <div style={{ marginTop: 28 }}>
+          <div className="mt-7">
             <div className="section-head"><div><h3>Review detected items</h3><p className="muted">Edit any mistake before adding them to the bill.</p></div><Button onClick={() => setItems([...items, { name: "", quantity: 1, unit_price: 0 }])}>Add row</Button></div>
             <div className="item-list">
               {items.map((item, index) => (
