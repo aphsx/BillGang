@@ -49,7 +49,7 @@ describe("split bill end-to-end", () => {
 
     const details = await BillService.getBill(alice.id, bill.id);
     expect(details.members).toHaveLength(3);
-    expect(details.items).toHaveLength(4);
+    expect(details.items.map((item) => item.name)).toEqual(["Pad Thai", "Tom Yum", "Beer", "Salad"]);
     const byName = Object.fromEntries(details.items.map((item) => [item.name, item]));
 
     await BillService.assignItem(alice.id, bill.id, byName["Pad Thai"].id, alice.id);

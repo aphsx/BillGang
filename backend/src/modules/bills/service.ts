@@ -183,22 +183,15 @@ export class BillService {
     const items = "items" in body ? body.items : [body];
     if (items.length === 0) return [];
 
-    if (items.length === 1) {
-      const created = await prisma.billItems.create({
-        data: { bill_id: billId, ...items[0] },
-      });
-      return [serializeItem(created)];
+    const created = [];
+    for (const it of items) {
+      created.push(
+        await prisma.billItems.create({
+          data: { bill_id: billId, ...it },
+        }),
+      );
     }
-
-    await prisma.billItems.createMany({
-      data: items.map((it) => ({ bill_id: billId, ...it })),
-    });
-    const recent = await prisma.billItems.findMany({
-      where: { bill_id: billId },
-      orderBy: { created_at: "desc" },
-      take: items.length,
-    });
-    return recent.reverse().map(serializeItem);
+    return created.map(serializeItem);
   }
 
   static async updateItem(
