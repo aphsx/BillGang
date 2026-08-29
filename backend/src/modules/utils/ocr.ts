@@ -59,6 +59,10 @@ type ChatCompletionResponse = {
   choices?: Array<{ message?: { content?: string } }>;
 };
 
+type OllamaChatResponse = {
+  message?: { content?: string };
+};
+
 // ── Prompts ───────────────────────────────────────────────────────────────────
 const VISION_PROMPT = (
   _rawText: string,
@@ -279,7 +283,7 @@ const parseItems = (content: string): ParsedReceipt => {
   };
 };
 
-// ── Groq Vision ──────────────────────────────────────────────────────────────
+// ── Vision providers ─────────────────────────────────────────────────────────
 const tryGroqVisionWithModel = async (
   model: string,
   rawText: string,
@@ -342,6 +346,60 @@ const callGroqVision = async (
   }
 };
 
+const callOllama = async (
+  rawText: string,
+  imageBase64?: string,
+): Promise<ParsedReceipt> => {
+  const apiKey = process.env.OLLAMA_API_KEY;
+  if (!apiKey) throw new Error("OLLAMA_API_KEY not set");
+
+  const model = process.env.OLLAMA_OCR_MODEL ?? "gemma4:31b-cloud";
+  const baseUrl = (process.env.OLLAMA_BASE_URL ?? "https://ollama.com").replace(/\/$/, "");
+  const content = imageBase64
+    ? VISION_PROMPT(rawText)
+    : `${PROMPT}\n\nOCR text from receipt:\n"""\n${rawText}\n"""`;
+  const message: Record<string, unknown> = {
+    role: "user",
+    content,
+  };
+  if (imageBase64) message.images = [imageBase64];
+
+  const res = await fetch(`${baseUrl}/api/chat`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [message],
+      stream: false,
+      options: { temperature: 0, num_predict: 1024 },
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Ollama (${model}) responded ${res.status}: ${err}`);
+  }
+
+  const body = (await res.json()) as OllamaChatResponse;
+  const responseContent = body.message?.content;
+  if (!responseContent) throw new Error(`Ollama (${model}) empty response`);
+  return parseItems(responseContent);
+};
+
+const callVision = async (
+  rawText: string,
+  imageBase64: string,
+  imageMimeType: string,
+): Promise<ParsedReceipt> => {
+  const provider = process.env.OCR_PROVIDER ?? (process.env.OLLAMA_API_KEY ? "ollama" : "groq");
+  return provider === "ollama"
+    ? callOllama(rawText, imageBase64)
+    : callGroqVision(rawText, imageBase64, imageMimeType);
+};
+
 
 // ── Groq text — llama-3.3-70b-versatile ──────────────────────────────────────
 const callGroqText = async (rawText: string): Promise<ParsedReceipt> => {
@@ -378,6 +436,11 @@ const callGroqText = async (rawText: string): Promise<ParsedReceipt> => {
   const content = body.choices?.[0]?.message?.content;
   if (!content) throw new Error("Groq Text empty response");
   return parseItems(content);
+};
+
+const callText = async (rawText: string): Promise<ParsedReceipt> => {
+  const provider = process.env.OCR_PROVIDER ?? (process.env.OLLAMA_API_KEY ? "ollama" : "groq");
+  return provider === "ollama" ? callOllama(rawText) : callGroqText(rawText);
 };
 
 // ── Regex fallback ────────────────────────────────────────────────────────────
@@ -715,10 +778,10 @@ export const parseReceiptText = async (
   const looseRegexItems = regexFallback(rawText, { allowUnnamedRows: true });
   const expectedItemCount = Math.max(regexItems.length, looseRegexItems.length);
 
-  // 1) Groq Vision (llama-3.2-90b-vision) — best for Thai image directly
+  // 1) Configured vision provider — best for Thai image directly
   if (imageBase64) {
     try {
-      const parsed = await callGroqVision(rawText, imageBase64, imageMimeType);
+      const parsed = await callVision(rawText, imageBase64, imageMimeType);
       if (isCompleteEnough(parsed.items, expectedItemCount)) return parsed;
       console.warn(`[ocr] Groq Vision returned ${parsed.items.length}/${expectedItemCount} items.`);
     } catch (err) {
@@ -726,10 +789,10 @@ export const parseReceiptText = async (
     }
   }
 
-  // 2) Groq Text (llama-3.3-70b) — always try if rawText has content
+  // 2) Configured text provider — always try if rawText has content
   if (rawText.trim()) {
     try {
-      const parsed = await callGroqText(rawText);
+      const parsed = await callText(rawText);
       if (isCompleteEnough(parsed.items, expectedItemCount)) return parsed;
       console.warn(`[ocr] Groq Text returned ${parsed.items.length}/${expectedItemCount} items, trying regex`);
     } catch (err) {

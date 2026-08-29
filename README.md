@@ -76,6 +76,19 @@ bun install
 bun run dev
 ```
 
+### Configure Ollama Cloud OCR
+
+Create an Ollama Cloud API key, then add these server-side variables to the root `.env`:
+
+```env
+OCR_PROVIDER=ollama
+OLLAMA_BASE_URL=https://ollama.com
+OLLAMA_OCR_MODEL=gemma4:31b-cloud
+OLLAMA_API_KEY=your-ollama-cloud-api-key
+```
+
+The backend sends receipt images to Ollama Cloud and parses the returned JSON. Keep `OLLAMA_API_KEY` out of frontend code and do not commit `.env`.
+
 ## Project Structure
 
 ```
