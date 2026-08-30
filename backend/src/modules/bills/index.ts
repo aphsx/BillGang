@@ -279,9 +279,8 @@ export const BillModule = new Elysia({ prefix: "/bills" })
         return { message: "Unauthorized" };
       }
       try {
-        const imageBase64 = body.image
-          ? Buffer.from(await body.image.arrayBuffer()).toString("base64")
-          : undefined;
+        const imageData = body.image ? await body.image.arrayBuffer() : undefined;
+        const imageBase64 = imageData ? Buffer.from(imageData).toString("base64") : undefined;
         return await BillService.runOcr(
           userid,
           params.id,
@@ -289,6 +288,7 @@ export const BillModule = new Elysia({ prefix: "/bills" })
           body.image_url,
           imageBase64,
           body.image?.type,
+          imageData,
         );
       } catch (err: any) {
         return handleError(err, set);

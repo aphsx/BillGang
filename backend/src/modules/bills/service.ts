@@ -9,6 +9,7 @@ import { minCashFlow, type Transfer } from "../utils/mincashflow";
 import { parseReceiptText } from "../utils/ocr";
 import { broadcast } from "../utils/broker";
 import { UserStatsService } from "../users/service";
+import { uploadImage } from "../utils/storage";
 import type {
   BillCreateRequest,
   BillItemAssignmentsRequest,
@@ -335,16 +336,29 @@ export class BillService {
     imageUrl?: string,
     imageBase64?: string,
     imageMimeType?: string,
+    imageData?: ArrayBuffer,
   ) {
     await this.assertMember(userid, billId);
     if (!rawText && !imageBase64 && !imageUrl) {
       throw new Error("RECEIPT_REQUIRED");
     }
-    if (imageUrl) {
-      await prisma.bills.update({
-        where: { id: billId },
-        data: { receipt_image_url: imageUrl },
-      });
+    if (imageData || imageUrl) {
+      try {
+        const receiptImageUrl = imageData
+          ? await uploadImage(imageData, imageMimeType || "image/jpeg", "receipts")
+          : imageUrl;
+        if (receiptImageUrl) {
+          await prisma.bills.update({
+            where: { id: billId },
+            data: { receipt_image_url: receiptImageUrl },
+          });
+        }
+      } catch (error) {
+        console.warn(
+          "[storage] Receipt image upload/save failed; continuing without image:",
+          error instanceof Error ? error.message : error,
+        );
+      }
     }
     const parsed = await parseReceiptText(rawText, imageBase64, imageMimeType);
     return parsed;
