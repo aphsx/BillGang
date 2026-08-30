@@ -14,7 +14,7 @@ export function ReceiptCapture({
   autoOpenCamera?: boolean;
 }) {
   const webcamRef = useRef<WebcamHandle>(null);
-  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(autoOpenCamera);
   const [cameraError, setCameraError] = useState("");
 
   useEffect(() => {
