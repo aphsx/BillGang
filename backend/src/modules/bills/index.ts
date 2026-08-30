@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia";
 import {
   BillCreatePayload,
+  BillFinalizePayload,
   BillIdParams,
   BillItemAssignmentsPayload,
   BillItemIdParams,
@@ -178,6 +179,27 @@ export const BillModule = new Elysia({ prefix: "/bills" })
       }
     },
     { params: BillIdParams, body: BillItemsPayload },
+  )
+
+  .post(
+    "/:id/finalize",
+    async ({ params, body, userid, set }) => {
+      if (!userid) {
+        set.status = 401;
+        return { message: "Unauthorized" };
+      }
+      try {
+        const result = await BillService.finalizeBill(userid, params.id, body);
+        broadcast(params.id, { type: "bill_updated", bill: result.bill });
+        for (const item of result.items) {
+          broadcast(params.id, { type: "item_added", item });
+        }
+        return result;
+      } catch (err: any) {
+        return handleError(err, set);
+      }
+    },
+    { params: BillIdParams, body: BillFinalizePayload },
   )
 
   .put(

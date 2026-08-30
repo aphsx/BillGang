@@ -147,6 +147,25 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+  finalizeBill: (
+    billId: string,
+    data: {
+      name?: string;
+      date?: string;
+      receipt_total?: number;
+      charges_included?: boolean;
+      vat_pct?: number;
+      service_charge_pct?: number;
+      items: { name: string; quantity: number; unit_price: number }[];
+    },
+  ) =>
+    request<{
+      bill: import("@/lib/types").Bill;
+      items: BillItem[];
+    }>(`/bills/${billId}/finalize`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }, { maxAttempts: 1 }),
   updateItem: (billId: string, itemId: string, data: Partial<BillItem>) =>
     request<{ item: BillItem }>(`/bills/${billId}/items/${itemId}`, {
       method: "PUT",

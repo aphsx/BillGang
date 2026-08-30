@@ -16,6 +16,19 @@ const OCR_LOADING_STEPS = [
   "Organizing items and prices",
 ];
 const OCR_MAX_WAIT_MS = 90_000;
+const OCR_DRAFT_KEY = (billId: string) => `billgang:ocr-draft:${billId}`;
+
+type OcrDraft = {
+  bill: {
+    name: string;
+    date: string;
+    receipt_total?: number;
+    charges_included: boolean;
+    vat_pct: number;
+    service_charge_pct: number;
+  };
+  items: { name: string; quantity: number; unit_price: number }[];
+};
 
 function ItemsPageContent() {
   const { billId } = useParams<{ billId: string }>();
@@ -25,6 +38,7 @@ function ItemsPageContent() {
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [form, setForm] = useState({ name: "", quantity: "1", price: "" });
   const [draftItems, setDraftItems] = useState<BillItem[]>([]);
+  const [draftBill, setDraftBill] = useState<OcrDraft["bill"] | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(ocrState === "processing");
@@ -78,6 +92,27 @@ function ItemsPageContent() {
     return () => stopPolling(interval);
   }, [billId, load, ocrState, router]);
   useEffect(() => {
+    if (ocrState !== "review") return;
+    const rawDraft = window.sessionStorage.getItem(OCR_DRAFT_KEY(billId));
+    if (!rawDraft) {
+      setError("OCR draft was not found. You can add items manually.");
+      return;
+    }
+    try {
+      const draft = JSON.parse(rawDraft) as OcrDraft;
+      setDraftBill(draft.bill);
+      setDraftItems(
+        draft.items.map((item, index) => ({
+          ...item,
+          id: `pending-ocr-${index}`,
+          bill_id: billId,
+        })),
+      );
+    } catch {
+      setError("OCR draft could not be loaded. You can add items manually.");
+    }
+  }, [billId, ocrState]);
+  useEffect(() => {
     if (ocrState !== "processing" || !ocrLoading) return;
     setOcrStep(0);
     const timers = OCR_LOADING_STEPS.slice(1).map((_, index) =>
@@ -92,17 +127,28 @@ function ItemsPageContent() {
       return;
     }
     const optimistic: BillItem = { id: `pending-${Date.now()}`, bill_id: billId, name: form.name, quantity: Number(form.quantity), unit_price: Number(form.price) };
-    setDetails((current) => current && { ...current, items: [...current.items, optimistic] });
     setDraftItems((current) => [...current, optimistic]);
     setForm({ name: "", quantity: "1", price: "" });
   }
   async function finishItems() {
-    if (draftItems.length === 0) { router.push(`/bills/${billId}/assign`); return; }
+    if (draftItems.length === 0 && ocrState !== "review") {
+      router.push(`/bills/${billId}/assign`);
+      return;
+    }
     setSaving(true); setError("");
     try {
-      await api.addItem(billId, {
-        items: draftItems.map(({ name, quantity, unit_price }) => ({ name, quantity, unit_price })),
-      });
+      if (ocrState === "review") {
+        if (!draftBill) throw new Error("OCR draft is still loading. Please try again.");
+        await api.finalizeBill(billId, {
+          ...draftBill,
+          items: draftItems.map(({ name, quantity, unit_price }) => ({ name, quantity, unit_price })),
+        });
+        window.sessionStorage.removeItem(OCR_DRAFT_KEY(billId));
+      } else {
+        await api.addItem(billId, {
+          items: draftItems.map(({ name, quantity, unit_price }) => ({ name, quantity, unit_price })),
+        });
+      }
       router.push(`/bills/${billId}/assign`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save items");
@@ -126,13 +172,15 @@ function ItemsPageContent() {
     void api.updateItem(billId, item.id, { quantity }).then(load).catch((err) => setError(err instanceof Error ? err.message : "Could not update item"));
   }
   if (!details) return <div className="grid min-h-screen place-items-center"><span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" /></div>;
+  const displayedItems = [...details.items, ...draftItems];
+  const reviewingOcr = ocrState === "review";
   const waitingForOcr = ocrState === "processing" && ocrLoading;
 
   return <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
     <BillNav
       bill={details.bill}
       title="Add Items"
-      action={!waitingForOcr && <button type="button" className="border-0 bg-transparent font-bold text-blue disabled:opacity-50" onClick={() => void finishItems()} disabled={saving}>{saving ? "Saving..." : "Done"}</button>}
+      action={!waitingForOcr && (!reviewingOcr || draftBill) && <button type="button" className="border-0 bg-transparent font-bold text-blue disabled:opacity-50" onClick={() => void finishItems()} disabled={saving}>{saving ? "Saving..." : "Done"}</button>}
     />
     <section className="px-0 py-4">
       {!waitingForOcr && <div className="mb-4 flex justify-start">
@@ -144,7 +192,7 @@ function ItemsPageContent() {
         <div className="h-24 rounded-2xl border border-line bg-white" />
       </div> : (
         <div className="grid gap-3">
-          {details.items.length === 0 ? <div className="p-12 px-5 text-center"><ReceiptIcon /><h3>No items yet</h3><p className="mb-6 text-muted">Add items below or scan a receipt.</p><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> Scan Receipt</Link></div> : details.items.map((item) => <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border border-line bg-white p-4" key={item.id}><div className="min-w-0 break-words"><strong>{item.name}</strong><div className="text-muted">x{item.quantity} · {money(item.unit_price)}</div></div><div className="text-right font-bold">{money(item.quantity * item.unit_price)}</div><div className="col-span-2 flex items-center justify-end gap-1.5"><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, Math.max(1, item.quantity - 1))}><Minus size={15} /></button><span>{item.quantity}</span><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, item.quantity + 1)}><Plus size={15} /></button><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void remove(item)}><Trash2 size={15} /></button></div></div>)}
+          {displayedItems.length === 0 ? <div className="p-12 px-5 text-center"><ReceiptIcon /><h3>No items yet</h3><p className="mb-6 text-muted">Add items below or scan a receipt.</p><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> Scan Receipt</Link></div> : displayedItems.map((item) => <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border border-line bg-white p-4" key={item.id}><div className="min-w-0 break-words"><strong>{item.name}</strong><div className="text-muted">x{item.quantity} · {money(item.unit_price)}</div></div><div className="text-right font-bold">{money(item.quantity * item.unit_price)}</div><div className="col-span-2 flex items-center justify-end gap-1.5"><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, Math.max(1, item.quantity - 1))}><Minus size={15} /></button><span>{item.quantity}</span><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, item.quantity + 1)}><Plus size={15} /></button><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void remove(item)}><Trash2 size={15} /></button></div></div>)}
         </div>
       )}
     </section>

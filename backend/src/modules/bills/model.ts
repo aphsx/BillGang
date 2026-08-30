@@ -43,6 +43,17 @@ export const BillItemsPayload = t.Union([
 ]);
 export type BillItemsRequest = Static<typeof BillItemsPayload>;
 
+export const BillFinalizePayload = t.Object({
+  name: t.Optional(t.String()),
+  date: t.Optional(t.String()),
+  receipt_total: t.Optional(t.Number({ minimum: 0 })),
+  charges_included: t.Optional(t.Boolean()),
+  vat_pct: t.Optional(t.Number({ minimum: 0 })),
+  service_charge_pct: t.Optional(t.Number({ minimum: 0 })),
+  items: t.Array(ItemInput),
+});
+export type BillFinalizeRequest = Static<typeof BillFinalizePayload>;
+
 export const BillItemAssignmentsPayload = t.Object({
   assignments: t.Array(
     t.Object({

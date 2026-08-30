@@ -12,6 +12,7 @@ import { UserStatsService } from "../users/service";
 import { uploadImage } from "../utils/storage";
 import type {
   BillCreateRequest,
+  BillFinalizeRequest,
   BillItemAssignmentsRequest,
   BillItemsRequest,
   BillItemUpdateRequest,
@@ -246,6 +247,35 @@ export class BillService {
     }));
     await prisma.billItems.createMany({ data: created });
     return created.map(serializeItem);
+  }
+
+  static async finalizeBill(userid: string, billId: string, data: BillFinalizeRequest) {
+    await this.assertOwner(userid, billId);
+
+    const billData = {
+      ...(data.name !== undefined && { name: data.name }),
+      ...(data.date !== undefined && { date: new Date(data.date) }),
+      ...(data.receipt_total !== undefined && { receipt_total: data.receipt_total }),
+      ...(data.charges_included !== undefined && { charges_included: data.charges_included }),
+      ...(data.vat_pct !== undefined && { vat_pct: data.vat_pct }),
+      ...(data.service_charge_pct !== undefined && {
+        service_charge_pct: data.service_charge_pct,
+      }),
+    };
+    const created = data.items.map((item) => ({
+      id: crypto.randomUUID(),
+      bill_id: billId,
+      ...item,
+    }));
+    const [bill] = await prisma.$transaction([
+      prisma.bills.update({ where: { id: billId }, data: billData }),
+      prisma.billItems.createMany({ data: created }),
+    ]);
+
+    return {
+      bill: serializeBill(bill),
+      items: created.map(serializeItem),
+    };
   }
 
   static async updateItem(

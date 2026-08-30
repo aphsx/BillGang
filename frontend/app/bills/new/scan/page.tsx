@@ -25,9 +25,10 @@ function ScanReceiptForm() {
         vat_pct: 0,
       });
       createdBillId = result.bill.id;
-      router.push(`/bills/${createdBillId}/items?ocr=processing`);
-
       const ocrResult = await api.ocr(createdBillId, file);
+      if (ocrResult.items.length === 0) {
+        throw new Error("No items were detected. You can add them manually.");
+      }
       const itemSubtotal = ocrResult.items.reduce(
         (sum, item) => sum + item.quantity * item.unit_price,
         0,
@@ -35,20 +36,21 @@ function ScanReceiptForm() {
       const receiptTotal = ocrResult.total ?? undefined;
       const chargesIncluded =
         receiptTotal !== undefined && Math.abs(receiptTotal - itemSubtotal) <= 0.02;
-      await api.updateBill(createdBillId, {
-        name: ocrResult.store_name?.trim() || "Scanned receipt",
-        date: ocrResult.date || new Date().toISOString().slice(0, 10),
-        vat_pct: ocrResult.vat_pct ?? 0,
-        service_charge_pct: ocrResult.service_charge_pct ?? 0,
-        receipt_total: receiptTotal,
-        charges_included: chargesIncluded,
-      });
-
-      if (ocrResult.items.length === 0) {
-        throw new Error("No items were detected. You can add them manually.");
-      }
-      await api.addItem(createdBillId, { items: ocrResult.items });
-      router.replace(`/bills/${createdBillId}/items?ocr=done`);
+      window.sessionStorage.setItem(
+        `billgang:ocr-draft:${createdBillId}`,
+        JSON.stringify({
+          bill: {
+            name: ocrResult.store_name?.trim() || "Scanned receipt",
+            date: ocrResult.date || new Date().toISOString().slice(0, 10),
+            vat_pct: ocrResult.vat_pct ?? 0,
+            service_charge_pct: ocrResult.service_charge_pct ?? 0,
+            receipt_total: receiptTotal,
+            charges_included: chargesIncluded,
+          },
+          items: ocrResult.items,
+        }),
+      );
+      router.replace(`/bills/${createdBillId}/items?ocr=review`);
     } catch (err) {
       if (createdBillId) {
         router.replace(`/bills/${createdBillId}/items?ocr=failed`);
