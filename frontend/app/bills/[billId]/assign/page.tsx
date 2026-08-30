@@ -175,8 +175,8 @@ function AssignContent() {
   async function saveAllocation() {
     if (!splitItem) return;
     const totalAllocated = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
-    if (totalAllocated !== splitItem.quantity) {
-      setError(`Assign all ${splitItem.quantity} units before saving.`);
+    if (totalAllocated > splitItem.quantity) {
+      setError(`You can assign up to ${splitItem.quantity} units.`);
       return;
     }
     setSavingAssignments(true);
@@ -424,14 +424,14 @@ function AssignContent() {
             <div className={`mb-4 rounded-2xl px-4 py-3 text-center text-sm font-bold ${
               remainingUnits === 0 ? "bg-emerald-50 text-success" : "bg-amber-50 text-amber-800"
             }`}>
-              {remainingUnits === 0 ? "All units assigned" : `${remainingUnits} unit${remainingUnits === 1 ? "" : "s"} left`}
+              {remainingUnits === 0 ? "All units assigned" : `${remainingUnits} unit${remainingUnits === 1 ? "" : "s"} left to assign`}
             </div>
             <div className="grid">
               <button
                 type="button"
                 className="min-h-12 rounded-2xl border-0 bg-blue px-4 font-bold text-white disabled:opacity-50"
                 onClick={() => void saveAllocation()}
-                disabled={remainingUnits !== 0 || savingAssignments}
+                disabled={savingAssignments}
               >
                 {savingAssignments ? "Saving..." : "Save"}
               </button>
