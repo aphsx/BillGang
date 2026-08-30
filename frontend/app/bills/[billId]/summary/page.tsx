@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, CreditCard, UserCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, CreditCard, UserCheck, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Protected, useAuth } from "@/lib/auth";
 import { api, money } from "@/lib/api";
@@ -53,6 +53,7 @@ function SummaryContent() {
   const [error, setError] = useState("");
   const [markingPaid, setMarkingPaid] = useState(false);
   const [confirmingTransfer, setConfirmingTransfer] = useState("");
+  const [transferToConfirm, setTransferToConfirm] = useState<Transfer | null>(null);
   const [autoSettleAttempted, setAutoSettleAttempted] = useState(false);
 
   const load = useCallback(async () => {
@@ -115,10 +116,6 @@ function SummaryContent() {
   }, [autoSettleAttempted, debts, details, markBillPaid]);
 
   async function confirmLocalTransfer(transfer: Transfer) {
-    const payerName = personName(transfer.from_user_id);
-    if (!window.confirm(`Mark the ${money(transfer.amount)} transfer from ${payerName} as paid?`)) {
-      return;
-    }
     const transferKey = `${transfer.from_user_id}-${transfer.to_user_id}`;
     setConfirmingTransfer(transferKey);
     setError("");
@@ -128,6 +125,7 @@ function SummaryContent() {
         from_user_id: transfer.from_user_id,
         to_user_id: transfer.to_user_id,
       });
+      setTransferToConfirm(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not confirm payment");
@@ -294,7 +292,7 @@ function SummaryContent() {
                       <Button
                         className="min-h-10 px-3 text-xs"
                         loading={confirmingTransfer === transferKey}
-                        onClick={() => void confirmLocalTransfer(transfer)}
+                        onClick={() => setTransferToConfirm(transfer)}
                       >
                         Mark as paid
                       </Button>
@@ -384,6 +382,63 @@ function SummaryContent() {
           </div>
         </Card>
       </div>
+      {transferToConfirm && (
+        <div className="fixed inset-0 z-50 grid place-items-end bg-black/45 px-4 pb-5" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-blue">Confirm payment</p>
+                <h2>Mark this transfer as paid?</h2>
+              </div>
+              <button
+                type="button"
+                className="grid h-10 w-10 place-items-center rounded-full border-0 bg-soft text-muted"
+                aria-label="Close payment confirmation"
+                onClick={() => setTransferToConfirm(null)}
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <div className="mb-5 rounded-2xl bg-soft px-4 py-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <span className="text-sm text-muted">Amount</span>
+                <strong className="text-2xl text-blue">{money(transferToConfirm.amount)}</strong>
+              </div>
+              <div className="grid gap-1 text-sm">
+                <div className="flex justify-between gap-3">
+                  <span className="text-muted">From</span>
+                  <strong>{personName(transferToConfirm.from_user_id)}</strong>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-muted">To</span>
+                  <strong>{personName(transferToConfirm.to_user_id)}</strong>
+                </div>
+              </div>
+            </div>
+            <p className="mb-5 text-sm leading-6 text-muted">
+              Confirm only after you have received this payment. This will update the bill&apos;s payment status.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                className="min-h-12 rounded-2xl border border-line bg-white px-4 font-bold text-muted"
+                disabled={Boolean(confirmingTransfer)}
+                onClick={() => setTransferToConfirm(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="min-h-12 rounded-2xl border-0 bg-blue px-4 font-bold text-white disabled:opacity-50"
+                disabled={Boolean(confirmingTransfer)}
+                onClick={() => void confirmLocalTransfer(transferToConfirm)}
+              >
+                {confirmingTransfer ? "Updating..." : "Mark as paid"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
