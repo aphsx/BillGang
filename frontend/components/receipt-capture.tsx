@@ -6,10 +6,12 @@ import { Webcam, type WebcamHandle } from "react-webcam-kit";
 
 export function ReceiptCapture({
   onFile,
+  onCancel,
   disabled = false,
   autoOpenCamera = false,
 }: {
   onFile: (file: File) => void;
+  onCancel?: () => void;
   disabled?: boolean;
   autoOpenCamera?: boolean;
 }) {
@@ -21,10 +23,11 @@ export function ReceiptCapture({
     if (autoOpenCamera) setCameraOpen(true);
   }, [autoOpenCamera]);
 
-  function closeCamera() {
+  function closeCamera(notify = false) {
     webcamRef.current?.stop();
     setCameraOpen(false);
     setCameraError("");
+    if (notify) onCancel?.();
   }
 
   async function capture() {
@@ -77,7 +80,7 @@ export function ReceiptCapture({
           <button
             type="button"
             className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/30"
-            onClick={closeCamera}
+            onClick={() => closeCamera(true)}
             aria-label="Close camera"
           >
             <ChevronLeft size={24} />
@@ -89,7 +92,7 @@ export function ReceiptCapture({
           <button
             type="button"
             className="pointer-events-auto rounded-full bg-black/30 px-3 py-2 text-sm font-bold text-white"
-            onClick={closeCamera}
+            onClick={() => closeCamera(true)}
           >
             Cancel
           </button>

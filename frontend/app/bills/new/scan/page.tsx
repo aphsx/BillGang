@@ -97,6 +97,7 @@ function ScanReceiptForm() {
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <ReceiptCapture
         onFile={(file) => void scanAndCreate(file)}
+        onCancel={() => router.back()}
         disabled={scanning}
         autoOpenCamera
       />
