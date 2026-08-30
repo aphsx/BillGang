@@ -18,6 +18,24 @@ describe("bill math", () => {
     });
   });
 
+  test("does not add VAT when receipt prices already include charges", () => {
+    expect(billLineTotals(685, 7, 0, { receiptTotal: 685, chargesIncluded: true })).toEqual({
+      subtotal: 685,
+      service: 0,
+      vat: 44.81,
+      total: 685,
+    });
+  });
+
+  test("uses the printed receipt total when it differs from the formula", () => {
+    expect(billLineTotals(100, 7, 10, { receiptTotal: 115 })).toEqual({
+      subtotal: 100,
+      service: 8.47,
+      vat: 6.53,
+      total: 115,
+    });
+  });
+
   test("splits shared items equally and ignores unassigned items", () => {
     const subtotal = computePersonSubtotals(["a", "b", "c"], [
       { unit_price: 100, quantity: 1, assignees: ["a"] },
@@ -69,5 +87,14 @@ describe("bill math", () => {
     expect(transfers).toHaveLength(2);
     expect(transfers.find((t) => t.from === "b" && t.to === "a")?.amount).toBeCloseTo(364.87, 2);
     expect(transfers.find((t) => t.from === "c" && t.to === "a")?.amount).toBeCloseTo(35.31, 2);
+  });
+
+  test("allocates an inclusive receipt total proportionally", () => {
+    const { totalOwed } = computeOwedAndBalances({ a: 300, b: 385 }, 7, 0, "a", {
+      itemSubtotal: 685,
+      receiptTotal: 685,
+      chargesIncluded: true,
+    });
+    expect(totalOwed).toBe(685);
   });
 });

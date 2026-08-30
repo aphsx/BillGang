@@ -15,6 +15,8 @@ export type Bill = {
   paid_by: string | null;
   status: string;
   receipt_image_url?: string | null;
+  receipt_total?: number | null;
+  charges_included: boolean;
   service_charge_pct: number;
   vat_pct: number;
   invite_code?: string | null;

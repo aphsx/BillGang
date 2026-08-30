@@ -119,6 +119,8 @@ export const api = {
     data: Partial<{
       name: string;
       date: string;
+      receipt_total: number;
+      charges_included: boolean;
       vat_pct: number;
       service_charge_pct: number;
     }>,
@@ -184,6 +186,8 @@ export const api = {
         date: string | null;
         vat_pct: number | null;
         service_charge_pct: number | null;
+        subtotal: number | null;
+        total: number | null;
       }>(
         `/bills/${billId}/ocr`,
         { method: "POST", body: form },
@@ -195,6 +199,8 @@ export const api = {
       date: string | null;
       vat_pct: number | null;
       service_charge_pct: number | null;
+      subtotal: number | null;
+      total: number | null;
     }>(
       `/bills/${billId}/ocr`,
       { method: "POST", body: JSON.stringify({ raw_text: input }) },

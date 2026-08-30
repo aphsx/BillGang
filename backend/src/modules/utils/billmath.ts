@@ -1,18 +1,55 @@
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Thai-style bill math: service on items, then VAT on (items + service). */
-export function taxMultiplier(vatPct: number, servicePct: number) {
+export type BillMathOptions = {
+  receiptTotal?: number;
+  itemSubtotal?: number;
+  chargesIncluded?: boolean;
+};
+
+export function taxMultiplier(vatPct: number, servicePct: number, chargesIncluded = false) {
+  if (chargesIncluded) return 1;
   return (1 + servicePct / 100) * (1 + vatPct / 100);
 }
 
-export function billLineTotals(subtotal: number, vatPct: number, servicePct: number) {
-  const service = subtotal * (servicePct / 100);
-  const vat = (subtotal + service) * (vatPct / 100);
+export function billLineTotals(
+  subtotal: number,
+  vatPct: number,
+  servicePct: number,
+  options: BillMathOptions = {},
+) {
+  if (options.chargesIncluded) {
+    const vat = vatPct > 0 ? subtotal - subtotal / (1 + vatPct / 100) : 0;
+    return {
+      subtotal: round2(subtotal),
+      service: 0,
+      vat: round2(vat),
+      total: round2(options.receiptTotal ?? subtotal),
+    };
+  }
+
+  const expectedService = subtotal * (servicePct / 100);
+  const expectedVat = (subtotal + expectedService) * (vatPct / 100);
+  const expectedCharges = expectedService + expectedVat;
+  const receiptTotal = options.receiptTotal;
+  if (receiptTotal !== undefined && Math.abs(receiptTotal - (subtotal + expectedCharges)) > 0.005) {
+    const actualCharges = Math.max(0, receiptTotal - subtotal);
+    const serviceShare = expectedCharges > 0 ? expectedService / expectedCharges : 0;
+    const service = actualCharges * serviceShare;
+    const vat = actualCharges - service;
+    return {
+      subtotal: round2(subtotal),
+      service: round2(service),
+      vat: round2(vat),
+      total: round2(receiptTotal),
+    };
+  }
+
   return {
     subtotal: round2(subtotal),
-    service: round2(service),
-    vat: round2(vat),
-    total: round2(subtotal + service + vat),
+    service: round2(expectedService),
+    vat: round2(expectedVat),
+    total: round2(receiptTotal ?? subtotal + expectedService + expectedVat),
   };
 }
 
@@ -69,8 +106,16 @@ export function computeOwedAndBalances(
   vatPct: number,
   servicePct: number,
   payerId: string,
+  options: BillMathOptions = {},
 ) {
-  const multiplier = taxMultiplier(vatPct, servicePct);
+  const receiptMultiplier =
+    options.receiptTotal !== undefined &&
+    options.itemSubtotal !== undefined &&
+    options.itemSubtotal > 0
+      ? options.receiptTotal / options.itemSubtotal
+      : undefined;
+  const multiplier =
+    receiptMultiplier ?? taxMultiplier(vatPct, servicePct, options.chargesIncluded);
   const owed: Record<string, number> = {};
   let totalOwed = 0;
 

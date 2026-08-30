@@ -16,6 +16,8 @@ export const BillPatchPayload = t.Object({
   name: t.Optional(t.String()),
   date: t.Optional(t.String()),
   status: t.Optional(t.String()),
+  receipt_total: t.Optional(t.Number({ minimum: 0 })),
+  charges_included: t.Optional(t.Boolean()),
   vat_pct: t.Optional(t.Number({ minimum: 0 })),
   service_charge_pct: t.Optional(t.Number({ minimum: 0 })),
 });

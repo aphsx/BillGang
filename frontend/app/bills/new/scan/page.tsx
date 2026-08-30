@@ -28,11 +28,20 @@ function ScanReceiptForm() {
       router.push(`/bills/${createdBillId}/items?ocr=processing`);
 
       const ocrResult = await api.ocr(createdBillId, file);
+      const itemSubtotal = ocrResult.items.reduce(
+        (sum, item) => sum + item.quantity * item.unit_price,
+        0,
+      );
+      const receiptTotal = ocrResult.total ?? undefined;
+      const chargesIncluded =
+        receiptTotal !== undefined && Math.abs(receiptTotal - itemSubtotal) <= 0.02;
       await api.updateBill(createdBillId, {
         name: ocrResult.store_name?.trim() || "Scanned receipt",
         date: ocrResult.date || new Date().toISOString().slice(0, 10),
         vat_pct: ocrResult.vat_pct ?? 0,
         service_charge_pct: ocrResult.service_charge_pct ?? 0,
+        receipt_total: receiptTotal,
+        charges_included: chargesIncluded,
       });
 
       if (ocrResult.items.length === 0) {

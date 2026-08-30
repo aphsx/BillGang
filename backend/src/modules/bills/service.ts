@@ -214,6 +214,8 @@ export class BillService {
         ...(data.name !== undefined && { name: data.name }),
         ...(data.date !== undefined && { date: new Date(data.date) }),
         ...(data.status !== undefined && { status: data.status }),
+        ...(data.receipt_total !== undefined && { receipt_total: data.receipt_total }),
+        ...(data.charges_included !== undefined && { charges_included: data.charges_included }),
         ...(data.vat_pct !== undefined && { vat_pct: data.vat_pct }),
         ...(data.service_charge_pct !== undefined && {
           service_charge_pct: data.service_charge_pct,
@@ -425,7 +427,16 @@ export class BillService {
 
     const vatPct = Number(decimalToNumber(bill.vat_pct) ?? 0);
     const servicePct = Number(decimalToNumber(bill.service_charge_pct) ?? 0);
-    const { owed, balances } = computeOwedAndBalances(subtotal, vatPct, servicePct, payerId);
+    const itemSubtotal = bill.bill_items.reduce(
+      (sum, item) => sum + Number(decimalToNumber(item.unit_price) ?? 0) * item.quantity,
+      0,
+    );
+    const receiptTotal = Number(decimalToNumber(bill.receipt_total) ?? 0) || undefined;
+    const { owed, balances } = computeOwedAndBalances(subtotal, vatPct, servicePct, payerId, {
+      itemSubtotal,
+      receiptTotal,
+      chargesIncluded: bill.charges_included,
+    });
 
     const transfers: Transfer[] = minCashFlow(balances);
 

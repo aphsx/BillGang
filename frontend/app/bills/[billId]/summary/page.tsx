@@ -154,10 +154,14 @@ function SummaryContent() {
   }
 
   const subtotal = details.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
-  const { vat, service } = billLineTotals(
+  const { vat, service, total } = billLineTotals(
     subtotal,
     details.bill.vat_pct,
     details.bill.service_charge_pct,
+    {
+      receiptTotal: details.bill.receipt_total ?? undefined,
+      chargesIncluded: details.bill.charges_included,
+    },
   );
   const unassignedCount = details.items.filter((item) => assignedQuantity(item) < item.quantity).length;
   const payerId = details.bill.paid_by || details.bill.created_by;
@@ -233,7 +237,9 @@ function SummaryContent() {
             <strong className="text-ink">{money(subtotal)}</strong>
           </div>
           <div className="flex justify-between py-2 text-sm text-muted">
-            <span>VAT ({details.bill.vat_pct}%)</span>
+            <span>
+              VAT ({details.bill.vat_pct}%{details.bill.charges_included ? ", included" : ""})
+            </span>
             <strong className="text-ink">{money(vat)}</strong>
           </div>
           <div className="flex justify-between py-2 text-sm text-muted">
@@ -242,7 +248,7 @@ function SummaryContent() {
           </div>
           <div className="mt-2 flex justify-between border-t border-line pt-4 text-base font-bold text-ink">
             <span>Total</span>
-            <strong className="text-blue">{money(subtotal + vat + service)}</strong>
+            <strong className="text-blue">{money(total)}</strong>
           </div>
         </Card>
 
