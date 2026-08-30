@@ -13,6 +13,7 @@ import type {
   BillCreateRequest,
   BillItemsRequest,
   BillItemUpdateRequest,
+  BillMemberCreateRequest,
   BillPatchRequest,
 } from "./model";
 
@@ -151,6 +152,50 @@ export class BillService {
     });
     UserStatsService.onBillCreated(userid).catch(console.error);
     return serializeBill(bill);
+  }
+
+  static async addMember(userid: string, billId: string, data: BillMemberCreateRequest) {
+    await this.assertMember(userid, billId);
+
+    const existingMembers = await prisma.billMembers.findMany({
+      where: { bill_id: billId },
+      include: { user: { select: { display_name: true } } },
+    });
+    const existingNames = new Set(
+      existingMembers
+        .map((member) => member.user.display_name?.trim().toUpperCase())
+        .filter(Boolean),
+    );
+    const requestedName = data.name?.trim();
+    const generatedName =
+      requestedName ||
+      Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index)).find(
+        (name) => !existingNames.has(name),
+      ) ||
+      `Person ${existingMembers.length + 1}`;
+
+    const guest = await prisma.users.create({
+      data: {
+        email: `guest-${crypto.randomUUID()}@billgang.local`,
+        display_name: generatedName,
+      },
+    });
+    const member = await prisma.billMembers.create({
+      data: { bill_id: billId, user_id: guest.id, role: "guest" },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            display_name: true,
+            avatar_url: true,
+            promptpay_number: true,
+          },
+        },
+      },
+    });
+    broadcast(billId, { type: "member_added", member });
+    return member;
   }
 
   static async patchBill(userid: string, billId: string, data: BillPatchRequest) {

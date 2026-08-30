@@ -6,6 +6,7 @@ import {
   BillItemUpdatePayload,
   BillItemsPayload,
   BillJoinParams,
+  BillMemberCreatePayload,
   BillModel,
   BillOcrPayload,
   BillPatchPayload,
@@ -57,6 +58,23 @@ export const BillModule = new Elysia({ prefix: "/bills" })
       }
     },
     { body: BillCreatePayload },
+  )
+
+  .post(
+    "/:id/members",
+    async ({ params, body, userid, set }) => {
+      if (!userid) {
+        set.status = 401;
+        return { message: "Unauthorized" };
+      }
+      try {
+        const member = await BillService.addMember(userid, params.id, body);
+        return { member };
+      } catch (err: any) {
+        return handleError(err, set);
+      }
+    },
+    { params: BillIdParams, body: BillMemberCreatePayload },
   )
 
   .get(

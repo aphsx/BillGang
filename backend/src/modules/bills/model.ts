@@ -24,6 +24,11 @@ export type BillPatchRequest = Static<typeof BillPatchPayload>;
 export const BillPayerPayload = t.Object({ paid_by: t.String() });
 export type BillPayerRequest = Static<typeof BillPayerPayload>;
 
+export const BillMemberCreatePayload = t.Object({
+  name: t.Optional(t.String({ maxLength: 255 })),
+});
+export type BillMemberCreateRequest = Static<typeof BillMemberCreatePayload>;
+
 const ItemInput = t.Object({
   name: t.String(),
   quantity: t.Integer({ minimum: 1 }),

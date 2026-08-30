@@ -109,6 +109,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+  addMember: (billId: string, name?: string) =>
+    request<{ member: import("@/lib/types").Member }>(`/bills/${billId}/members`, {
+      method: "POST",
+      body: JSON.stringify(name ? { name } : {}),
+    }),
   updateBill: (
     id: string,
     data: Partial<{
