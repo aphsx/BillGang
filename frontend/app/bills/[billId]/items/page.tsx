@@ -176,7 +176,7 @@ function ItemsPageContent() {
   const reviewingOcr = ocrState === "review";
   const waitingForOcr = ocrState === "processing" && ocrLoading;
 
-  return <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
+  return <main className={`mx-auto min-h-screen w-full max-w-md bg-bg px-5 ${waitingForOcr ? "pb-8" : "pb-80"}`}>
     <BillNav
       bill={details.bill}
       title="Add Items"
@@ -196,7 +196,7 @@ function ItemsPageContent() {
         </div>
       )}
     </section>
-    {!waitingForOcr && <section className="sticky bottom-0 z-10 -mx-5 rounded-t-2xl bg-white px-5 pb-6 pt-4 shadow-md">
+    {!waitingForOcr && <section className="fixed inset-x-0 bottom-0 z-10 mx-auto w-full max-w-md rounded-t-2xl bg-white px-5 pb-6 pt-4 shadow-md">
       <h3 className="mb-3">Add Item</h3>
       <form onSubmit={addItem} className="grid gap-3">
         <Input id="item" data-testid="item-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Item name" />

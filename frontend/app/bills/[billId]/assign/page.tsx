@@ -241,7 +241,7 @@ function AssignContent() {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
+    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-32">
       <BillNav bill={details.bill} title="Assign" backHref={`/bills/${billId}/items`} />
       <button
         className="my-3 flex w-full items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 text-left text-ink"
@@ -490,7 +490,7 @@ function AssignContent() {
           })}
         </div>
       </Card>
-      <div className="sticky bottom-0 z-10 grid grid-cols-2 gap-3 bg-white px-5 pb-6 pt-4 shadow-md">
+      <div className="fixed inset-x-0 bottom-0 z-10 mx-auto grid w-full max-w-md grid-cols-2 gap-3 bg-white px-5 pb-6 pt-4 shadow-md">
         <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/invite`}>
           <Link2 size={17} /> Invite
         </Link>
