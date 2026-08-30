@@ -22,6 +22,23 @@ export type SplitItem = {
   assignees: (string | { user_id: string; assigned_quantity?: number | null })[];
 };
 
+export function computeExplicitItemShares(item: SplitItem) {
+  const quantities: Record<string, number> = {};
+  for (const assignee of item.assignees) {
+    if (typeof assignee === "string") continue;
+    quantities[assignee.user_id] = assignee.assigned_quantity ?? 0;
+  }
+
+  const totalAssigned = Object.values(quantities).reduce((sum, quantity) => sum + quantity, 0);
+  const scale = totalAssigned > item.quantity ? item.quantity / totalAssigned : 1;
+  return Object.fromEntries(
+    Object.entries(quantities).map(([userId, quantity]) => [
+      userId,
+      item.unit_price * quantity * scale,
+    ]),
+  );
+}
+
 export function computePersonSubtotals(memberIds: string[], items: SplitItem[]) {
   const subtotal: Record<string, number> = {};
   for (const id of memberIds) subtotal[id] = 0;
@@ -32,10 +49,8 @@ export function computePersonSubtotals(memberIds: string[], items: SplitItem[]) 
       (assignee) => typeof assignee !== "string" && assignee.assigned_quantity !== null && assignee.assigned_quantity !== undefined,
     );
     if (hasExplicitQuantities) {
-      for (const assignee of item.assignees) {
-        const userId = typeof assignee === "string" ? assignee : assignee.user_id;
-        const assignedQuantity = typeof assignee === "string" ? 0 : assignee.assigned_quantity ?? 0;
-        subtotal[userId] = (subtotal[userId] ?? 0) + item.unit_price * assignedQuantity;
+      for (const [userId, share] of Object.entries(computeExplicitItemShares(item))) {
+        subtotal[userId] = (subtotal[userId] ?? 0) + share;
       }
       continue;
     }

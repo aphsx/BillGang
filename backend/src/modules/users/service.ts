@@ -1,5 +1,6 @@
 import { prisma } from "../../db";
 import { decimalToNumber } from "../utils/decimal";
+import { computeExplicitItemShares } from "../utils/billmath";
 import { minCashFlow, type Transfer } from "../utils/mincashflow";
 
 const serializeStats = (s: any) => ({
@@ -53,9 +54,16 @@ export class UserStatsService {
           (assign) => assign.assigned_quantity !== null && assign.assigned_quantity !== undefined,
         );
         if (hasExplicitQuantities) {
-          for (const assign of item.item_assigns) {
-            const assignedQuantity = assign.assigned_quantity ?? 0;
-            subtotal[assign.user_id] = (subtotal[assign.user_id] ?? 0) + price * assignedQuantity;
+          const shares = computeExplicitItemShares({
+            unit_price: price,
+            quantity: item.quantity,
+            assignees: item.item_assigns.map((assign) => ({
+              user_id: assign.user_id,
+              assigned_quantity: assign.assigned_quantity,
+            })),
+          });
+          for (const [userId, share] of Object.entries(shares)) {
+            subtotal[userId] = (subtotal[userId] ?? 0) + share;
           }
           continue;
         }

@@ -142,10 +142,9 @@ function AssignContent() {
 
   function changeAllocation(userId: string, change: number) {
     if (!splitItem) return;
-    const allocated = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
     const nextQuantity = Math.max(
       0,
-      Math.min(splitItem.quantity - allocated + (allocation[userId] || 0), (allocation[userId] || 0) + change),
+      Math.min(splitItem.quantity, (allocation[userId] || 0) + change),
     );
     setAllocation((current) => ({ ...current, [userId]: nextQuantity }));
   }
@@ -153,8 +152,8 @@ function AssignContent() {
   function saveAllocation() {
     if (!splitItem) return;
     const totalAllocated = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
-    if (totalAllocated > splitItem.quantity) {
-      setError(`You can assign up to ${splitItem.quantity} units.`);
+    if (totalAllocated < splitItem.quantity) {
+      setError(`Assign at least ${splitItem.quantity} units before continuing.`);
       return;
     }
     setDraftAllocations((current) => ({ ...current, [splitItem.id]: allocation }));
@@ -183,7 +182,7 @@ function AssignContent() {
       : draftAllocations;
     const incompleteItem = details.items.find((item) => {
       const current = currentDrafts[item.id] || {};
-      return Object.values(current).reduce((sum, quantity) => sum + quantity, 0) !== item.quantity;
+      return Object.values(current).reduce((sum, quantity) => sum + quantity, 0) < item.quantity;
     });
     if (incompleteItem) {
       setError(`Assign all ${incompleteItem.quantity} units of ${incompleteItem.name} before continuing.`);
@@ -239,7 +238,7 @@ function AssignContent() {
       return Object.values(assigned).reduce((sum, quantity) => sum + quantity, 0) < item.quantity;
     }).length || 0;
   const allocatedUnits = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
-  const remainingUnits = splitItem ? splitItem.quantity - allocatedUnits : 0;
+  const remainingUnits = splitItem ? Math.max(splitItem.quantity - allocatedUnits, 0) : 0;
 
   if (!details) {
     return (
@@ -411,7 +410,7 @@ function AssignContent() {
                     className="grid h-9 w-9 place-items-center rounded-xl bg-soft text-blue disabled:opacity-40"
                     aria-label={`Add one unit to ${shortName(selectedMember.user)}`}
                     onClick={() => changeAllocation(selectedMember.user_id, 1)}
-                    disabled={remainingUnits === 0}
+                    disabled={allocation[selectedMember.user_id] >= splitItem.quantity}
                   >
                     <Plus size={17} />
                   </button>
@@ -424,7 +423,11 @@ function AssignContent() {
             <div className={`mb-4 rounded-2xl px-4 py-3 text-center text-sm font-bold ${
               remainingUnits === 0 ? "bg-emerald-50 text-success" : "bg-amber-50 text-amber-800"
             }`}>
-              {remainingUnits === 0 ? "All units assigned" : `${remainingUnits} unit${remainingUnits === 1 ? "" : "s"} left to assign`}
+              {allocatedUnits > splitItem.quantity
+                ? `Shared: ${allocatedUnits} servings`
+                : remainingUnits === 0
+                  ? "All units assigned"
+                  : `${remainingUnits} unit${remainingUnits === 1 ? "" : "s"} left to assign`}
             </div>
             <div className="grid">
               <button

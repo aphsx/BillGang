@@ -44,6 +44,20 @@ describe("bill math", () => {
     expect(subtotal).toEqual({ a: 300, b: 100, c: 100 });
   });
 
+  test("splits shared consumption proportionally when people overlap", () => {
+    const subtotal = computePersonSubtotals(["a", "b"], [
+      {
+        unit_price: 40,
+        quantity: 2,
+        assignees: [
+          { user_id: "a", assigned_quantity: 2 },
+          { user_id: "b", assigned_quantity: 2 },
+        ],
+      },
+    ]);
+    expect(subtotal).toEqual({ a: 40, b: 40 });
+  });
+
   test("computes person-by-person debts and min cash flow", () => {
     const subtotal = { a: 210, b: 310, c: 30 };
     const { owed, balances } = computeOwedAndBalances(subtotal, 7, 10, "a");
