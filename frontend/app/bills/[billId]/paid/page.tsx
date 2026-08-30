@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { CheckCircle2, Download, UserRound, WalletCards } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Protected, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { BillNav } from "@/components/bill-nav";
@@ -14,6 +14,7 @@ import type { Bill, Payment, User } from "@/lib/types";
 
 function PaymentContent() {
   const { billId } = useParams<{ billId: string }>();
+  const router = useRouter();
   const params = useSearchParams();
   const { user } = useAuth();
   const [bill, setBill] = useState<Bill | null>(null);
@@ -47,6 +48,13 @@ function PaymentContent() {
           if (paymentResult.payment.bill_id !== billId) {
             throw new Error("This payment does not belong to this bill.");
           }
+          if (
+            billResult.members.length <= 1 ||
+            paymentResult.payment.from_user_id === paymentResult.payment.to_user_id
+          ) {
+            router.replace(`/bills/${billId}/summary`);
+            return;
+          }
           setBill(billResult.bill);
           setPayment(paymentResult.payment);
           setAmount(paymentResult.payment.amount);
@@ -59,15 +67,17 @@ function PaymentContent() {
         if (!from || !to || !Number.isFinite(amountParam) || amountParam <= 0) {
           throw new Error("This payment link is missing the payer details.");
         }
-        const [billResult, paymentResult] = await Promise.all([
-          api.bill(billId),
-          api.createPayment({
-            bill_id: billId,
-            from_user_id: from,
-            to_user_id: to,
-            amount: amountParam,
-          }),
-        ]);
+        const billResult = await api.bill(billId);
+        if (billResult.members.length <= 1 || from === to) {
+          router.replace(`/bills/${billId}/summary`);
+          return;
+        }
+        const paymentResult = await api.createPayment({
+          bill_id: billId,
+          from_user_id: from,
+          to_user_id: to,
+          amount: amountParam,
+        });
         if (cancelled) return;
         setBill(billResult.bill);
         setPayment(paymentResult.payment);
@@ -85,7 +95,7 @@ function PaymentContent() {
     return () => {
       cancelled = true;
     };
-  }, [amountParam, billId, from, paymentId, retryKey, to]);
+  }, [amountParam, billId, from, paymentId, retryKey, router, to]);
 
   async function confirmPayment() {
     if (!payment || payment.status === "confirmed") return;
