@@ -41,6 +41,16 @@ export const BillItemsPayload = t.Union([
 ]);
 export type BillItemsRequest = Static<typeof BillItemsPayload>;
 
+export const BillItemAssignmentsPayload = t.Object({
+  assignments: t.Array(
+    t.Object({
+      user_id: t.String(),
+      quantity: t.Integer({ minimum: 0 }),
+    }),
+  ),
+});
+export type BillItemAssignmentsRequest = Static<typeof BillItemAssignmentsPayload>;
+
 export const BillItemUpdatePayload = t.Object({
   name: t.Optional(t.String()),
   quantity: t.Optional(t.Integer({ minimum: 1 })),

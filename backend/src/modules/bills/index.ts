@@ -2,6 +2,7 @@ import { Elysia, t } from "elysia";
 import {
   BillCreatePayload,
   BillIdParams,
+  BillItemAssignmentsPayload,
   BillItemIdParams,
   BillItemUpdatePayload,
   BillItemsPayload,
@@ -32,6 +33,14 @@ const handleError = (err: any, set: any) => {
   if (err?.message === "PAYMENT_NOT_SETTLED") {
     set.status = 400;
     return { message: "Complete all transfers before marking the bill as paid." };
+  }
+  if (err?.message === "ASSIGNMENT_QUANTITY_MISMATCH") {
+    set.status = 400;
+    return { message: "Assigned quantities must add up to the item quantity." };
+  }
+  if (err?.message === "DUPLICATE_ASSIGNMENT") {
+    set.status = 400;
+    return { message: "Each person can only be assigned once per item." };
   }
   set.status = 400;
   return { message: err?.message ?? "Bad request" };
@@ -226,6 +235,23 @@ export const BillModule = new Elysia({ prefix: "/bills" })
       }
     },
     { params: BillItemIdParams, body: t.Object({ user_id: t.String() }) },
+  )
+
+  .put(
+    "/:id/items/:itemId/assignments",
+    async ({ params, body, userid, set }) => {
+      if (!userid) {
+        set.status = 401;
+        return { message: "Unauthorized" };
+      }
+      try {
+        await BillService.setItemAssignments(userid, params.id, params.itemId, body);
+        return { message: "Assignments updated" };
+      } catch (err: any) {
+        return handleError(err, set);
+      }
+    },
+    { params: BillItemIdParams, body: BillItemAssignmentsPayload },
   )
 
   .delete(

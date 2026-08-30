@@ -142,13 +142,19 @@ function SummaryContent() {
   const outgoingTransfer = (id: string) =>
     debts.transfers.find((transfer) => transfer.from_user_id === id);
   const assignedItems = (userId: string) =>
-    details.items
-      .filter((item) =>
-        details.assigns.some(
-          (assign) => assign.user_id === userId && (assign.bill_item_id || assign.item_id) === item.id,
-        ),
-      )
-      .map((item) => `${item.name} x${item.quantity}`);
+    details.items.flatMap((item) => {
+      const assignment = item.item_assigns?.find((assign) => assign.user_id === userId);
+      const legacyAssigned = details.assigns.some(
+        (assign) => assign.user_id === userId && (assign.bill_item_id || assign.item_id) === item.id,
+      );
+      if (!assignment && !legacyAssigned) return [];
+      const assignedQuantity = assignment?.assigned_quantity ?? (
+        item.item_assigns && item.item_assigns.length > 0
+          ? item.quantity / item.item_assigns.length
+          : item.quantity
+      );
+      return [`${item.name} x${assignedQuantity}`];
+    });
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">

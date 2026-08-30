@@ -6,9 +6,9 @@ import { Check, Link2, Plus, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Protected } from "@/lib/auth";
 import { api, money } from "@/lib/api";
-import type { BillDetails } from "@/lib/types";
+import type { BillDetails, BillItem } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
-import { Avatar, AvatarStack, Card, ErrorMessage, Input, shortName } from "@/components/ui";
+import { Avatar, Card, ErrorMessage, Input, shortName } from "@/components/ui";
 
 function assignedIds(details: BillDetails, itemId: string) {
   const ids = new Set<string>();
@@ -21,36 +21,43 @@ function assignedIds(details: BillDetails, itemId: string) {
   return ids;
 }
 
-function toggleLocal(details: BillDetails, itemId: string, userId: string, removing: boolean): BillDetails {
-  return {
-    ...details,
-    assigns: removing
-      ? details.assigns.filter((assign) => !((assign.bill_item_id || assign.item_id) === itemId && assign.user_id === userId))
-      : [...details.assigns, { bill_item_id: itemId, user_id: userId }],
-    items: details.items.map((item) => {
-      if (item.id !== itemId) return item;
-      const item_assigns = removing
-        ? (item.item_assigns || []).filter((assign) => assign.user_id !== userId)
-        : [...(item.item_assigns || []), { user_id: userId }];
-      return { ...item, item_assigns };
-    }),
-  };
+function splitEqually(quantity: number, userIds: string[]) {
+  const base = Math.floor(quantity / userIds.length);
+  const remainder = quantity % userIds.length;
+  return Object.fromEntries(
+    userIds.map((userId, index) => [userId, base + (index < remainder ? 1 : 0)]),
+  );
 }
 
-function fullName(user: { display_name?: string | null; email?: string | null }) {
-  return user.display_name || user.email || "Member";
+function itemAllocation(item: BillItem, userIds: string[]) {
+  const assignments = item.item_assigns || [];
+  const hasExplicitQuantities = assignments.some(
+    (assign) => assign.assigned_quantity !== null && assign.assigned_quantity !== undefined,
+  );
+  if (hasExplicitQuantities) {
+    return Object.fromEntries(
+      userIds.map((userId) => [
+        userId,
+        assignments.find((assign) => assign.user_id === userId)?.assigned_quantity || 0,
+      ]),
+    );
+  }
+  const assignedIds = [...new Set(assignments.map((assign) => assign.user_id))];
+  return assignedIds.length > 0 ? splitEqually(item.quantity, assignedIds) : {};
 }
 
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
   const [details, setDetails] = useState<BillDetails | null>(null);
-  const [selectedUserId, setSelectedUserId] = useState("");
   const [error, setError] = useState("");
   const [payerOpen, setPayerOpen] = useState(false);
   const [addPersonOpen, setAddPersonOpen] = useState(false);
   const [personName, setPersonName] = useState("");
   const [addingPerson, setAddingPerson] = useState(false);
   const [assigningAll, setAssigningAll] = useState(false);
+  const [splitItem, setSplitItem] = useState<BillItem | null>(null);
+  const [allocation, setAllocation] = useState<Record<string, number>>({});
+  const [savingAssignments, setSavingAssignments] = useState(false);
 
   const load = async () => {
     try {
@@ -63,30 +70,6 @@ function AssignContent() {
   useEffect(() => {
     void load();
   }, [billId]);
-
-  useEffect(() => {
-    if (!selectedUserId && details?.members.length) {
-      setSelectedUserId(
-        details.members.find((member) => member.user_id === details.bill.created_by)?.user_id ||
-          details.members[0].user_id,
-      );
-    }
-  }, [details, selectedUserId]);
-
-  async function toggleItem(itemId: string) {
-    if (!details || !selectedUserId) return;
-    const removing = assignedIds(details, itemId).has(selectedUserId);
-    const snapshot = details;
-    setDetails(toggleLocal(details, itemId, selectedUserId, removing));
-    setError("");
-    try {
-      if (removing) await api.unassign(billId, itemId, selectedUserId);
-      else await api.assign(billId, itemId, selectedUserId);
-    } catch (err) {
-      setDetails(snapshot);
-      setError(err instanceof Error ? err.message : "Could not update assignment");
-    }
-  }
 
   async function setPayer(userId: string) {
     try {
@@ -105,7 +88,6 @@ function AssignContent() {
     try {
       const result = await api.addMember(billId, personName.trim() || undefined);
       setDetails((current) => current && { ...current, members: [...current.members, result.member] });
-      setSelectedUserId(result.member.user_id);
       setPersonName("");
       setAddPersonOpen(false);
     } catch (err) {
@@ -123,13 +105,13 @@ function AssignContent() {
 
     setAssigningAll(true);
     setError("");
-    setDetails((current) =>
-      current
-        ? unassigned.reduce((next, item) => toggleLocal(next, item.id, ownerId, false), current)
-        : current,
-    );
     try {
-      await Promise.all(unassigned.map((item) => api.assign(billId, item.id, ownerId)));
+      await Promise.all(
+        unassigned.map((item) =>
+          api.setItemAssignments(billId, item.id, [{ user_id: ownerId, quantity: item.quantity }]),
+        ),
+      );
+      await load();
     } catch (err) {
       await load();
       setError(err instanceof Error ? err.message : "Could not assign items");
@@ -138,11 +120,51 @@ function AssignContent() {
     }
   }
 
+  function openSplit(item: BillItem) {
+    const userIds = orderedMembers.map((member) => member.user_id);
+    setSplitItem(item);
+    setAllocation(itemAllocation(item, userIds));
+    setError("");
+  }
+
+  function changeAllocation(userId: string, change: number) {
+    if (!splitItem) return;
+    const allocated = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
+    const nextQuantity = Math.max(
+      0,
+      Math.min(splitItem.quantity - allocated + (allocation[userId] || 0), (allocation[userId] || 0) + change),
+    );
+    setAllocation((current) => ({ ...current, [userId]: nextQuantity }));
+  }
+
+  async function saveAllocation() {
+    if (!splitItem) return;
+    const totalAllocated = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
+    if (totalAllocated !== splitItem.quantity) {
+      setError(`Assign all ${splitItem.quantity} units before saving.`);
+      return;
+    }
+    setSavingAssignments(true);
+    setError("");
+    try {
+      await api.setItemAssignments(
+        billId,
+        splitItem.id,
+        Object.entries(allocation).map(([user_id, quantity]) => ({ user_id, quantity })),
+      );
+      await load();
+      setSplitItem(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save assignments");
+    } finally {
+      setSavingAssignments(false);
+    }
+  }
+
   const total = useMemo(
     () => details?.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0) || 0,
     [details],
   );
-  const selectedMember = details?.members.find((member) => member.user_id === selectedUserId);
   const payer = details?.members.find((member) => member.user_id === details.bill.paid_by);
   const orderedMembers = details
     ? [...details.members].sort((a, b) => {
@@ -153,6 +175,8 @@ function AssignContent() {
     : [];
   const unassignedCount =
     details?.items.filter((item) => assignedIds(details, item.id).size === 0).length || 0;
+  const allocatedUnits = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
+  const remainingUnits = splitItem ? splitItem.quantity - allocatedUnits : 0;
 
   if (!details) {
     return (
@@ -198,23 +222,15 @@ function AssignContent() {
         <span className="mb-2 block text-xs font-bold text-muted">Assign to</span>
         <div className="flex min-w-0 flex-wrap items-start justify-start gap-x-2 gap-y-1">
           {orderedMembers.map((member) => {
-            const selected = selectedUserId === member.user_id;
             return (
-              <button
-                type="button"
+              <div
                 key={member.user_id}
                 data-testid={`assign-person-${member.user_id}`}
-                aria-pressed={selected}
-                onClick={() => setSelectedUserId(member.user_id)}
-                className={`grid w-14 flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs ${
-                  selected ? "font-bold text-blue" : "text-muted"
-                }`}
+                className="grid w-14 flex-none justify-items-center gap-1.5 text-xs text-muted"
               >
-                <span className={`grid h-8 w-8 place-items-center rounded-full ${selected ? "ring-2 ring-blue ring-offset-1" : ""}`}>
-                  <Avatar size="tiny" className="h-6 w-6 text-xs" user={member.user} />
-                </span>
+                <Avatar size="tiny" className="h-6 w-6 text-xs" user={member.user} />
                 <span className="text-center text-[11px] leading-tight">{shortName(member.user)}</span>
-              </button>
+              </div>
             );
           })}
           <button
@@ -229,11 +245,7 @@ function AssignContent() {
             <span className="text-center text-[11px] leading-tight">Add person</span>
           </button>
         </div>
-        {selectedMember && (
-          <p className="mt-3 text-sm text-muted">
-            Tap items below to assign them to <strong className="text-ink">{fullName(selectedMember.user)}</strong>.
-          </p>
-        )}
+        <p className="mt-3 text-sm text-muted">Tap an item below to assign its units to each person.</p>
       </div>
       {addPersonOpen && (
         <div className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-5" role="dialog" aria-modal="true">
@@ -286,6 +298,78 @@ function AssignContent() {
         </div>
       )}
       {error && <ErrorMessage>{error}</ErrorMessage>}
+      {splitItem && (
+        <div className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-5" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2>Who had {splitItem.name}?</h2>
+                <p className="mt-1 text-sm text-muted">Assign all {splitItem.quantity} units.</p>
+              </div>
+              <button
+                type="button"
+                className="grid h-10 w-10 place-items-center rounded-full border-0 bg-soft text-muted"
+                aria-label="Close assignment"
+                onClick={() => setSplitItem(null)}
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <div className="mb-4 grid gap-2">
+              {orderedMembers.map((member) => {
+                const quantity = allocation[member.user_id] || 0;
+                return (
+                  <div className="flex items-center gap-3 rounded-2xl border border-line px-3 py-2" key={member.user_id}>
+                    <Avatar size="small" user={member.user} />
+                    <span className="min-w-0 flex-1 truncate font-bold">{shortName(member.user)}</span>
+                    <button
+                      type="button"
+                      className="grid h-9 w-9 place-items-center rounded-xl bg-soft text-blue disabled:opacity-40"
+                      aria-label={`Remove one unit from ${shortName(member.user)}`}
+                      onClick={() => changeAllocation(member.user_id, -1)}
+                      disabled={quantity === 0}
+                    >
+                      −
+                    </button>
+                    <strong className="w-5 text-center">{quantity}</strong>
+                    <button
+                      type="button"
+                      className="grid h-9 w-9 place-items-center rounded-xl bg-soft text-blue disabled:opacity-40"
+                      aria-label={`Add one unit to ${shortName(member.user)}`}
+                      onClick={() => changeAllocation(member.user_id, 1)}
+                      disabled={remainingUnits === 0}
+                    >
+                      <Plus size={17} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className={`mb-4 rounded-2xl px-4 py-3 text-center text-sm font-bold ${
+              remainingUnits === 0 ? "bg-emerald-50 text-success" : "bg-amber-50 text-amber-800"
+            }`}>
+              {remainingUnits === 0 ? "All units assigned" : `${remainingUnits} unit${remainingUnits === 1 ? "" : "s"} left`}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                className="min-h-12 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue"
+                onClick={() => setAllocation(splitEqually(splitItem.quantity, orderedMembers.map((member) => member.user_id)))}
+              >
+                Split equally
+              </button>
+              <button
+                type="button"
+                className="min-h-12 rounded-2xl border-0 bg-blue px-4 font-bold text-white disabled:opacity-50"
+                onClick={() => void saveAllocation()}
+                disabled={remainingUnits !== 0 || savingAssignments}
+              >
+                {savingAssignments ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -317,26 +401,30 @@ function AssignContent() {
             <p className="text-sm text-muted">Add items first, then assign them person by person.</p>
           ) : details.items.map((item) => {
             const assigned = assignedIds(details, item.id);
-            const selectedHasItem = Boolean(selectedUserId && assigned.has(selectedUserId));
-            const stackedUsers = details.members
-              .filter((member) => assigned.has(member.user_id))
-              .map((member) => member.user);
+            const quantities = itemAllocation(item, orderedMembers.map((member) => member.user_id));
+            const assignedMembers = orderedMembers.filter((member) => assigned.has(member.user_id));
+            const assignmentLabel = assignedMembers.length === 0
+              ? "Not assigned yet"
+              : assignedMembers
+                .map((member) => `${shortName(member.user)} ${quantities[member.user_id] || 0}`)
+                .join(" · ");
             return (
               <button
                 type="button"
-                className={`flex w-full min-w-0 items-center gap-3 rounded-2xl border p-4 text-left text-ink ${
-                  selectedHasItem ? "border-green/40 bg-emerald-50" : "border-line bg-white"
-                }`}
+                className="flex w-full min-w-0 items-center gap-3 rounded-2xl border border-line bg-white p-4 text-left text-ink"
                 data-testid={`assign-item-${item.id}`}
-                data-assigned={selectedHasItem ? "true" : "false"}
+                data-assigned={assigned.size > 0 ? "true" : "false"}
                 key={item.id}
-                onClick={() => void toggleItem(item.id)}
+                onClick={() => openSplit(item)}
               >
                 <span className="min-w-0 flex-1">
                   <strong className="block break-words">{item.name}</strong>
-                  <span className="text-muted">x{item.quantity} · {money(item.unit_price)}</span>
+                  <span className="block text-muted">x{item.quantity} · {money(item.unit_price)}</span>
+                  <span className={`mt-1 block text-xs ${assigned.size > 0 ? "text-blue" : "text-muted"}`}>
+                    {assignmentLabel}
+                  </span>
                 </span>
-                <AvatarStack users={stackedUsers} />
+                <span className="text-muted">›</span>
               </button>
             );
           })}

@@ -29,7 +29,7 @@ export type BillItem = {
   quantity: number;
   unit_price: number;
   created_at?: string;
-  item_assigns?: { id?: string; user_id: string }[];
+  item_assigns?: { id?: string; user_id: string; assigned_quantity?: number | null }[];
 };
 
 export type Member = {
@@ -44,7 +44,13 @@ export type BillDetails = {
   bill: Bill;
   items: BillItem[];
   members: Member[];
-  assigns: { id?: string; bill_item_id?: string; item_id?: string; user_id: string }[];
+  assigns: {
+    id?: string;
+    bill_item_id?: string;
+    item_id?: string;
+    user_id: string;
+    assigned_quantity?: number | null;
+  }[];
 };
 
 export type Transfer = {

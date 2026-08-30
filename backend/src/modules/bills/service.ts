@@ -11,6 +11,7 @@ import { broadcast } from "../utils/broker";
 import { UserStatsService } from "../users/service";
 import type {
   BillCreateRequest,
+  BillItemAssignmentsRequest,
   BillItemsRequest,
   BillItemUpdateRequest,
   BillMemberCreateRequest,
@@ -279,6 +280,44 @@ export class BillService {
     broadcast(billId, { type: "item_assigned", item_id: itemId, user_id: assignUserId });
   }
 
+  static async setItemAssignments(
+    userid: string,
+    billId: string,
+    itemId: string,
+    data: BillItemAssignmentsRequest,
+  ) {
+    await this.assertMember(userid, billId);
+    const item = await prisma.billItems.findFirst({
+      where: { id: itemId, bill_id: billId },
+    });
+    if (!item) throw new Error("NOT_FOUND");
+
+    const assignments = data.assignments.filter((assignment) => assignment.quantity > 0);
+    const userIds = assignments.map((assignment) => assignment.user_id);
+    if (new Set(userIds).size !== userIds.length) throw new Error("DUPLICATE_ASSIGNMENT");
+    if (assignments.reduce((sum, assignment) => sum + assignment.quantity, 0) !== item.quantity) {
+      throw new Error("ASSIGNMENT_QUANTITY_MISMATCH");
+    }
+
+    const members = await prisma.billMembers.findMany({
+      where: { bill_id: billId, user_id: { in: userIds } },
+      select: { user_id: true },
+    });
+    if (members.length !== userIds.length) throw new Error("FORBIDDEN");
+
+    await prisma.$transaction([
+      prisma.itemAssigns.deleteMany({ where: { bill_item_id: itemId } }),
+      prisma.itemAssigns.createMany({
+        data: assignments.map((assignment) => ({
+          bill_item_id: itemId,
+          user_id: assignment.user_id,
+          assigned_quantity: assignment.quantity,
+        })),
+      }),
+    ]);
+    broadcast(billId, { type: "item_assignments_updated", item_id: itemId });
+  }
+
   static async unassignItem(userid: string, billId: string, itemId: string, assignUserId: string) {
     await this.assertMember(userid, billId);
     await prisma.itemAssigns.deleteMany({
@@ -377,7 +416,10 @@ export class BillService {
       bill.bill_items.map((item) => ({
         unit_price: Number(decimalToNumber(item.unit_price) ?? 0),
         quantity: item.quantity,
-        assignees: item.item_assigns.map((a) => a.user_id),
+        assignees: item.item_assigns.map((a) => ({
+          user_id: a.user_id,
+          assigned_quantity: a.assigned_quantity,
+        })),
       })),
     );
 

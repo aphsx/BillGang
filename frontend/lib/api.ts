@@ -150,6 +150,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ user_id: userId }),
     }),
+  setItemAssignments: (
+    billId: string,
+    itemId: string,
+    assignments: { user_id: string; quantity: number }[],
+  ) =>
+    request<{ message: string }>(`/bills/${billId}/items/${itemId}/assignments`, {
+      method: "PUT",
+      body: JSON.stringify({ assignments }),
+    }),
   unassign: (billId: string, itemId: string, userId: string) =>
     request<{ message: string }>(`/bills/${billId}/items/${itemId}/assign/${userId}`, {
       method: "DELETE",

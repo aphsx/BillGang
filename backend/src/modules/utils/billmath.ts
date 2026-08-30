@@ -19,7 +19,7 @@ export function billLineTotals(subtotal: number, vatPct: number, servicePct: num
 export type SplitItem = {
   unit_price: number;
   quantity: number;
-  assignees: string[];
+  assignees: (string | { user_id: string; assigned_quantity?: number | null })[];
 };
 
 export function computePersonSubtotals(memberIds: string[], items: SplitItem[]) {
@@ -28,8 +28,20 @@ export function computePersonSubtotals(memberIds: string[], items: SplitItem[]) 
 
   for (const item of items) {
     if (item.assignees.length === 0) continue;
+    const hasExplicitQuantities = item.assignees.some(
+      (assignee) => typeof assignee !== "string" && assignee.assigned_quantity !== null && assignee.assigned_quantity !== undefined,
+    );
+    if (hasExplicitQuantities) {
+      for (const assignee of item.assignees) {
+        const userId = typeof assignee === "string" ? assignee : assignee.user_id;
+        const assignedQuantity = typeof assignee === "string" ? 0 : assignee.assigned_quantity ?? 0;
+        subtotal[userId] = (subtotal[userId] ?? 0) + item.unit_price * assignedQuantity;
+      }
+      continue;
+    }
     const share = (item.unit_price * item.quantity) / item.assignees.length;
-    for (const userId of item.assignees) {
+    for (const assignee of item.assignees) {
+      const userId = typeof assignee === "string" ? assignee : assignee.user_id;
       subtotal[userId] = (subtotal[userId] ?? 0) + share;
     }
   }

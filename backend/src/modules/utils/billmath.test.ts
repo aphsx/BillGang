@@ -29,6 +29,21 @@ describe("bill math", () => {
     expect(subtotal).toEqual({ a: 210, b: 310, c: 30 });
   });
 
+  test("calculates explicit unit assignments", () => {
+    const subtotal = computePersonSubtotals(["a", "b", "c"], [
+      {
+        unit_price: 100,
+        quantity: 5,
+        assignees: [
+          { user_id: "a", assigned_quantity: 3 },
+          { user_id: "b", assigned_quantity: 1 },
+          { user_id: "c", assigned_quantity: 1 },
+        ],
+      },
+    ]);
+    expect(subtotal).toEqual({ a: 300, b: 100, c: 100 });
+  });
+
   test("computes person-by-person debts and min cash flow", () => {
     const subtotal = { a: 210, b: 310, c: 30 };
     const { owed, balances } = computeOwedAndBalances(subtotal, 7, 10, "a");

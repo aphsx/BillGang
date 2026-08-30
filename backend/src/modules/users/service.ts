@@ -49,6 +49,16 @@ export class UserStatsService {
         const lineTotal = price * item.quantity;
         const assignees = item.item_assigns.map((a) => a.user_id);
         if (assignees.length === 0) continue;
+        const hasExplicitQuantities = item.item_assigns.some(
+          (assign) => assign.assigned_quantity !== null && assign.assigned_quantity !== undefined,
+        );
+        if (hasExplicitQuantities) {
+          for (const assign of item.item_assigns) {
+            const assignedQuantity = assign.assigned_quantity ?? 0;
+            subtotal[assign.user_id] = (subtotal[assign.user_id] ?? 0) + price * assignedQuantity;
+          }
+          continue;
+        }
         const share = lineTotal / assignees.length;
         for (const u of assignees) subtotal[u] = (subtotal[u] ?? 0) + share;
       }
