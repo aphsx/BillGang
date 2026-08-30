@@ -18,6 +18,7 @@ async function proxy(request: NextRequest, { params }: { params: Promise<{ path:
       headers,
       body,
       cache: "no-store",
+      signal: request.signal,
     });
     return new NextResponse(response.body, {
       status: response.status,

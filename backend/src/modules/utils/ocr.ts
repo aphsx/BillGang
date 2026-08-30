@@ -65,6 +65,23 @@ type OllamaChatResponse = {
   message?: { content?: string };
 };
 
+const OCR_PROVIDER_TIMEOUT_MS = 45_000;
+
+async function providerFetch(input: string, init: RequestInit) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), OCR_PROVIDER_TIMEOUT_MS);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("OCR provider timed out");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 // ── Prompts ───────────────────────────────────────────────────────────────────
 const VISION_PROMPT = (
   _rawText: string,
@@ -313,7 +330,7 @@ const tryGroqVisionWithModel = async (
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new Error("GROQ_API_KEY not set");
 
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+  const res = await providerFetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -427,7 +444,7 @@ const callOllama = async (
   };
   if (imageBase64) message.images = imageBase64;
 
-  const res = await fetch(`${baseUrl}/api/chat`, {
+  const res = await providerFetch(`${baseUrl}/api/chat`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -475,7 +492,7 @@ const callGroqText = async (rawText: string): Promise<ParsedReceipt> => {
   if (!apiKey) throw new Error("GROQ_API_KEY not set");
   const model = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
 
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+  const res = await providerFetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "content-type": "application/json",

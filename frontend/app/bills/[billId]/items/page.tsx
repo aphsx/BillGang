@@ -15,6 +15,7 @@ const OCR_LOADING_STEPS = [
   "Reading Thai text",
   "Organizing items and prices",
 ];
+const OCR_MAX_WAIT_MS = 90_000;
 
 function ItemsPageContent() {
   const { billId } = useParams<{ billId: string }>();
@@ -32,9 +33,12 @@ function ItemsPageContent() {
     try {
       const nextDetails = await api.bill(billId);
       setDetails(nextDetails);
-      if (nextDetails.items.length > 0) setOcrLoading(false);
+      const hasItems = nextDetails.items.length > 0;
+      if (hasItems) setOcrLoading(false);
+      return hasItems;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this bill");
+      return false;
     }
   }, [billId]);
   useEffect(() => {
@@ -42,19 +46,45 @@ function ItemsPageContent() {
     if (ocrState === "failed") {
       setError("Could not read the receipt. You can add items manually.");
     }
-    void load();
-    if (ocrState !== "processing") return;
-    const interval = window.setInterval(() => void load(), 1200);
-    return () => window.clearInterval(interval);
-  }, [load, ocrState]);
+    if (ocrState !== "processing") {
+      void load();
+      return;
+    }
+
+    const startedAt = Date.now();
+    let pollInFlight = false;
+    const stopPolling = (interval: number) => window.clearInterval(interval);
+    const poll = () => {
+      if (pollInFlight) return;
+      if (Date.now() - startedAt >= OCR_MAX_WAIT_MS) {
+        stopPolling(interval);
+        setOcrLoading(false);
+        setError("Receipt reading timed out. You can retry the scan.");
+        router.replace(`/bills/${billId}/items?ocr=failed`);
+        return;
+      }
+      pollInFlight = true;
+      void load()
+        .then((hasItems) => {
+          if (hasItems) stopPolling(interval);
+        })
+        .finally(() => {
+          pollInFlight = false;
+        });
+    };
+
+    const interval = window.setInterval(poll, 1200);
+    poll();
+    return () => stopPolling(interval);
+  }, [billId, load, ocrState, router]);
   useEffect(() => {
-    if (ocrState !== "processing") return;
+    if (ocrState !== "processing" || !ocrLoading) return;
     setOcrStep(0);
     const interval = window.setInterval(() => {
       setOcrStep((current) => (current + 1) % OCR_LOADING_STEPS.length);
     }, 2200);
     return () => window.clearInterval(interval);
-  }, [ocrState]);
+  }, [ocrLoading, ocrState]);
   function addItem(event: React.FormEvent) {
     event.preventDefault();
     if (!form.name.trim() || !form.price) {

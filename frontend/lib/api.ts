@@ -10,6 +10,7 @@ import type {
 const API_BASE = "/api";
 const MAX_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 15000;
+const OCR_REQUEST_TIMEOUT_MS = 60000;
 const RETRY_DELAY_MS = 700;
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
 
@@ -30,15 +31,21 @@ export function clearToken() {
   window.localStorage.removeItem("billgang_token");
 }
 
-async function request<T>(path: string, init: RequestInit = {}) {
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  options: { timeoutMs?: number; maxAttempts?: number } = {},
+) {
   const headers = new Headers(init.headers);
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const maxAttempts = options.maxAttempts ?? MAX_ATTEMPTS;
 
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     let response: Response;
     try {
       response = await fetch(`${API_BASE}${path}`, {
@@ -48,7 +55,7 @@ async function request<T>(path: string, init: RequestInit = {}) {
         signal: controller.signal,
       });
     } catch (error) {
-      if (attempt === MAX_ATTEMPTS - 1) {
+      if (attempt === maxAttempts - 1) {
         if (error instanceof DOMException && error.name === "AbortError") {
           throw new Error("The server took too long to respond. Please try again.");
         }
@@ -61,7 +68,7 @@ async function request<T>(path: string, init: RequestInit = {}) {
     }
     const body = (await response.json().catch(() => ({}))) as T & { message?: string };
     if (response.ok) return body;
-    if (!RETRYABLE_STATUSES.has(response.status) || attempt === MAX_ATTEMPTS - 1) {
+    if (!RETRYABLE_STATUSES.has(response.status) || attempt === maxAttempts - 1) {
       throw new Error(body.message || `Request failed (${response.status})`);
     }
     await wait(RETRY_DELAY_MS * (attempt + 1));
@@ -191,6 +198,7 @@ export const api = {
       }>(
         `/bills/${billId}/ocr`,
         { method: "POST", body: form },
+        { timeoutMs: OCR_REQUEST_TIMEOUT_MS, maxAttempts: 1 },
       );
     }
     return request<{
@@ -204,6 +212,7 @@ export const api = {
     }>(
       `/bills/${billId}/ocr`,
       { method: "POST", body: JSON.stringify({ raw_text: input }) },
+      { timeoutMs: OCR_REQUEST_TIMEOUT_MS, maxAttempts: 1 },
     );
   },
   payments: (billId: string) => request<{ payments: Payment[] }>(`/payments?bill_id=${billId}`),
