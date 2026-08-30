@@ -15,6 +15,8 @@ function ManualBillForm() {
     date: new Date().toISOString().slice(0, 10),
     service: "0",
     vat: "7",
+    serviceEnabled: false,
+    vatEnabled: false,
   });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -32,8 +34,8 @@ function ManualBillForm() {
       const result = await api.createBill({
         name: form.name.trim(),
         date: form.date,
-        service_charge_pct: Number(form.service),
-        vat_pct: Number(form.vat),
+        service_charge_pct: form.serviceEnabled ? Number(form.service) : 0,
+        vat_pct: form.vatEnabled ? Number(form.vat) : 0,
       });
       router.push(`/bills/${result.bill.id}/items`);
     } catch (err) {
@@ -91,34 +93,50 @@ function ManualBillForm() {
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <label className="text-xs font-bold text-muted" htmlFor="manual-service">
-                Service (%)
+          <div className="grid grid-cols-2 items-start gap-3">
+            <div className="grid items-start gap-1.5">
+              <label className="flex min-h-6 items-center gap-2 text-xs font-bold text-muted">
+                <input
+                  type="checkbox"
+                  checked={form.serviceEnabled}
+                  onChange={(event) => setForm((current) => ({ ...current, serviceEnabled: event.target.checked }))}
+                />
+                Service
               </label>
-              <Input
-                id="manual-service"
-                data-testid="bill-service"
-                type="number"
-                min="0"
-                step=".01"
-                value={form.service}
-                onChange={update("service")}
-              />
+              {form.serviceEnabled && (
+                <Input
+                  id="manual-service"
+                  data-testid="bill-service"
+                  type="number"
+                  min="0"
+                  step=".01"
+                  value={form.service}
+                  onChange={update("service")}
+                  aria-label="Service charge percentage"
+                />
+              )}
             </div>
-            <div className="grid gap-1.5">
-              <label className="text-xs font-bold text-muted" htmlFor="manual-vat">
-                VAT (%)
+            <div className="grid items-start gap-1.5">
+              <label className="flex min-h-6 items-center gap-2 text-xs font-bold text-muted">
+                <input
+                  type="checkbox"
+                  checked={form.vatEnabled}
+                  onChange={(event) => setForm((current) => ({ ...current, vatEnabled: event.target.checked }))}
+                />
+                VAT
               </label>
-              <Input
-                id="manual-vat"
-                data-testid="bill-vat"
-                type="number"
-                min="0"
-                step=".01"
-                value={form.vat}
-                onChange={update("vat")}
-              />
+              {form.vatEnabled && (
+                <Input
+                  id="manual-vat"
+                  data-testid="bill-vat"
+                  type="number"
+                  min="0"
+                  step=".01"
+                  value={form.vat}
+                  onChange={update("vat")}
+                  aria-label="VAT percentage"
+                />
+              )}
             </div>
           </div>
           <Button type="submit" className="mt-2 min-h-14 w-full" data-testid="create-bill" loading={saving}>
