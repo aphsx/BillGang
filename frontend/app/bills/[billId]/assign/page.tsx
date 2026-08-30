@@ -5,18 +5,47 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Link2 } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Protected } from "@/lib/auth";
-import { api, getToken, money } from "@/lib/api";
+import { api, money } from "@/lib/api";
 import type { BillDetails } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
-import { Avatar, Button, Card, ErrorMessage } from "@/components/ui";
+import { Avatar, AvatarStack, Card, ErrorMessage, shortName } from "@/components/ui";
+
+function assignedIds(details: BillDetails, itemId: string) {
+  const ids = new Set<string>();
+  for (const assign of details.assigns) {
+    if ((assign.bill_item_id || assign.item_id) === itemId) ids.add(assign.user_id);
+  }
+  for (const assign of details.items.find((item) => item.id === itemId)?.item_assigns ?? []) {
+    ids.add(assign.user_id);
+  }
+  return ids;
+}
+
+function toggleLocal(details: BillDetails, itemId: string, userId: string, removing: boolean): BillDetails {
+  return {
+    ...details,
+    assigns: removing
+      ? details.assigns.filter((assign) => !((assign.bill_item_id || assign.item_id) === itemId && assign.user_id === userId))
+      : [...details.assigns, { bill_item_id: itemId, user_id: userId }],
+    items: details.items.map((item) => {
+      if (item.id !== itemId) return item;
+      const item_assigns = removing
+        ? (item.item_assigns || []).filter((assign) => assign.user_id !== userId)
+        : [...(item.item_assigns || []), { user_id: userId }];
+      return { ...item, item_assigns };
+    }),
+  };
+}
+
+function fullName(user: { display_name?: string | null; email?: string | null }) {
+  return user.display_name || user.email || "Member";
+}
 
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [selectedUserId, setSelectedUserId] = useState("");
-  const [openItemId, setOpenItemId] = useState("");
   const [error, setError] = useState("");
-  const [connected, setConnected] = useState(false);
   const [payerOpen, setPayerOpen] = useState(false);
 
   const load = async () => {
@@ -37,37 +66,17 @@ function AssignContent() {
     }
   }, [details, selectedUserId]);
 
-  useEffect(() => {
-    const token = getToken();
-    if (!token) return;
-    const socket = new WebSocket(
-      `${process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:3000"}/ws/bills/${billId}?token=${encodeURIComponent(token)}`,
-    );
-    socket.onopen = () => setConnected(true);
-    socket.onclose = () => setConnected(false);
-    socket.onmessage = (event) => {
-      const message = JSON.parse(event.data) as { type?: string };
-      if (message.type !== "sync") void load();
-    };
-    return () => socket.close();
-  }, [billId]);
-
-  const assignmentFor = (itemId: string) => {
-    const fromAssigns = details?.assigns.filter(
-      (assign) => (assign.bill_item_id || assign.item_id) === itemId,
-    ) ?? [];
-    const fromItem = details?.items.find((item) => item.id === itemId)?.item_assigns ?? [];
-    return new Set([...fromAssigns, ...fromItem].map((assign) => assign.user_id));
-  };
-
-  async function toggle(itemId: string, userId: string) {
+  async function toggleItem(itemId: string) {
+    if (!details || !selectedUserId) return;
+    const removing = assignedIds(details, itemId).has(selectedUserId);
+    const snapshot = details;
+    setDetails(toggleLocal(details, itemId, selectedUserId, removing));
     setError("");
-    const assigned = assignmentFor(itemId).has(userId);
     try {
-      if (assigned) await api.unassign(billId, itemId, userId);
-      else await api.assign(billId, itemId, userId);
-      await load();
+      if (removing) await api.unassign(billId, itemId, selectedUserId);
+      else await api.assign(billId, itemId, selectedUserId);
     } catch (err) {
+      setDetails(snapshot);
       setError(err instanceof Error ? err.message : "Could not update assignment");
     }
   }
@@ -87,7 +96,7 @@ function AssignContent() {
     [details],
   );
   const selectedMember = details?.members.find((member) => member.user_id === selectedUserId);
-  const selectedName = selectedMember?.user.display_name || selectedMember?.user.email || "this person";
+  const payer = details?.members.find((member) => member.user_id === details.bill.paid_by);
 
   if (!details) {
     return (
@@ -108,9 +117,7 @@ function AssignContent() {
         <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-100 text-xl">🧾</span>
         <span className="grid flex-1 gap-1">
           <small className="text-xs text-muted">Paid by</small>
-          <strong>
-            {details.members.find((member) => member.user_id === details.bill.paid_by)?.user.display_name || "Tap to select"}
-          </strong>
+          <strong>{payer ? shortName(payer.user) : "Tap to select"}</strong>
         </span>
         <span className="text-muted">›</span>
       </button>
@@ -125,15 +132,15 @@ function AssignContent() {
               onClick={() => void setPayer(member.user_id)}
             >
               <Avatar size="small" user={member.user} />
-              <span className="flex-1">{member.user.display_name || member.user.email}</span>
+              <span className="flex-1">{shortName(member.user)}</span>
               {details.bill.paid_by === member.user_id && <Check size={18} />}
             </button>
           ))}
         </div>
       )}
-      <div className="mb-3 rounded-2xl border border-line bg-white px-4 py-3">
+      <div className="mb-3 min-w-0 overflow-hidden rounded-2xl border border-line bg-white px-4 py-3">
         <span className="mb-2 block text-xs font-bold text-muted">Assign to</span>
-        <div className="flex gap-3 overflow-x-auto">
+        <div className="flex min-w-0 flex-wrap items-start justify-start gap-x-2 gap-y-1">
           {details.members.map((member) => {
             const selected = selectedUserId === member.user_id;
             return (
@@ -143,25 +150,23 @@ function AssignContent() {
                 data-testid={`assign-person-${member.user_id}`}
                 aria-pressed={selected}
                 onClick={() => setSelectedUserId(member.user_id)}
-                className={`grid flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs ${
+                className={`grid w-14 flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs ${
                   selected ? "font-bold text-blue" : "text-muted"
                 }`}
               >
-                <span className={selected ? "rounded-full ring-2 ring-blue ring-offset-2" : ""}>
-                  <Avatar size="small" user={member.user} />
+                <span className={`grid h-8 w-8 place-items-center rounded-full ${selected ? "ring-2 ring-blue ring-offset-1" : ""}`}>
+                  <Avatar size="tiny" className="h-6 w-6 text-xs" user={member.user} />
                 </span>
-                <span>{member.user.display_name || member.user.email}</span>
+                <span className="text-center text-[11px] leading-tight">{shortName(member.user)}</span>
               </button>
             );
           })}
         </div>
-        <p className="mt-3 text-sm text-muted">
-          Tap items below to assign them to <strong className="text-ink">{selectedName}</strong>. Open Assign on an item to split it across several people.
-        </p>
-      </div>
-      <div className="mb-3 rounded-xl bg-soft px-4 py-3 text-sm text-slate-500">
-        <strong>{connected ? "Live collaboration is on" : "Live collaboration is reconnecting"}</strong>
-        {" "}— everyone in this bill can see assignments as they happen.
+        {selectedMember && (
+          <p className="mt-3 text-sm text-muted">
+            Tap items below to assign them to <strong className="text-ink">{fullName(selectedMember.user)}</strong>.
+          </p>
+        )}
       </div>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <Card>
@@ -178,56 +183,28 @@ function AssignContent() {
           {details.items.length === 0 ? (
             <p className="text-sm text-muted">Add items first, then assign them person by person.</p>
           ) : details.items.map((item) => {
-            const assigned = assignmentFor(item.id);
+            const assigned = assignedIds(details, item.id);
             const selectedHasItem = Boolean(selectedUserId && assigned.has(selectedUserId));
+            const stackedUsers = details.members
+              .filter((member) => assigned.has(member.user_id))
+              .map((member) => member.user);
             return (
-              <div
-                className={`grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border p-4 ${
+              <button
+                type="button"
+                className={`flex w-full min-w-0 items-center gap-3 rounded-2xl border p-4 text-left text-ink ${
                   selectedHasItem ? "border-green/40 bg-emerald-50" : "border-line bg-white"
                 }`}
                 data-testid={`assign-item-${item.id}`}
                 data-assigned={selectedHasItem ? "true" : "false"}
                 key={item.id}
+                onClick={() => void toggleItem(item.id)}
               >
-                <button
-                  type="button"
-                  className="min-w-0 border-0 bg-transparent p-0 text-left"
-                  onClick={() => selectedUserId && void toggle(item.id, selectedUserId)}
-                >
-                  <strong className="break-words">{item.name}</strong>
-                  <div className="text-muted">x{item.quantity} · {money(item.unit_price)}</div>
-                </button>
-                <div className="flex justify-end gap-1">
-                  {[...assigned].map((id) => (
-                    <Avatar key={id} size="small" user={details.members.find((member) => member.user_id === id)?.user} />
-                  ))}
-                </div>
-                <Button
-                  variant="ghost"
-                  data-testid={`assign-expand-${item.id}`}
-                  onClick={() => setOpenItemId(openItemId === item.id ? "" : item.id)}
-                >
-                  {openItemId === item.id ? "Close" : "Assign"}
-                </Button>
-                {openItemId === item.id && (
-                  <div className="col-span-2 grid gap-3" data-testid={`assign-members-${item.id}`}>
-                    {details.members.map((member) => (
-                      <button
-                        className="flex items-center justify-between gap-3 border-0 border-b border-line bg-transparent py-2.5 text-left"
-                        data-testid={`assign-member-${item.id}-${member.user_id}`}
-                        key={member.user_id}
-                        onClick={() => void toggle(item.id, member.user_id)}
-                      >
-                        <span className="flex min-w-0 items-center gap-3">
-                          <Avatar size="small" user={member.user} />
-                          {member.user.display_name || member.user.email}
-                        </span>
-                        {assigned.has(member.user_id) && <Check className="text-green" size={18} />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                <span className="min-w-0 flex-1">
+                  <strong className="block break-words">{item.name}</strong>
+                  <span className="text-muted">x{item.quantity} · {money(item.unit_price)}</span>
+                </span>
+                <AvatarStack users={stackedUsers} />
+              </button>
             );
           })}
         </div>

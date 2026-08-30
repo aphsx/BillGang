@@ -76,7 +76,7 @@ export type Payment = {
   from_user_id: string;
   to_user_id: string;
   amount: number;
-  status: string;
+  status: "pending" | "confirmed" | string;
   slip_url?: string | null;
   created_at?: string;
   from_user?: User;

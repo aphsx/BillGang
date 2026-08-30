@@ -182,24 +182,23 @@ export const api = {
     );
   },
   payments: (billId: string) => request<{ payments: Payment[] }>(`/payments?bill_id=${billId}`),
+  payment: (paymentId: string) =>
+    request<{ payment: Payment; qr_data: string | null }>(`/payments/${paymentId}`),
   createPayment: (data: {
     bill_id: string;
     from_user_id: string;
     to_user_id: string;
     amount: number;
   }) =>
-    request<{ payment: Payment; qr_data: string | null; to_user: User }>("/payments", {
+    request<{ payment: Payment; qr_data: string | null; to_user: User; amount: number }>("/payments", {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  confirmPayment: (paymentId: string, slip: File) => {
-    const form = new FormData();
-    form.append("slip", slip);
-    return request<{ payment: Payment; bill_settled: boolean }>(`/payments/${paymentId}/confirm`, {
+  confirmPayment: (paymentId: string) =>
+    request<{ payment: Payment; bill_settled: boolean }>(`/payments/${paymentId}/confirm`, {
       method: "PUT",
-      body: form,
-    });
-  },
+      body: JSON.stringify({}),
+    }),
   stats: () =>
     request<{
       total_paid: number;

@@ -1,6 +1,6 @@
 # BillGang OCR model research
 
-**Research date:** 2026-08-29  
+**Research date:** 2026-08-29
 **Scope:** Thai/English receipt images, line-item extraction, free hosted inference, Ollama Cloud, structured output, resources, licensing, and integration risk. Sources below are first-party model, provider, or Ollama documentation.
 
 ## Executive recommendation
