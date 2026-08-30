@@ -1,4 +1,5 @@
 import { config } from "dotenv";
+import sharp from "sharp";
 
 config({ path: ".env", quiet: true });
 config({ path: "backend/.env", quiet: true });
@@ -69,6 +70,8 @@ const VISION_PROMPT = (
   _rawText: string,
 ) => `You are an OCR tool specialized in Thai receipts.
 Read this receipt image carefully.
+The first image may be the full receipt and later images may be enlarged close-ups of the item table.
+Use the close-ups to read Thai characters, and use the full receipt to confirm row order and amounts.
 Return ONLY valid JSON in this exact format:
 {
   "store_name": "",
@@ -83,8 +86,10 @@ Return ONLY valid JSON in this exact format:
 }
 
 CRITICAL RULES:
-- Read the ACTUAL text printed in the image. DO NOT guess or invent names.
-- "name" must be the EXACT Thai text from the ITEM column in the receipt table.
+- Read the ACTUAL glyphs printed in the image. DO NOT guess, translate, autocorrect, or invent names.
+- "name" must be a literal transcription of the EXACT Thai text from the ITEM column.
+- Zoom in on each item row before transcribing it. Preserve unusual spellings, spaces, punctuation,
+  Latin characters, and digits exactly as printed. Never substitute a plausible or well-known menu name.
 - This receipt has one numeric amount printed at the far right of each item row. Use that amount as "line_total" for the item on the SAME horizontal row.
 - Never shift an amount to the item above or below it, and do not omit the first item row even if its amount is close to the header.
 - If both unit price and line total are printed, use the line total/AMOUNT column.
@@ -110,7 +115,8 @@ Return only JSON:
 }
 
 Rules:
-- name: copy the item name exactly from the OCR text. Never guess or invent a name.
+- name: copy the item name exactly from the OCR text. Never translate, autocorrect, normalize, guess, or invent a name.
+- Preserve unusual Thai spellings, spaces, punctuation, Latin characters, and digits exactly as provided.
 - date: use YYYY-MM-DD when present, otherwise null.
 - vat_pct and service_charge_pct: percentages printed on the receipt, otherwise null.
 - Pair each amount with the item on the same row; never shift amounts between rows.
@@ -301,7 +307,7 @@ const parseItems = (content: string): ParsedReceipt => {
 const tryGroqVisionWithModel = async (
   model: string,
   rawText: string,
-  imageBase64: string,
+  imageBase64: string[],
   imageMimeType: string,
 ): Promise<ParsedReceipt> => {
   const apiKey = process.env.GROQ_API_KEY;
@@ -323,10 +329,10 @@ const tryGroqVisionWithModel = async (
           role: "user",
           content: [
             { type: "text", text: VISION_PROMPT(rawText) },
-            {
-              type: "image_url",
-              image_url: { url: `data:${imageMimeType};base64,${imageBase64}` },
-            },
+            ...imageBase64.map((image) => ({
+              type: "image_url" as const,
+              image_url: { url: `data:${imageMimeType};base64,${image}` },
+            })),
           ],
         },
       ],
@@ -346,7 +352,7 @@ const tryGroqVisionWithModel = async (
 
 const callGroqVision = async (
   rawText: string,
-  imageBase64: string,
+  imageBase64: string[],
   imageMimeType: string,
 ): Promise<ParsedReceipt> => {
   const primaryModel = process.env.GROQ_VISION_MODEL ?? "meta-llama/llama-4-scout-17b-16e-instruct";
@@ -360,9 +366,52 @@ const callGroqVision = async (
   }
 };
 
+const prepareVisionImages = async (
+  imageBase64: string,
+): Promise<{ base64: string; mimeType: string }[]> => {
+  try {
+    const source = Buffer.from(imageBase64, "base64");
+    const rotated = await sharp(source).rotate().toBuffer();
+    const metadata = await sharp(rotated).metadata();
+    const width = metadata.width ?? 0;
+    const height = metadata.height ?? 0;
+    const full = await sharp(rotated)
+      .resize({ width: Math.min(Math.max(width * 2, 1600), 2400), fit: "inside" })
+      .sharpen({ sigma: 1.1 })
+      .jpeg({ quality: 92 })
+      .toBuffer();
+    const views = [
+      { top: 0.28, height: 0.42 },
+      { top: 0.42, height: 0.38 },
+    ].map(({ top, height: cropHeight }) => ({
+      left: Math.floor(width * 0.08),
+      top: Math.floor(height * top),
+      width: Math.floor(width * 0.84),
+      height: Math.floor(height * cropHeight),
+    }));
+    const crops = await Promise.all(
+      views.map((view) =>
+        sharp(rotated)
+          .extract(view)
+          .resize({ width: 1600, fit: "inside" })
+          .sharpen({ sigma: 1.2 })
+          .jpeg({ quality: 95 })
+          .toBuffer(),
+      ),
+    );
+    return [full, ...crops].map((image) => ({
+      base64: image.toString("base64"),
+      mimeType: "image/jpeg",
+    }));
+  } catch (error) {
+    console.warn("[ocr] Could not preprocess image, using original:", (error as Error).message);
+    return [{ base64: imageBase64, mimeType: "image/jpeg" }];
+  }
+};
+
 const callOllama = async (
   rawText: string,
-  imageBase64?: string,
+  imageBase64?: string[],
 ): Promise<ParsedReceipt> => {
   const apiKey = process.env.OLLAMA_API_KEY;
   if (!apiKey) throw new Error("OLLAMA_API_KEY not set");
@@ -376,7 +425,7 @@ const callOllama = async (
     role: "user",
     content,
   };
-  if (imageBase64) message.images = [imageBase64];
+  if (imageBase64) message.images = imageBase64;
 
   const res = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
@@ -409,9 +458,14 @@ const callVision = async (
   imageMimeType: string,
 ): Promise<ParsedReceipt> => {
   const provider = process.env.OCR_PROVIDER ?? (process.env.OLLAMA_API_KEY ? "ollama" : "groq");
+  const preparedImages = await prepareVisionImages(imageBase64);
   return provider === "ollama"
-    ? callOllama(rawText, imageBase64)
-    : callGroqVision(rawText, imageBase64, imageMimeType);
+    ? callOllama(rawText, preparedImages.map((image) => image.base64))
+    : callGroqVision(
+        rawText,
+        preparedImages.map((image) => image.base64),
+        preparedImages[0]?.mimeType || imageMimeType,
+      );
 };
 
 
