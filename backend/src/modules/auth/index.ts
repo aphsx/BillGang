@@ -53,6 +53,7 @@ export const AuthModule = new Elysia({ prefix: "/auth" })
           set.status = err.status;
           return { message: err.message };
         }
+        console.error("[auth/google] sign-in failed", err);
         set.status = 500;
         return { message: "Google sign-in failed" };
       }

@@ -110,7 +110,7 @@ export class AuthService {
     const email = normalizeEmail(payload.email!);
     const providerAccountId = payload.sub!;
 
-    const user = await prisma.$transaction(async (tx) => {
+    const linkAccount = async () => prisma.$transaction(async (tx) => {
       const linkedAccount = await tx.authAccounts.findUnique({
         where: {
           provider_provider_account_id: {
@@ -147,6 +147,26 @@ export class AuthService {
 
       return localUser;
     });
+
+    let user;
+    try {
+      user = await linkAccount();
+    } catch (error: any) {
+      // Two Google callbacks can arrive at almost the same time. If the
+      // other transaction won the unique insert, reuse the account it made.
+      if (error?.code !== "P2002") throw error;
+      const linkedAccount = await prisma.authAccounts.findUnique({
+        where: {
+          provider_provider_account_id: {
+            provider: GOOGLE_PROVIDER,
+            provider_account_id: providerAccountId,
+          },
+        },
+        include: { user: true },
+      });
+      if (!linkedAccount) throw error;
+      user = linkedAccount.user;
+    }
 
     const { password_hash: _passwordHash, ...safeUser } = user;
     return safeUser;
