@@ -86,8 +86,9 @@ async function providerFetch(input: string, init: RequestInit) {
 const VISION_PROMPT = (
   _rawText: string,
 ) => `You are an OCR tool specialized in Thai receipts.
-Read this single full receipt image carefully.
-Use the receipt layout to confirm row order and match each amount to the item on the same row.
+Read this receipt image carefully.
+The first image is the full receipt and later images are enlarged close-ups of the item table.
+Use the close-ups to read Thai characters, and use the full receipt to confirm row order and amounts.
 Return ONLY valid JSON in this exact format:
 {
   "store_name": "",
@@ -395,9 +396,27 @@ const prepareVisionImages = async (
       .sharpen({ sigma: 1.1 })
       .jpeg({ quality: 92 })
       .toBuffer();
-    // Keep the default OCR path to one vision input. Sending full + crop
-    // images makes the provider process every image before returning.
-    return [full].map((image) => ({
+    const height = metadata.height ?? 0;
+    const views = [
+      { top: 0.28, height: 0.42 },
+      { top: 0.42, height: 0.38 },
+    ].map(({ top, height: cropHeight }) => ({
+      left: Math.floor(width * 0.08),
+      top: Math.floor(height * top),
+      width: Math.floor(width * 0.84),
+      height: Math.floor(height * cropHeight),
+    }));
+    const crops = await Promise.all(
+      views.map((view) =>
+        sharp(rotated)
+          .extract(view)
+          .resize({ width: 1600, fit: "inside" })
+          .sharpen({ sigma: 1.2 })
+          .jpeg({ quality: 95 })
+          .toBuffer(),
+      ),
+    );
+    return [full, ...crops].map((image) => ({
       base64: image.toString("base64"),
       mimeType: "image/jpeg",
     }));
