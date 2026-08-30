@@ -28,6 +28,7 @@ type RawParsedItem = Partial<ParsedItem> & {
   qty?: number | string;
   count?: number | string;
   unitPrice?: number | string;
+  lineTotal?: number | string;
   price?: number | string;
   amount?: number | string;
   total?: number | string;
@@ -73,7 +74,7 @@ Return ONLY valid JSON in this exact format:
   "store_name": "",
   "date": "",
   "items": [
-    {"name": "", "quantity": 1, "price": 0}
+    {"name": "", "quantity": 1, "line_total": 0}
   ],
   "subtotal": 0,
   "vat_pct": null,
@@ -84,8 +85,13 @@ Return ONLY valid JSON in this exact format:
 CRITICAL RULES:
 - Read the ACTUAL text printed in the image. DO NOT guess or invent names.
 - "name" must be the EXACT Thai text from the ITEM column in the receipt table.
-- "price" is the unit price from the PRICE column (not AMOUNT/total).
-- "quantity" is the number from the QTY column.
+- This receipt has one numeric amount printed at the far right of each item row. Use that amount as "line_total" for the item on the SAME horizontal row.
+- Never shift an amount to the item above or below it, and do not omit the first item row even if its amount is close to the header.
+- If both unit price and line total are printed, use the line total/AMOUNT column.
+- If quantity is greater than 1, preserve the quantity and keep line_total as the total for the whole row.
+- "quantity" is the number from the QTY column. Preserve quantities greater than 1.
+- Include every food/drink row before the summary section.
+- Verify that the sum of all line_total values equals the printed subtotal or total.
 - Only include food/drink line items. Skip SUBTOTAL, VAT, SERVICE CHARGE, TOTAL rows.`;
 
 const PROMPT = `You are a Thai restaurant receipt parser.
@@ -95,7 +101,7 @@ Return only JSON:
   "store_name": "",
   "date": "",
   "items": [
-    {"name": "", "quantity": 1, "price": 0}
+    {"name": "", "quantity": 1, "line_total": 0}
   ],
   "subtotal": 0,
   "vat_pct": null,
@@ -107,7 +113,10 @@ Rules:
 - name: copy the item name exactly from the OCR text. Never guess or invent a name.
 - date: use YYYY-MM-DD when present, otherwise null.
 - vat_pct and service_charge_pct: percentages printed on the receipt, otherwise null.
-- price is the price per single unit.`;
+- Pair each amount with the item on the same row; never shift amounts between rows.
+- If only one amount is shown for an item row, return it as line_total.
+- If both unit price and line total are shown, return the line total/AMOUNT value as line_total.
+- Verify that the sum of line_total values equals the printed subtotal or total.`;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const toNumber = (value: unknown): number =>
@@ -143,16 +152,21 @@ const normalizeItem = (item: RawParsedItem): ParsedItem => {
       toNumber(item.quantity ?? item.qty ?? item.count ?? item["จำนวน"]) || 1,
     ),
   );
-  const unitPrice = toNumber(
+  const reportedUnitPrice = toNumber(
     item.unit_price ??
       item.unitPrice ??
       item.price ??
       item["ราคา"] ??
       item["ราคาต่อหน่วย"],
   );
-  const amount = toNumber(
-    item.amount ?? item.total ?? item.line_total ?? item["ยอดรวม"],
+  const lineTotal = toNumber(
+    item.line_total ??
+      item.lineTotal ??
+      item.amount ??
+      item.total ??
+      item["ยอดรวม"],
   );
+  const unitPrice = reportedUnitPrice || (lineTotal > 0 ? lineTotal / quantity : 0);
 
   return {
     name: String(
@@ -168,7 +182,7 @@ const normalizeItem = (item: RawParsedItem): ParsedItem => {
         "",
     ).trim(),
     quantity,
-    unit_price: Math.max(0, unitPrice || amount / quantity || 0),
+    unit_price: Math.max(0, unitPrice),
   };
 };
 
