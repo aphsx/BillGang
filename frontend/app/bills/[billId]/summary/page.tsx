@@ -40,6 +40,10 @@ function assignedQuantity(item: BillDetails["items"][number]) {
   return assignments.reduce((sum, assign) => sum + (assign.assigned_quantity || 0), 0);
 }
 
+function allItemsAssigned(details: BillDetails) {
+  return details.items.length > 0 && details.items.every((item) => assignedQuantity(item) >= item.quantity);
+}
+
 function SummaryContent() {
   const { billId } = useParams<{ billId: string }>();
   const { user } = useAuth();
@@ -49,6 +53,7 @@ function SummaryContent() {
   const [error, setError] = useState("");
   const [markingPaid, setMarkingPaid] = useState(false);
   const [confirmingTransfer, setConfirmingTransfer] = useState("");
+  const [autoSettleAttempted, setAutoSettleAttempted] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -80,7 +85,7 @@ function SummaryContent() {
     }
   }
 
-  async function markBillPaid() {
+  const markBillPaid = useCallback(async () => {
     setMarkingPaid(true);
     setError("");
     try {
@@ -91,7 +96,23 @@ function SummaryContent() {
     } finally {
       setMarkingPaid(false);
     }
-  }
+  }, [billId]);
+
+  useEffect(() => {
+    if (
+      !details ||
+      !debts ||
+      details.bill.status === "settled" ||
+      details.members.length !== 1 ||
+      debts.transfers.length > 0 ||
+      !allItemsAssigned(details) ||
+      autoSettleAttempted
+    ) {
+      return;
+    }
+    setAutoSettleAttempted(true);
+    void markBillPaid();
+  }, [autoSettleAttempted, debts, details, markBillPaid]);
 
   async function confirmLocalTransfer(transfer: Transfer) {
     const payerName = personName(transfer.from_user_id);
@@ -236,7 +257,9 @@ function SummaryContent() {
             <div className="rounded-xl bg-soft px-4 py-3 text-sm text-slate-500">
               {details.bill.status === "settled"
                 ? "This bill has been marked as paid."
-                : "No transfer is needed. Confirm the bill as paid when you are ready."}
+                : markingPaid
+                  ? "Marking this one-person bill as paid..."
+                  : "No transfer is needed. This bill is ready to be marked as paid."}
             </div>
           ) : (
             <div className="grid gap-3">
@@ -307,8 +330,7 @@ function SummaryContent() {
           )}
           {details.bill.status !== "settled" &&
             debts.transfers.length === 0 &&
-            details.items.length > 0 &&
-            unassignedCount === 0 &&
+            allItemsAssigned(details) &&
             user?.id === details.bill.created_by && (
               <Button className="mt-4" loading={markingPaid} onClick={() => void markBillPaid()}>
                 <CheckCircle2 size={16} /> Mark bill as paid
