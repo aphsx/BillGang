@@ -30,6 +30,16 @@ function paymentHref(billId: string, transfer: Transfer, payment?: Payment) {
   return `/bills/${billId}/paid?${query.toString()}`;
 }
 
+function assignedQuantity(item: BillDetails["items"][number]) {
+  const assignments = item.item_assigns || [];
+  if (assignments.length === 0) return 0;
+  const hasExplicitQuantities = assignments.some(
+    (assign) => assign.assigned_quantity !== null && assign.assigned_quantity !== undefined,
+  );
+  if (!hasExplicitQuantities) return item.quantity;
+  return assignments.reduce((sum, assign) => sum + (assign.assigned_quantity || 0), 0);
+}
+
 function SummaryContent() {
   const { billId } = useParams<{ billId: string }>();
   const { user } = useAuth();
@@ -130,11 +140,7 @@ function SummaryContent() {
     details.bill.vat_pct,
     details.bill.service_charge_pct,
   );
-  const unassignedCount = details.items.filter(
-    (item) =>
-      !details.assigns.some((assign) => (assign.bill_item_id || assign.item_id) === item.id) &&
-      !(item.item_assigns && item.item_assigns.length > 0),
-  ).length;
+  const unassignedCount = details.items.filter((item) => assignedQuantity(item) < item.quantity).length;
   const payerId = details.bill.paid_by || details.bill.created_by;
   const personName = (id: string) =>
     details.members.find((member) => member.user_id === id)?.user.display_name || "Member";
@@ -162,8 +168,8 @@ function SummaryContent() {
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {unassignedCount > 0 && (
         <div className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          {unassignedCount} item{unassignedCount === 1 ? " is" : "s are"} not assigned yet, so they are
-          not included in who owes what.
+          {unassignedCount} item{unassignedCount === 1 ? " is" : "s are"} not fully assigned yet, so the
+          unassigned portion is not included in who owes what.
         </div>
       )}
       <div className="grid items-start gap-4">

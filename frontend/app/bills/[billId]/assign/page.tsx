@@ -167,10 +167,7 @@ function AssignContent() {
     const removing = (current[selectedUserId] || 0) > 0;
     const next = removing
       ? { ...current, [selectedUserId]: 0 }
-      : Object.fromEntries(orderedMembers.map((member) => [
-        member.user_id,
-        member.user_id === selectedUserId ? 1 : 0,
-      ]));
+      : { ...current, [selectedUserId]: 1 };
     setError("");
     setDraftAllocations((currentAllocations) => ({ ...currentAllocations, [item.id]: next }));
   }
