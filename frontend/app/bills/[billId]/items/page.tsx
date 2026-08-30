@@ -80,10 +80,10 @@ function ItemsPageContent() {
   useEffect(() => {
     if (ocrState !== "processing" || !ocrLoading) return;
     setOcrStep(0);
-    const interval = window.setInterval(() => {
-      setOcrStep((current) => (current + 1) % OCR_LOADING_STEPS.length);
-    }, 2200);
-    return () => window.clearInterval(interval);
+    const timers = OCR_LOADING_STEPS.slice(1).map((_, index) =>
+      window.setTimeout(() => setOcrStep(index + 1), (index + 1) * 2200),
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [ocrLoading, ocrState]);
   function addItem(event: React.FormEvent) {
     event.preventDefault();
