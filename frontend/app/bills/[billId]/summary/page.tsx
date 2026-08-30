@@ -268,7 +268,9 @@ function SummaryContent() {
                   (member) => member.user_id === transfer.from_user_id,
                 );
                 const isLocalTransfer =
-                  fromMember?.role === "guest" && user?.id === details.bill.created_by;
+                  user?.id === details.bill.created_by &&
+                  (fromMember?.role === "guest" ||
+                    details.members.find((member) => member.user_id === transfer.to_user_id)?.role === "guest");
                 const transferKey = `${transfer.from_user_id}-${transfer.to_user_id}`;
                 return (
                   <div
@@ -416,7 +418,7 @@ function SummaryContent() {
               </div>
             </div>
             <p className="mb-5 text-sm leading-6 text-muted">
-              Confirm only after you have received this payment. This will update the bill&apos;s payment status.
+              This confirms the local transfer without opening PromptPay. The bill&apos;s payment status will be updated.
             </p>
             <div className="grid grid-cols-2 gap-3">
               <button

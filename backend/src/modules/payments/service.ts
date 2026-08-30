@@ -204,7 +204,9 @@ export class PaymentService {
       where: { bill_id_user_id: { bill_id: data.bill_id, user_id: data.to_user_id } },
     });
     if (!fromMember || !toMember) throw new Error("FORBIDDEN");
-    if (fromMember.role !== "guest") throw new Error("LOCAL_PAYMENT_ONLY");
+    if (fromMember.role !== "guest" && toMember.role !== "guest") {
+      throw new Error("LOCAL_PAYMENT_ONLY");
+    }
 
     const debts = await BillService.getDebts(userid, data.bill_id);
     const transfer = debts.transfers.find(
