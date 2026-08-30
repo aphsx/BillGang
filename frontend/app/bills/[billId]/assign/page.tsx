@@ -207,8 +207,6 @@ function AssignContent() {
                 aria-pressed={selected}
                 onClick={() => setSelectedUserId(member.user_id)}
                 className={`grid w-14 flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs ${
-                  member.user_id === details.bill.created_by ? "order-1" : "order-2"
-                } ${
                   selected ? "font-bold text-blue" : "text-muted"
                 }`}
               >
@@ -221,7 +219,7 @@ function AssignContent() {
           })}
           <button
             type="button"
-            className="order-1 grid w-14 flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs text-blue"
+            className="grid w-14 flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs text-blue"
             data-testid="add-person"
             onClick={() => setAddPersonOpen(true)}
           >
