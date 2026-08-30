@@ -239,14 +239,12 @@ export class BillService {
     const items = "items" in body ? body.items : [body];
     if (items.length === 0) return [];
 
-    const created = [];
-    for (const it of items) {
-      created.push(
-        await prisma.billItems.create({
-          data: { bill_id: billId, ...it },
-        }),
-      );
-    }
+    const created = items.map((item) => ({
+      id: crypto.randomUUID(),
+      bill_id: billId,
+      ...item,
+    }));
+    await prisma.billItems.createMany({ data: created });
     return created.map(serializeItem);
   }
 
