@@ -342,7 +342,8 @@ export class BillService {
     if (!rawText && !imageBase64 && !imageUrl) {
       throw new Error("RECEIPT_REQUIRED");
     }
-    if (imageData || imageUrl) {
+    const saveReceiptImage = async () => {
+      if (!imageData && !imageUrl) return;
       try {
         const receiptImageUrl = imageData
           ? await uploadImage(imageData, imageMimeType || "image/jpeg", "receipts")
@@ -359,7 +360,8 @@ export class BillService {
           error instanceof Error ? error.message : error,
         );
       }
-    }
+    };
+    void saveReceiptImage();
     const parsed = await parseReceiptText(rawText, imageBase64, imageMimeType);
     return parsed;
   }
