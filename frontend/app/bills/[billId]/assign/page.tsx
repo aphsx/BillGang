@@ -151,11 +151,6 @@ function AssignContent() {
 
   function saveAllocation() {
     if (!splitItem) return;
-    const totalAllocated = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
-    if (totalAllocated < splitItem.quantity) {
-      setError(`Assign at least ${splitItem.quantity} units before continuing.`);
-      return;
-    }
     setDraftAllocations((current) => ({ ...current, [splitItem.id]: allocation }));
     setError("");
     setSplitItem(null);
