@@ -65,7 +65,7 @@ function OcrContent() {
       <section className="mx-auto mt-4 w-full max-w-md rounded-2xl border border-line bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-4">
           <div className="grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue"><ScanLine /></div>
-          <div><h2>Receipt Scanner</h2><p className="mb-1 text-xs leading-snug text-muted">ML Kit reads text on-device, then our AI structures it.</p></div>
+          <div><h2>Receipt Scanner</h2><p className="mb-1 text-xs leading-snug text-muted">The image is enhanced, then AI reads and structures the receipt.</p></div>
         </div>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <form onSubmit={scan}>
