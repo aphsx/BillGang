@@ -115,7 +115,14 @@ export class BillService {
 
     if (!bill) throw new Error("NOT_FOUND");
 
-    const serialized = serializeBill({ ...bill, bill_items: undefined, bill_members: undefined });
+    const memberIds = new Set(bill.bill_members.map((member) => member.user_id));
+    const paidBy = bill.paid_by && memberIds.has(bill.paid_by) ? bill.paid_by : null;
+    const serialized = serializeBill({
+      ...bill,
+      paid_by: paidBy,
+      bill_items: undefined,
+      bill_members: undefined,
+    });
 
     return {
       bill: serialized,
@@ -361,7 +368,9 @@ export class BillService {
 
     // paid_by is the person who paid; if not set, defaults to created_by
     const rawPayerId = bill.paid_by;
-    const payerId = (rawPayerId === null || rawPayerId === undefined || rawPayerId === 'null') ? bill.created_by : rawPayerId;
+    const memberIds = new Set(bill.bill_members.map((member) => member.user_id));
+    const payerId =
+      rawPayerId && memberIds.has(rawPayerId) ? rawPayerId : bill.created_by;
 
     const subtotal = computePersonSubtotals(
       bill.bill_members.map((m) => m.user_id),
