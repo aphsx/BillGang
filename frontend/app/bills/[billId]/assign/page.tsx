@@ -3,39 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Link2, Plus, X } from "lucide-react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Protected } from "@/lib/auth";
 import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
 import { Avatar, AvatarStack, Card, ErrorMessage, Input, shortName } from "@/components/ui";
-
-function assignedIds(details: BillDetails, itemId: string) {
-  const ids = new Set<string>();
-  for (const assign of details.assigns) {
-    if ((assign.bill_item_id || assign.item_id) === itemId) ids.add(assign.user_id);
-  }
-  for (const assign of details.items.find((item) => item.id === itemId)?.item_assigns ?? []) {
-    ids.add(assign.user_id);
-  }
-  return ids;
-}
-
-function toggleLocal(details: BillDetails, itemId: string, userId: string, removing: boolean): BillDetails {
-  return {
-    ...details,
-    assigns: removing
-      ? details.assigns.filter((assign) => !((assign.bill_item_id || assign.item_id) === itemId && assign.user_id === userId))
-      : [...details.assigns, { bill_item_id: itemId, user_id: userId }],
-    items: details.items.map((item) => {
-      if (item.id !== itemId) return item;
-      const item_assigns = removing
-        ? (item.item_assigns || []).filter((assign) => assign.user_id !== userId)
-        : [...(item.item_assigns || []), { user_id: userId }];
-      return { ...item, item_assigns };
-    }),
-  };
-}
 
 function splitEqually(quantity: number, userIds: string[]) {
   const base = Math.floor(quantity / userIds.length);
@@ -64,6 +37,7 @@ function itemAllocation(item: BillItem, userIds: string[]) {
 
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
+  const router = useRouter();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [error, setError] = useState("");
@@ -75,12 +49,20 @@ function AssignContent() {
   const [splitItem, setSplitItem] = useState<BillItem | null>(null);
   const [allocation, setAllocation] = useState<Record<string, number>>({});
   const [draftAllocations, setDraftAllocations] = useState<Record<string, Record<string, number>>>({});
-  const [savingAssignments, setSavingAssignments] = useState(false);
-  const [savingItemId, setSavingItemId] = useState<string | null>(null);
+  const [savingBill, setSavingBill] = useState(false);
 
   const load = async () => {
     try {
-      setDetails(await api.bill(billId));
+      const nextDetails = await api.bill(billId);
+      setDetails(nextDetails);
+      setDraftAllocations(
+        Object.fromEntries(
+          nextDetails.items.map((item) => [
+            item.id,
+            itemAllocation(item, nextDetails.members.map((member) => member.user_id)),
+          ]),
+        ),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load assignment");
     }
@@ -125,27 +107,23 @@ function AssignContent() {
     }
   }
 
-  async function assignAllToOwner() {
+  function assignAllToOwner() {
     if (!details || details.members.length !== 1 || assigningAll) return;
     const ownerId = details.bill.created_by;
-    const unassigned = details.items.filter((item) => assignedIds(details, item.id).size === 0);
+    const userIds = details.members.map((member) => member.user_id);
+    const unassigned = details.items.filter((item) => {
+      const current = draftAllocations[item.id] || itemAllocation(item, userIds);
+      return Object.values(current).reduce((sum, quantity) => sum + quantity, 0) < item.quantity;
+    });
     if (unassigned.length === 0) return;
 
     setAssigningAll(true);
     setError("");
-    try {
-      await Promise.all(
-        unassigned.map((item) =>
-          api.setItemAssignments(billId, item.id, [{ user_id: ownerId, quantity: item.quantity }]),
-        ),
-      );
-      await load();
-    } catch (err) {
-      await load();
-      setError(err instanceof Error ? err.message : "Could not assign items");
-    } finally {
-      setAssigningAll(false);
-    }
+    setDraftAllocations((current) => ({
+      ...current,
+      ...Object.fromEntries(unassigned.map((item) => [item.id, { [ownerId]: item.quantity }])),
+    }));
+    setAssigningAll(false);
   }
 
   function openSplit(item: BillItem) {
@@ -172,54 +150,65 @@ function AssignContent() {
     setAllocation((current) => ({ ...current, [userId]: nextQuantity }));
   }
 
-  async function saveAllocation() {
+  function saveAllocation() {
     if (!splitItem) return;
     const totalAllocated = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
     if (totalAllocated > splitItem.quantity) {
       setError(`You can assign up to ${splitItem.quantity} units.`);
       return;
     }
-    setSavingAssignments(true);
+    setDraftAllocations((current) => ({ ...current, [splitItem.id]: allocation }));
+    setError("");
+    setSplitItem(null);
+  }
+
+  function toggleItem(item: BillItem) {
+    if (!details || !selectedUserId || item.quantity !== 1) return;
+    const current = draftAllocations[item.id] || itemAllocation(item, orderedMembers.map((member) => member.user_id));
+    const removing = (current[selectedUserId] || 0) > 0;
+    const next = removing
+      ? { ...current, [selectedUserId]: 0 }
+      : Object.fromEntries(orderedMembers.map((member) => [
+        member.user_id,
+        member.user_id === selectedUserId ? 1 : 0,
+      ]));
+    setError("");
+    setDraftAllocations((currentAllocations) => ({ ...currentAllocations, [item.id]: next }));
+  }
+
+  async function continueToSummary() {
+    if (!details || savingBill) return;
+    const currentDrafts = splitItem
+      ? { ...draftAllocations, [splitItem.id]: allocation }
+      : draftAllocations;
+    const incompleteItem = details.items.find((item) => {
+      const current = currentDrafts[item.id] || {};
+      return Object.values(current).reduce((sum, quantity) => sum + quantity, 0) !== item.quantity;
+    });
+    if (incompleteItem) {
+      setError(`Assign all ${incompleteItem.quantity} units of ${incompleteItem.name} before continuing.`);
+      return;
+    }
+
+    setSavingBill(true);
     setError("");
     try {
-      await api.setItemAssignments(
-        billId,
-        splitItem.id,
-        Object.entries(allocation).map(([user_id, quantity]) => ({ user_id, quantity })),
+      await Promise.all(
+        details.items.map((item) =>
+          api.setItemAssignments(
+            billId,
+            item.id,
+            Object.entries(currentDrafts[item.id] || {})
+              .filter(([, quantity]) => quantity > 0)
+              .map(([user_id, quantity]) => ({ user_id, quantity })),
+          ),
+        ),
       );
-      await load();
-      setDraftAllocations((current) => {
-        const next = { ...current };
-        delete next[splitItem.id];
-        return next;
-      });
-      setSplitItem(null);
+      router.push(`/bills/${billId}/summary`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save assignments");
     } finally {
-      setSavingAssignments(false);
-    }
-  }
-
-  async function toggleItem(item: BillItem) {
-    if (!details || !selectedUserId || item.quantity !== 1 || savingItemId) return;
-    const removing = assignedIds(details, item.id).has(selectedUserId);
-    const snapshot = details;
-    setSavingItemId(item.id);
-    setDetails(toggleLocal(details, item.id, selectedUserId, removing));
-    setError("");
-    try {
-      if (removing) {
-        await api.unassign(billId, item.id, selectedUserId);
-      } else {
-        await api.setItemAssignments(billId, item.id, [{ user_id: selectedUserId, quantity: 1 }]);
-      }
-      await load();
-    } catch (err) {
-      setDetails(snapshot);
-      setError(err instanceof Error ? err.message : "Could not assign item");
-    } finally {
-      setSavingItemId(null);
+      setSavingBill(false);
     }
   }
 
@@ -236,8 +225,19 @@ function AssignContent() {
         return 0;
       })
     : [];
+  const allocationFor = (item: BillItem) =>
+    draftAllocations[item.id] || itemAllocation(item, orderedMembers.map((member) => member.user_id));
+  const assignedIdsForItem = (item: BillItem) =>
+    new Set(
+      Object.entries(allocationFor(item))
+        .filter(([, quantity]) => quantity > 0)
+        .map(([userId]) => userId),
+    );
   const unassignedCount =
-    details?.items.filter((item) => assignedIds(details, item.id).size === 0).length || 0;
+    details?.items.filter((item) => {
+      const assigned = allocationFor(item);
+      return Object.values(assigned).reduce((sum, quantity) => sum + quantity, 0) < item.quantity;
+    }).length || 0;
   const allocatedUnits = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
   const remainingUnits = splitItem ? splitItem.quantity - allocatedUnits : 0;
 
@@ -418,7 +418,7 @@ function AssignContent() {
                 </div>
               )}
               <p className="text-sm text-muted">
-                ปิดหน้านี้แล้วเลือกคนอื่น เพื่อแบ่งจำนวนที่เหลือ แล้วค่อยกด Save
+                กด Done แล้วเลือกคนอื่น เพื่อแบ่งจำนวนที่เหลือ จากนั้นกด View Summary เพื่อบันทึก
               </p>
             </div>
             <div className={`mb-4 rounded-2xl px-4 py-3 text-center text-sm font-bold ${
@@ -430,10 +430,9 @@ function AssignContent() {
               <button
                 type="button"
                 className="min-h-12 rounded-2xl border-0 bg-blue px-4 font-bold text-white disabled:opacity-50"
-                onClick={() => void saveAllocation()}
-                disabled={savingAssignments}
+                onClick={saveAllocation}
               >
-                {savingAssignments ? "Saving..." : "Save"}
+                Done
               </button>
             </div>
           </div>
@@ -469,7 +468,7 @@ function AssignContent() {
           {details.items.length === 0 ? (
             <p className="text-sm text-muted">Add items first, then assign them person by person.</p>
           ) : details.items.map((item) => {
-            const assigned = assignedIds(details, item.id);
+            const assigned = assignedIdsForItem(item);
             const selectedHasItem = Boolean(selectedUserId && assigned.has(selectedUserId));
             const stackedUsers = details.members
               .filter((member) => assigned.has(member.user_id))
@@ -500,9 +499,14 @@ function AssignContent() {
         <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/invite`}>
           <Link2 size={17} /> Invite
         </Link>
-        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue px-4 font-bold text-white" href={`/bills/${billId}/summary`}>
-          View Summary
-        </Link>
+        <button
+          type="button"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue px-4 font-bold text-white disabled:opacity-50"
+          onClick={() => void continueToSummary()}
+          disabled={savingBill}
+        >
+          {savingBill ? "Saving..." : "View Summary"}
+        </button>
       </div>
     </main>
   );
