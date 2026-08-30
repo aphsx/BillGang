@@ -127,6 +127,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
+  markBillPaid: (billId: string) =>
+    request<{ bill: import("@/lib/types").Bill }>(`/bills/${billId}/mark-paid`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   deleteBill: (id: string) => request<{ message: string }>(`/bills/${id}`, { method: "DELETE" }),
   addItem: (billId: string, data: { name: string; quantity: number; unit_price: number } | { items: { name: string; quantity: number; unit_price: number }[] }) =>
     request<{ items: BillItem[] }>(`/bills/${billId}/items`, {
@@ -196,6 +201,15 @@ export const api = {
     amount: number;
   }) =>
     request<{ payment: Payment; qr_data: string | null; to_user: User; amount: number }>("/payments", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  confirmLocalPayment: (data: {
+    bill_id: string;
+    from_user_id: string;
+    to_user_id: string;
+  }) =>
+    request<{ payment: Payment; bill_settled: boolean }>("/payments/local-confirm", {
       method: "POST",
       body: JSON.stringify(data),
     }),

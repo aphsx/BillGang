@@ -37,6 +37,8 @@ function SummaryContent() {
   const [debts, setDebts] = useState<DebtSummary | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState("");
+  const [markingPaid, setMarkingPaid] = useState(false);
+  const [confirmingTransfer, setConfirmingTransfer] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -65,6 +67,41 @@ function SummaryContent() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not set payer");
+    }
+  }
+
+  async function markBillPaid() {
+    setMarkingPaid(true);
+    setError("");
+    try {
+      const result = await api.markBillPaid(billId);
+      setDetails((current) => current && { ...current, bill: result.bill });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not mark bill as paid");
+    } finally {
+      setMarkingPaid(false);
+    }
+  }
+
+  async function confirmLocalTransfer(transfer: Transfer) {
+    const payerName = personName(transfer.from_user_id);
+    if (!window.confirm(`Mark the ${money(transfer.amount)} transfer from ${payerName} as paid?`)) {
+      return;
+    }
+    const transferKey = `${transfer.from_user_id}-${transfer.to_user_id}`;
+    setConfirmingTransfer(transferKey);
+    setError("");
+    try {
+      await api.confirmLocalPayment({
+        bill_id: billId,
+        from_user_id: transfer.from_user_id,
+        to_user_id: transfer.to_user_id,
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not confirm payment");
+    } finally {
+      setConfirmingTransfer("");
     }
   }
 
@@ -185,13 +222,21 @@ function SummaryContent() {
           </div>
           {debts.transfers.length === 0 ? (
             <div className="rounded-xl bg-soft px-4 py-3 text-sm text-slate-500">
-              Everyone is settled up.
+              {details.bill.status === "settled"
+                ? "This bill has been marked as paid."
+                : "No transfer is needed. Confirm the bill as paid when you are ready."}
             </div>
           ) : (
             <div className="grid gap-3">
               {debts.transfers.map((transfer, index) => {
                 const payment = transferPayment(payments, transfer);
                 const isMine = transfer.from_user_id === user?.id;
+                const fromMember = details.members.find(
+                  (member) => member.user_id === transfer.from_user_id,
+                );
+                const isLocalTransfer =
+                  fromMember?.role === "guest" && user?.id === details.bill.created_by;
+                const transferKey = `${transfer.from_user_id}-${transfer.to_user_id}`;
                 return (
                   <div
                     className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-b-0"
@@ -210,6 +255,14 @@ function SummaryContent() {
                       <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-success">
                         Paid
                       </span>
+                    ) : isLocalTransfer ? (
+                      <Button
+                        className="min-h-10 px-3 text-xs"
+                        loading={confirmingTransfer === transferKey}
+                        onClick={() => void confirmLocalTransfer(transfer)}
+                      >
+                        Mark as paid
+                      </Button>
                     ) : isMine ? (
                       <Link
                         className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue px-4 font-bold text-white"
@@ -240,6 +293,15 @@ function SummaryContent() {
               <CreditCard size={16} /> Set me as payer
             </Button>
           )}
+          {details.bill.status !== "settled" &&
+            debts.transfers.length === 0 &&
+            details.items.length > 0 &&
+            unassignedCount === 0 &&
+            user?.id === details.bill.created_by && (
+              <Button className="mt-4" loading={markingPaid} onClick={() => void markBillPaid()}>
+                <CheckCircle2 size={16} /> Mark bill as paid
+              </Button>
+            )}
           <div className="mt-7">
             <div className="mb-3 flex items-center justify-between">
               <h3>People</h3>

@@ -3,7 +3,7 @@ import { decimalToNumber } from "../utils/decimal";
 import { generatePromptPayPayload } from "../utils/promptpay";
 import { UserStatsService } from "../users/service";
 import { BillService } from "../bills/service";
-import type { PaymentCreateRequest } from "./model";
+import type { PaymentCreateRequest, PaymentLocalConfirmRequest } from "./model";
 
 const serializePayment = (p: any) => ({
   ...p,
@@ -179,6 +179,77 @@ export class PaymentService {
       });
     }
 
+    await Promise.all([
+      UserStatsService.upsertStats(payment.from_user_id),
+      UserStatsService.upsertStats(payment.to_user_id),
+    ]);
+    await UserStatsService.onPaymentConfirmed(
+      payment.from_user_id,
+      payment.to_user_id,
+      Number(decimalToNumber(payment.amount) ?? 0),
+    );
+
+    return { payment: serializePayment(payment), bill_settled: billSettled };
+  }
+
+  static async confirmLocal(userid: string, data: PaymentLocalConfirmRequest) {
+    const bill = await prisma.bills.findUnique({ where: { id: data.bill_id } });
+    if (!bill) throw new Error("NOT_FOUND");
+    if (bill.created_by !== userid) throw new Error("FORBIDDEN");
+
+    const fromMember = await prisma.billMembers.findUnique({
+      where: { bill_id_user_id: { bill_id: data.bill_id, user_id: data.from_user_id } },
+    });
+    const toMember = await prisma.billMembers.findUnique({
+      where: { bill_id_user_id: { bill_id: data.bill_id, user_id: data.to_user_id } },
+    });
+    if (!fromMember || !toMember) throw new Error("FORBIDDEN");
+    if (fromMember.role !== "guest") throw new Error("LOCAL_PAYMENT_ONLY");
+
+    const debts = await BillService.getDebts(userid, data.bill_id);
+    const transfer = debts.transfers.find(
+      (item) =>
+        item.from_user_id === data.from_user_id && item.to_user_id === data.to_user_id,
+    );
+    if (!transfer) throw new Error("PAYMENT_NOT_REQUIRED");
+
+    const existing = await prisma.payments.findFirst({
+      where: {
+        bill_id: data.bill_id,
+        from_user_id: data.from_user_id,
+        to_user_id: data.to_user_id,
+      },
+      orderBy: { created_at: "desc" },
+    });
+    if (existing?.status === PAYMENT_STATUS.CONFIRMED) {
+      return { payment: serializePayment(existing), bill_settled: false };
+    }
+
+    const payment = existing
+      ? await prisma.payments.update({
+          where: { id: existing.id },
+          data: { amount: transfer.amount, status: PAYMENT_STATUS.CONFIRMED },
+        })
+      : await prisma.payments.create({
+          data: {
+            bill_id: data.bill_id,
+            from_user_id: data.from_user_id,
+            to_user_id: data.to_user_id,
+            amount: transfer.amount,
+            status: PAYMENT_STATUS.CONFIRMED,
+          },
+        });
+    const billSettled = await this._isBillSettled(userid, data.bill_id);
+    if (billSettled) {
+      await prisma.bills.update({
+        where: { id: data.bill_id },
+        data: { status: "settled" },
+      });
+    }
+    await Promise.all([
+      UserStatsService.upsertStats(payment.from_user_id),
+      UserStatsService.upsertStats(payment.to_user_id),
+    ]);
     await UserStatsService.onPaymentConfirmed(
       payment.from_user_id,
       payment.to_user_id,

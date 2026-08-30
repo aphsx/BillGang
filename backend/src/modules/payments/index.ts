@@ -4,6 +4,7 @@ import {
   PaymentCreatePayload,
   PaymentIdParams,
   PaymentListQuery,
+  PaymentLocalConfirmPayload,
   PaymentModel,
 } from "./model";
 import { PaymentService } from "./service";
@@ -26,6 +27,10 @@ const handleError = (err: any, set: any) => {
   if (err?.message === "PAYMENT_NOT_PENDING") {
     set.status = 409;
     return { message: "This payment has already been confirmed." };
+  }
+  if (err?.message === "LOCAL_PAYMENT_ONLY") {
+    set.status = 400;
+    return { message: "Only local people can be confirmed by the bill creator." };
   }
   set.status = 400;
   return { message: err?.message ?? "Bad request" };
@@ -88,6 +93,28 @@ export const PaymentModule = new Elysia({ prefix: "/payments" })
       }
     },
     { body: PaymentCreatePayload },
+  )
+
+  .post(
+    "/local-confirm",
+    async ({ body, userid, set }) => {
+      if (!userid) {
+        set.status = 401;
+        return { message: "Unauthorized" };
+      }
+      try {
+        const result = await PaymentService.confirmLocal(userid, body);
+        broadcast(body.bill_id, {
+          type: "payment_confirmed",
+          payment: result.payment,
+          bill_settled: result.bill_settled,
+        });
+        return result;
+      } catch (err: any) {
+        return handleError(err, set);
+      }
+    },
+    { body: PaymentLocalConfirmPayload },
   )
 
   .put(

@@ -25,6 +25,14 @@ const handleError = (err: any, set: any) => {
     set.status = 404;
     return { message: "Not found" };
   }
+  if (err?.message === "ITEMS_NOT_ASSIGNED") {
+    set.status = 400;
+    return { message: "Assign every item before marking the bill as paid." };
+  }
+  if (err?.message === "PAYMENT_NOT_SETTLED") {
+    set.status = 400;
+    return { message: "Complete all transfers before marking the bill as paid." };
+  }
   set.status = 400;
   return { message: err?.message ?? "Bad request" };
 };
@@ -109,6 +117,23 @@ export const BillModule = new Elysia({ prefix: "/bills" })
       }
     },
     { params: BillIdParams, body: BillPatchPayload },
+  )
+
+  .post(
+    "/:id/mark-paid",
+    async ({ params, userid, set }) => {
+      if (!userid) {
+        set.status = 401;
+        return { message: "Unauthorized" };
+      }
+      try {
+        const bill = await BillService.markPaid(userid, params.id);
+        return { bill };
+      } catch (err: any) {
+        return handleError(err, set);
+      }
+    },
+    { params: BillIdParams },
   )
 
   .delete(

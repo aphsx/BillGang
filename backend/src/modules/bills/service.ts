@@ -404,6 +404,7 @@ export class BillService {
   static async setPayer(userid: string, billId: string, payerId: string) {
     // Verify requesting user is a member
     await this.assertMember(userid, billId);
+    await this.assertMember(payerId, billId);
 
     const bill = await prisma.bills.update({
       where: { id: billId },
@@ -411,6 +412,23 @@ export class BillService {
     });
     broadcast(billId, { type: "payer_set", paid_by: payerId });
     return serializeBill(bill);
+  }
+
+  static async markPaid(userid: string, billId: string) {
+    const bill = await this.assertOwner(userid, billId);
+    const details = await this.getBill(userid, billId);
+    if (details.items.length === 0 || details.items.some((item) => item.item_assigns.length === 0)) {
+      throw new Error("ITEMS_NOT_ASSIGNED");
+    }
+    const debts = await this.getDebts(userid, billId);
+    if (debts.transfers.length > 0) throw new Error("PAYMENT_NOT_SETTLED");
+
+    const updated = await prisma.bills.update({
+      where: { id: bill.id },
+      data: { status: "settled" },
+    });
+    broadcast(billId, { type: "bill_paid", bill: serializeBill(updated) });
+    return serializeBill(updated);
   }
 }
 
