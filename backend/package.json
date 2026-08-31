@@ -16,8 +16,7 @@
     "elysia": "latest",
     "google-auth-library": "^11.0.2",
     "pg": "^8.23.0",
-    "prismabox": "^1.1.26",
-    "sharp": "^0.35.4"
+    "prismabox": "^1.1.26"
   },
   "devDependencies": {
     "bun-types": "latest",

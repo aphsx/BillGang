@@ -1,5 +1,4 @@
 import { config } from "dotenv";
-import sharp from "sharp";
 
 config({ path: ".env", quiet: true });
 config({ path: "backend/.env", quiet: true });
@@ -330,7 +329,7 @@ const parseItems = (content: string): ParsedReceipt => {
 const tryGroqVisionWithModel = async (
   model: string,
   rawText: string,
-  imageBase64: string[],
+  imageBase64: string,
   imageMimeType: string,
 ): Promise<ParsedReceipt> => {
   const apiKey = process.env.GROQ_API_KEY;
@@ -352,10 +351,10 @@ const tryGroqVisionWithModel = async (
           role: "user",
           content: [
             { type: "text", text: VISION_PROMPT(rawText) },
-            ...imageBase64.map((image) => ({
-              type: "image_url" as const,
-              image_url: { url: `data:${imageMimeType};base64,${image}` },
-            })),
+            {
+              type: "image_url",
+              image_url: { url: `data:${imageMimeType};base64,${imageBase64}` },
+            },
           ],
         },
       ],
@@ -375,7 +374,7 @@ const tryGroqVisionWithModel = async (
 
 const callGroqVision = async (
   rawText: string,
-  imageBase64: string[],
+  imageBase64: string,
   imageMimeType: string,
 ): Promise<ParsedReceipt> => {
   const primaryModel = process.env.GROQ_VISION_MODEL ?? "meta-llama/llama-4-scout-17b-16e-instruct";
@@ -389,52 +388,9 @@ const callGroqVision = async (
   }
 };
 
-const prepareVisionImages = async (
-  imageBase64: string,
-  imageMimeType: string,
-): Promise<{ base64: string; mimeType: string }[]> => {
-  try {
-    const source = Buffer.from(imageBase64, "base64");
-    const rotated = await sharp(source).rotate().toBuffer();
-    const metadata = await sharp(rotated).metadata();
-    const width = metadata.width ?? 0;
-    const height = metadata.height ?? 0;
-    if (width < 2 || height < 2) {
-      return [{ base64: imageBase64, mimeType: imageMimeType }];
-    }
-
-    const full = await sharp(rotated)
-      .resize({ width: Math.min(Math.max(width * 2, 1600), 2400), fit: "inside" })
-      .sharpen({ sigma: 1.1 })
-      .jpeg({ quality: 92 })
-      .toBuffer();
-
-    // Keep one request, but give the model a larger view of the likely item table.
-    const crop = await sharp(rotated)
-      .extract({
-        left: Math.floor(width * 0.04),
-        top: Math.floor(height * 0.2),
-        width: Math.max(1, Math.floor(width * 0.92)),
-        height: Math.max(1, Math.floor(height * 0.65)),
-      })
-      .resize({ width: 2000, fit: "inside" })
-      .sharpen({ sigma: 1.2 })
-      .jpeg({ quality: 95 })
-      .toBuffer();
-
-    return [full, crop].map((image) => ({
-      base64: image.toString("base64"),
-      mimeType: "image/jpeg",
-    }));
-  } catch (error) {
-    console.warn("[ocr] Could not preprocess image, using original:", (error as Error).message);
-    return [{ base64: imageBase64, mimeType: imageMimeType }];
-  }
-};
-
 const callOllama = async (
   rawText: string,
-  imageBase64?: string[],
+  imageBase64?: string,
 ): Promise<ParsedReceipt> => {
   const apiKey = process.env.OLLAMA_API_KEY;
   if (!apiKey) throw new Error("OLLAMA_API_KEY not set");
@@ -448,7 +404,7 @@ const callOllama = async (
     role: "user",
     content,
   };
-  if (imageBase64) message.images = imageBase64;
+  if (imageBase64) message.images = [imageBase64];
 
   const res = await providerFetch(`${baseUrl}/api/chat`, {
     method: "POST",
@@ -481,13 +437,12 @@ const callVision = async (
   imageMimeType: string,
 ): Promise<ParsedReceipt> => {
   const provider = process.env.OCR_PROVIDER ?? (process.env.OLLAMA_API_KEY ? "ollama" : "groq");
-  const preparedImages = await prepareVisionImages(imageBase64, imageMimeType);
   return provider === "ollama"
-    ? callOllama(rawText, preparedImages.map((image) => image.base64))
+    ? callOllama(rawText, imageBase64)
     : callGroqVision(
         rawText,
-        preparedImages.map((image) => image.base64),
-        preparedImages[0]?.mimeType || imageMimeType,
+        imageBase64,
+        imageMimeType,
       );
 };
 
