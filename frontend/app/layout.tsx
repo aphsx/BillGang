@@ -15,7 +15,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         async
         src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3285688454492174"
         crossOrigin="anonymous"
-        strategy="afterInteractive"
+        strategy="beforeInteractive"
       />
       <body className="flex min-h-screen justify-center bg-slate-200 font-sans text-ink">
         <div className="min-h-screen w-full max-w-md bg-bg shadow-lg">
