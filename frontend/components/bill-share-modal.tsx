@@ -187,69 +187,69 @@ export function BillShareModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4 backdrop-blur-sm transition-opacity"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4 backdrop-blur-sm transition-opacity"
       role="dialog"
       aria-modal="true"
     >
-      <div className="flex max-h-[92vh] w-full max-w-md flex-col rounded-t-3xl sm:rounded-3xl bg-white shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom duration-200">
+      <div className="flex max-h-[92vh] w-full max-w-md flex-col rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl border border-line overflow-hidden animate-in fade-in slide-in-from-bottom duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5 bg-white">
           <div>
-            <h2 className="text-sm font-semibold text-neutral-900 tracking-tight">แชร์สรุปบิล</h2>
-            <p className="text-[11px] text-neutral-400">สร้างรูปสลิปสำหรับส่งใน IG, Facebook, หรือ LINE</p>
+            <h2 className="text-sm font-bold text-ink tracking-tight">แชร์สรุปบิล</h2>
+            <p className="text-[11px] text-muted">สร้างรูปสลิปสำหรับส่งใน IG, Facebook, หรือ LINE</p>
           </div>
           <button
             type="button"
-            className="grid h-7 w-7 place-items-center rounded-full bg-neutral-100 text-neutral-500 hover:text-neutral-900 transition-colors"
+            className="grid h-8 w-8 place-items-center rounded-full bg-soft text-blue hover:bg-soft/70 transition-colors"
             onClick={onClose}
             aria-label="Close"
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Controls: Format & Theme Switcher */}
-        <div className="flex items-center justify-between px-5 pt-3 pb-2 gap-2">
+        <div className="flex items-center justify-between px-5 pt-3 pb-2 gap-2 bg-white">
           {/* Format Tabs */}
-          <div className="flex items-center rounded-xl bg-neutral-100 p-0.5 text-xs">
+          <div className="flex items-center rounded-xl bg-input border border-line/60 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setFormat("slip")}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-all ${
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-bold transition-all ${
                 format === "slip"
-                  ? "bg-white text-neutral-900 shadow-sm"
-                  : "text-neutral-500 hover:text-neutral-900"
+                  ? "bg-white text-blue shadow-sm"
+                  : "text-muted hover:text-ink font-medium"
               }`}
             >
-              <Receipt size={13} />
+              <Receipt size={14} />
               สลิปแชท
             </button>
             <button
               type="button"
               onClick={() => setFormat("story")}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-all ${
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-bold transition-all ${
                 format === "story"
-                  ? "bg-white text-neutral-900 shadow-sm"
-                  : "text-neutral-500 hover:text-neutral-900"
+                  ? "bg-white text-blue shadow-sm"
+                  : "text-muted hover:text-ink font-medium"
               }`}
             >
-              <Smartphone size={13} />
+              <Smartphone size={14} />
               ไอจีสตอรี่ 9:16
             </button>
           </div>
 
           {/* Theme Toggle (Light / Dark) for Story */}
           {format === "story" && (
-            <div className="flex items-center rounded-xl bg-neutral-100 p-0.5 text-xs">
+            <div className="flex items-center rounded-xl bg-input border border-line/60 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setTheme("light")}
                 className={`grid h-7 w-7 place-items-center rounded-lg transition-all ${
                   theme === "light"
-                    ? "bg-white text-neutral-900 shadow-sm"
-                    : "text-neutral-400 hover:text-neutral-900"
+                    ? "bg-white text-blue shadow-sm"
+                    : "text-muted hover:text-ink"
                 }`}
-                title="ธีมสว่าง"
+                title="ธีมสว่าง (BillGang Light)"
               >
                 <Sun size={14} />
               </button>
@@ -258,10 +258,10 @@ export function BillShareModal({
                 onClick={() => setTheme("dark")}
                 className={`grid h-7 w-7 place-items-center rounded-lg transition-all ${
                   theme === "dark"
-                    ? "bg-neutral-900 text-white shadow-sm"
-                    : "text-neutral-400 hover:text-neutral-900"
+                    ? "bg-ink text-white shadow-sm"
+                    : "text-muted hover:text-ink"
                 }`}
-                title="ธีมมืด"
+                title="ธีมมืด (BillGang Dark)"
               >
                 <Moon size={14} />
               </button>
@@ -270,37 +270,37 @@ export function BillShareModal({
         </div>
 
         {/* Scrollable Preview Area */}
-        <div className="flex-1 overflow-y-auto px-5 py-2 text-center bg-neutral-50/50">
-          <div className="flex justify-center py-2">
+        <div className="flex-1 overflow-y-auto px-5 py-3 text-center bg-bg">
+          <div className="flex justify-center py-1">
             {format === "slip" ? (
-              /* MINIMAL SLIP (Clean, understated Tokyo/Nordic café receipt) */
+              /* THEMED SLIP (Clean BillGang Receipt) */
               <div
                 ref={slipRef}
-                className="w-full max-w-[320px] text-left rounded-2xl bg-white border border-neutral-200/90 shadow-sm font-sans p-5 text-neutral-900"
+                className="w-full max-w-[320px] text-left rounded-2xl bg-white border border-line shadow-sm font-sans p-5 text-ink"
               >
-                {/* Minimal Header */}
-                <div className="flex items-baseline justify-between pb-3 border-b border-neutral-100">
-                  <span className="text-[11px] font-semibold tracking-widest text-neutral-400 uppercase">
+                {/* Header */}
+                <div className="flex items-baseline justify-between pb-3 border-b border-line">
+                  <span className="text-xs font-black tracking-widest text-blue uppercase">
                     BILLGANG
                   </span>
-                  <span className="text-[10px] text-neutral-400 tabular-nums">
+                  <span className="text-[10px] text-muted tabular-nums font-medium">
                     {billDate}
                   </span>
                 </div>
 
                 {/* Bill Title & Grand Total */}
-                <div className="py-4 border-b border-dashed border-neutral-200">
-                  <span className="text-xs text-neutral-500 block truncate mb-1">
+                <div className="py-4 border-b border-dashed border-line">
+                  <span className="text-xs text-muted block truncate mb-1">
                     {details.bill.name}
                   </span>
-                  <div className="text-3xl font-bold tracking-tight text-neutral-900 tabular-nums">
+                  <div className="text-3xl font-black tracking-tight text-blue tabular-nums">
                     {money(total)}
                   </div>
                 </div>
 
                 {/* Per-person list */}
                 <div className="py-3">
-                  <div className="text-[10px] font-medium uppercase tracking-widest text-neutral-400 mb-2">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-muted mb-2.5">
                     ยอดชำระรายบุคคล
                   </div>
                   <div className="space-y-2">
@@ -321,24 +321,29 @@ export function BillShareModal({
                         >
                           <div className="flex items-center gap-1.5 min-w-0 pr-2 truncate">
                             <span
-                              className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                              className={`h-2 w-2 rounded-full shrink-0 ${
                                 isPayer
-                                  ? "bg-neutral-900"
+                                  ? "bg-blue"
                                   : isConfirmed
-                                    ? "bg-emerald-500"
-                                    : "bg-neutral-300"
+                                    ? "bg-success"
+                                    : "bg-line"
                               }`}
                             />
-                            <span className="truncate text-neutral-800 font-normal">
+                            <span className="truncate text-ink font-medium">
                               {name}
                             </span>
                             {isPayer && (
-                              <span className="text-[10px] text-neutral-400 font-light">
-                                (ผู้จ่าย)
+                              <span className="text-[10px] text-blue bg-soft px-1.5 py-0.2 rounded font-bold shrink-0">
+                                ผู้จ่าย
+                              </span>
+                            )}
+                            {isConfirmed && !isPayer && (
+                              <span className="text-[10px] text-success font-bold shrink-0">
+                                โอนแล้ว
                               </span>
                             )}
                           </div>
-                          <span className="font-semibold text-neutral-900 tabular-nums shrink-0">
+                          <span className="font-bold text-ink tabular-nums shrink-0">
                             {money(person.owed)}
                           </span>
                         </div>
@@ -349,74 +354,74 @@ export function BillShareModal({
 
                 {/* Charges if any */}
                 {(details.bill.vat_pct > 0 || details.bill.service_charge_pct > 0) && (
-                  <div className="text-[11px] text-neutral-400 border-t border-neutral-100 pt-2 pb-1 space-y-0.5">
+                  <div className="text-[11px] text-muted border-t border-line pt-2 pb-1 space-y-0.5">
                     <div className="flex justify-between">
                       <span>ยอดอาหาร</span>
-                      <span className="tabular-nums">{money(subtotal)}</span>
+                      <span className="tabular-nums font-medium text-ink">{money(subtotal)}</span>
                     </div>
                     {details.bill.service_charge_pct > 0 && (
                       <div className="flex justify-between">
                         <span>Service Charge ({details.bill.service_charge_pct}%)</span>
-                        <span className="tabular-nums">{money(service)}</span>
+                        <span className="tabular-nums font-medium text-ink">{money(service)}</span>
                       </div>
                     )}
                     {details.bill.vat_pct > 0 && (
                       <div className="flex justify-between">
                         <span>VAT ({details.bill.vat_pct}%)</span>
-                        <span className="tabular-nums">{money(vat)}</span>
+                        <span className="tabular-nums font-medium text-ink">{money(vat)}</span>
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Minimal Transfer Info */}
-                <div className="mt-3 pt-3 border-t border-neutral-100">
-                  <div className="rounded-xl bg-neutral-50 p-3 border border-neutral-100">
-                    <div className="text-[10px] font-medium tracking-widest text-neutral-400 uppercase mb-1 flex items-center gap-1">
-                      <CreditCard size={11} /> ช่องทางโอนเงิน
+                {/* Transfer Info Box */}
+                <div className="mt-3 pt-3 border-t border-line">
+                  <div className="rounded-xl bg-input p-3 border border-line">
+                    <div className="text-[10px] font-bold tracking-widest text-muted uppercase mb-1 flex items-center gap-1">
+                      <CreditCard size={11} className="text-blue" /> ช่องทางโอนเงิน
                     </div>
-                    <div className="text-xs text-neutral-800 font-medium truncate mb-0.5">
+                    <div className="text-xs text-ink font-bold truncate mb-0.5">
                       {payerName}
                     </div>
                     {payerPromptPay ? (
-                      <div className="text-xs font-mono font-semibold text-neutral-900 tracking-wide mt-1">
+                      <div className="text-xs font-mono font-bold text-blue tracking-wide mt-1">
                         พร้อมเพย์: {payerPromptPay}
                       </div>
                     ) : (
-                      <div className="text-[11px] text-neutral-400">
+                      <div className="text-[11px] text-muted">
                         สอบถามเลขบัญชีจาก {payerName}
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-4 text-center text-[9px] text-neutral-300 tracking-widest uppercase">
+                <div className="mt-4 text-center text-[9px] text-muted font-bold tracking-widest uppercase">
                   billgang.app
                 </div>
               </div>
             ) : (
-              /* REDESIGNED MINIMAL STORY 9:16 (Clean, Direct, No Nested Boxes) */
+              /* THEMED STORY 9:16 (BillGang Brand Aesthetic) */
               <div
                 ref={storyRef}
-                className={`w-full max-w-[310px] aspect-[9/16] text-left rounded-3xl p-7 flex flex-col justify-between font-sans shadow-md ${
+                className={`w-full max-w-[310px] aspect-[9/16] text-left rounded-3xl p-7 flex flex-col justify-between font-sans shadow-md border ${
                   theme === "dark"
-                    ? "bg-[#09090b] text-white"
-                    : "bg-white text-neutral-900 border border-neutral-200"
+                    ? "bg-[#1c2033] text-white border-white/10"
+                    : "bg-[#f6f8fd] text-ink border-line"
                 }`}
               >
                 {/* 1. Header: Bill Name & Total */}
                 <div>
                   <div className="flex items-center justify-between text-[11px] mb-2">
                     <span
-                      className={`font-semibold tracking-widest uppercase ${
-                        theme === "dark" ? "text-neutral-500" : "text-neutral-400"
+                      className={`font-black tracking-widest uppercase ${
+                        theme === "dark" ? "text-[#7e85ff]" : "text-blue"
                       }`}
                     >
                       BILLGANG
                     </span>
                     <span
-                      className={`tabular-nums ${
-                        theme === "dark" ? "text-neutral-500" : "text-neutral-400"
+                      className={`tabular-nums font-medium ${
+                        theme === "dark" ? "text-slate-400" : "text-muted"
                       }`}
                     >
                       {billDate}
@@ -424,23 +429,23 @@ export function BillShareModal({
                   </div>
 
                   <h2
-                    className={`text-2xl font-bold tracking-tight line-clamp-2 leading-snug ${
-                      theme === "dark" ? "text-white" : "text-neutral-900"
+                    className={`text-2xl font-black tracking-tight line-clamp-2 leading-snug ${
+                      theme === "dark" ? "text-white" : "text-ink"
                     }`}
                   >
                     {details.bill.name}
                   </h2>
 
                   <div
-                    className={`text-sm mt-1 tabular-nums font-medium ${
-                      theme === "dark" ? "text-neutral-400" : "text-neutral-500"
+                    className={`text-sm mt-1 tabular-nums font-bold ${
+                      theme === "dark" ? "text-[#9ca3ff]" : "text-blue"
                     }`}
                   >
                     ยอดรวม {money(total)}
                   </div>
                 </div>
 
-                {/* 2. Middle: People & Amounts (Clean list, no nested cards) */}
+                {/* 2. Middle: People & Amounts */}
                 <div className="my-auto py-5 space-y-3.5">
                   {debts.per_person.map((person) => {
                     const isPayer = person.user_id === payerId;
@@ -460,29 +465,33 @@ export function BillShareModal({
                         <div className="flex items-center gap-2 min-w-0 pr-2 truncate">
                           <span
                             className={`truncate font-medium ${
-                              theme === "dark" ? "text-neutral-100" : "text-neutral-800"
+                              theme === "dark" ? "text-slate-100" : "text-ink"
                             }`}
                           >
                             {name}
                           </span>
                           {isPayer && (
                             <span
-                              className={`text-[10px] px-1.5 py-0.5 rounded font-normal ${
+                              className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
                                 theme === "dark"
-                                  ? "bg-neutral-800 text-neutral-400"
-                                  : "bg-neutral-100 text-neutral-500"
+                                  ? "bg-blue/30 text-[#c7d2fe]"
+                                  : "bg-soft text-blue"
                               }`}
                             >
                               ผู้จ่าย
                             </span>
                           )}
                           {isConfirmed && !isPayer && (
-                            <span className="text-[10px] text-emerald-500 font-medium">
+                            <span className="text-[10px] text-success font-bold">
                               โอนแล้ว
                             </span>
                           )}
                         </div>
-                        <span className="font-bold tabular-nums shrink-0 text-base">
+                        <span
+                          className={`font-black tabular-nums shrink-0 text-base ${
+                            theme === "dark" ? "text-white" : "text-ink"
+                          }`}
+                        >
                           {money(person.owed)}
                         </span>
                       </div>
@@ -493,26 +502,30 @@ export function BillShareModal({
                 {/* 3. Footer: PromptPay & Payer info */}
                 <div
                   className={`pt-4 border-t ${
-                    theme === "dark" ? "border-neutral-800/90" : "border-neutral-100"
+                    theme === "dark" ? "border-white/10" : "border-line"
                   }`}
                 >
                   {payerPromptPay ? (
                     <div className="flex items-baseline justify-between">
                       <span
-                        className={`text-xs ${
-                          theme === "dark" ? "text-neutral-400" : "text-neutral-500"
+                        className={`text-xs font-medium ${
+                          theme === "dark" ? "text-slate-400" : "text-muted"
                         }`}
                       >
                         พร้อมเพย์ ({payerName})
                       </span>
-                      <span className="text-sm font-mono font-bold tracking-wider tabular-nums">
+                      <span
+                        className={`text-sm font-mono font-black tracking-wider tabular-nums ${
+                          theme === "dark" ? "text-[#7e85ff]" : "text-blue"
+                        }`}
+                      >
                         {payerPromptPay}
                       </span>
                     </div>
                   ) : (
                     <div
-                      className={`text-xs ${
-                        theme === "dark" ? "text-neutral-400" : "text-neutral-500"
+                      className={`text-xs font-medium ${
+                        theme === "dark" ? "text-slate-400" : "text-muted"
                       }`}
                     >
                       โอนเงินให้ {payerName}
@@ -525,22 +538,22 @@ export function BillShareModal({
 
           {/* Toast feedback */}
           {toastMessage && (
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-1 text-xs font-medium text-white shadow-md animate-in fade-in my-1">
-              <Check size={13} className="text-emerald-400" />
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1 text-xs font-bold text-white shadow-md animate-in fade-in my-1">
+              <Check size={13} className="text-success" />
               {toastMessage}
             </div>
           )}
         </div>
 
-        {/* Compact 1-Row Action Bar (No wrapping, not bulky) */}
-        <div className="border-t border-neutral-100 bg-white px-5 py-3">
+        {/* Compact 1-Row Action Bar aligned with BillGang Theme */}
+        <div className="border-t border-line bg-white px-5 py-3">
           <div className="flex items-center gap-2">
-            {/* Primary Action Button */}
+            {/* Primary Action Button (BillGang Blue) */}
             <button
               type="button"
               disabled={generating}
               onClick={() => void handleNativeShare()}
-              className="flex-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-3 text-xs font-semibold text-white hover:bg-neutral-800 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="flex-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue hover:bg-blue-dark text-white text-xs font-bold shadow-sm disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               <Share2 size={15} className="shrink-0" />
               <span>แชร์รูปบิล</span>
@@ -552,9 +565,9 @@ export function BillShareModal({
               disabled={generating}
               onClick={() => void handleDownloadImage()}
               title="บันทึกรูปภาพ"
-              className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3.5 text-xs font-bold text-ink hover:bg-soft/40 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
             >
-              <Download size={15} className="shrink-0" />
+              <Download size={15} className="shrink-0 text-blue" />
               <span>บันทึก</span>
             </button>
 
@@ -564,12 +577,12 @@ export function BillShareModal({
               disabled={generating}
               onClick={() => void handleCopyText()}
               title="คัดลอกข้อความสรุป"
-              className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3.5 text-xs font-bold text-ink hover:bg-soft/40 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               {copiedText ? (
-                <Check size={15} className="shrink-0 text-emerald-600" />
+                <Check size={15} className="shrink-0 text-success" />
               ) : (
-                <Copy size={15} className="shrink-0" />
+                <Copy size={15} className="shrink-0 text-blue" />
               )}
               <span>{copiedText ? "คัดลอกแล้ว" : "คัดลอก"}</span>
             </button>
