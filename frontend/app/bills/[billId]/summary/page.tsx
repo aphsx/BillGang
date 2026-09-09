@@ -228,9 +228,9 @@ function SummaryContent() {
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-blue/10 px-3 py-1 text-xs font-bold text-blue hover:bg-blue/20 transition-colors"
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink hover:bg-soft/40 transition-colors"
               >
-                <Share2 size={13} /> แชร์บิล
+                <Share2 size={12} className="text-blue" /> แชร์
               </button>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-success">
                 <CheckCircle2 size={14} /> {details.bill.status}
@@ -280,10 +280,10 @@ function SummaryContent() {
             <button
               type="button"
               onClick={() => setShareOpen(true)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue to-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition-opacity"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:bg-soft/40 transition-colors"
             >
-              <Share2 size={14} />
-              แชร์เข้า IG / โซเชียล
+              <Share2 size={13} className="text-blue" />
+              แชร์สรุปบิล
             </button>
           </div>
         </Card>
