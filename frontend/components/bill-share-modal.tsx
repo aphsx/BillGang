@@ -532,40 +532,46 @@ export function BillShareModal({
           )}
         </div>
 
-        {/* Minimal Action Buttons Footer */}
-        <div className="border-t border-neutral-100 bg-white p-4">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {/* Primary Share Button */}
+        {/* Compact 1-Row Action Bar (No wrapping, not bulky) */}
+        <div className="border-t border-neutral-100 bg-white px-5 py-3">
+          <div className="flex items-center gap-2">
+            {/* Primary Action Button */}
             <button
               type="button"
               disabled={generating}
               onClick={() => void handleNativeShare()}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-4 text-xs font-semibold text-white hover:bg-neutral-800 disabled:opacity-50 transition-colors"
+              className="flex-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-3 text-xs font-semibold text-white hover:bg-neutral-800 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
             >
-              <Share2 size={14} />
-              แชร์เข้า IG / โซเชียล
+              <Share2 size={15} className="shrink-0" />
+              <span>แชร์รูปบิล</span>
             </button>
 
-            {/* Save PNG Button */}
+            {/* Save Image Tool */}
             <button
               type="button"
               disabled={generating}
               onClick={() => void handleDownloadImage()}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 transition-colors"
+              title="บันทึกรูปภาพ"
+              className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
             >
-              <Download size={14} />
-              บันทึกรูปภาพ
+              <Download size={15} className="shrink-0" />
+              <span>บันทึก</span>
             </button>
 
-            {/* Copy Text Summary */}
+            {/* Copy Text Tool */}
             <button
               type="button"
               disabled={generating}
               onClick={() => void handleCopyText()}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 transition-colors"
+              title="คัดลอกข้อความสรุป"
+              className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
             >
-              {copiedText ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-              {copiedText ? "คัดลอกแล้ว" : "คัดลอกข้อความ"}
+              {copiedText ? (
+                <Check size={15} className="shrink-0 text-emerald-600" />
+              ) : (
+                <Copy size={15} className="shrink-0" />
+              )}
+              <span>{copiedText ? "คัดลอกแล้ว" : "คัดลอก"}</span>
             </button>
           </div>
         </div>
