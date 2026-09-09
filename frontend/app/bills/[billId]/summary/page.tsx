@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, CreditCard, UserCheck, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, CreditCard, Share2, UserCheck, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Protected, useAuth } from "@/lib/auth";
 import { api, money } from "@/lib/api";
 import { billLineTotals } from "@/lib/billmath";
 import type { BillDetails, DebtSummary, Payment, Transfer } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
+import { BillShareModal } from "@/components/bill-share-modal";
 import { Avatar, Button, Card, ErrorMessage } from "@/components/ui";
 
 function transferPayment(payments: Payment[], transfer: Transfer) {
@@ -55,6 +56,7 @@ function SummaryContent() {
   const [confirmingTransfer, setConfirmingTransfer] = useState("");
   const [transferToConfirm, setTransferToConfirm] = useState<Transfer | null>(null);
   const [autoSettleAttempted, setAutoSettleAttempted] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -187,7 +189,21 @@ function SummaryContent() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
-      <BillNav bill={details.bill} title="Bill Summary" />
+      <BillNav
+        bill={details.bill}
+        title="Bill Summary"
+        action={
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            className="inline-flex items-center gap-1 text-sm font-bold text-blue hover:text-blue-dark transition-colors"
+            title="แชร์สรุปบิล"
+          >
+            <Share2 size={16} />
+            <span>แชร์</span>
+          </button>
+        }
+      />
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {unassignedCount > 0 && (
         <div className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -208,9 +224,18 @@ function SummaryContent() {
               <h2>Bill summary</h2>
               <p className="text-muted">The fairest way to settle up.</p>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-success">
-              <CheckCircle2 size={14} /> {details.bill.status}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-blue/10 px-3 py-1 text-xs font-bold text-blue hover:bg-blue/20 transition-colors"
+              >
+                <Share2 size={13} /> แชร์บิล
+              </button>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-success">
+                <CheckCircle2 size={14} /> {details.bill.status}
+              </span>
+            </div>
           </div>
           <div className="mb-4 grid gap-2 border-b border-line pb-4">
             <div className="flex items-center justify-between">
@@ -249,6 +274,17 @@ function SummaryContent() {
           <div className="mt-2 flex justify-between border-t border-line pt-4 text-base font-bold text-ink">
             <span>Total</span>
             <strong className="text-blue">{money(total)}</strong>
+          </div>
+          <div className="mt-4 flex items-center justify-between border-t border-line/60 pt-3">
+            <span className="text-xs text-muted">ส่งสลิปหรือสตอรี่ให้เพื่อน</span>
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue to-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition-opacity"
+            >
+              <Share2 size={14} />
+              แชร์เข้า IG / โซเชียล
+            </button>
           </div>
         </Card>
 
@@ -447,6 +483,17 @@ function SummaryContent() {
           </div>
         </div>
       )}
+      <BillShareModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        details={details}
+        debts={debts}
+        payments={payments}
+        subtotal={subtotal}
+        vat={vat}
+        service={service}
+        total={total}
+      />
     </main>
   );
 }
