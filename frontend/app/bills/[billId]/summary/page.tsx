@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, CreditCard, Share2, UserCheck, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, CreditCard, Share2, UserCheck, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Protected, useAuth } from "@/lib/auth";
 import { api, money } from "@/lib/api";
@@ -57,6 +57,11 @@ function SummaryContent() {
   const [transferToConfirm, setTransferToConfirm] = useState<Transfer | null>(null);
   const [autoSettleAttempted, setAutoSettleAttempted] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [expandedPersons, setExpandedPersons] = useState<Record<string, boolean>>({});
+
+  const togglePerson = (id: string) => {
+    setExpandedPersons((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const load = useCallback(async () => {
     try {
@@ -172,7 +177,7 @@ function SummaryContent() {
   const personUser = (id: string) => details.members.find((member) => member.user_id === id)?.user;
   const outgoingTransfer = (id: string) =>
     debts.transfers.find((transfer) => transfer.from_user_id === id);
-  const assignedItems = (userId: string) =>
+  const personAssignedDetails = (userId: string) =>
     details.items.flatMap((item) => {
       const assignment = item.item_assigns?.find((assign) => assign.user_id === userId);
       const legacyAssigned = details.assigns.some(
@@ -184,7 +189,14 @@ function SummaryContent() {
           ? item.quantity / item.item_assigns.length
           : item.quantity
       );
-      return [`${item.name} x${assignedQuantity}`];
+      return [
+        {
+          id: item.id,
+          name: item.name,
+          quantity: assignedQuantity,
+          price: assignedQuantity * item.unit_price,
+        },
+      ];
     });
 
   return (
@@ -311,13 +323,139 @@ function SummaryContent() {
           </button>
         </Card>
 
-        <Card>
-          <div className="mb-4">
-            <h2>Suggested transfers</h2>
-            <p className="text-muted">Optimized to keep payments to a minimum.</p>
+        <Card className="p-4 sm:p-5">
+          {/* Header: Title & Payer Pill */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line/50 pb-3">
+            <div>
+              <h2 className="text-base font-bold text-ink">ยอดสรุปรายคน</h2>
+              <span className="text-xs text-muted">
+                {debts.per_person.length} คน • สรุปยอดและรายการ
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue/10 px-2.5 py-1 text-xs font-semibold text-blue">
+                <UserCheck size={13} />
+                <span>คนจ่าย: {personName(payerId)}</span>
+              </span>
+              {!details.bill.paid_by && (
+                <button
+                  type="button"
+                  onClick={() => void choosePayer()}
+                  className="rounded-full border border-blue/30 bg-white px-2.5 py-1 text-xs font-semibold text-blue hover:bg-soft/40 transition-colors"
+                >
+                  ฉันเป็นคนจ่าย
+                </button>
+              )}
+            </div>
+          </div>
+
+          {details.bill.status !== "settled" &&
+            debts.transfers.length === 0 &&
+            allItemsAssigned(details) &&
+            user?.id === details.bill.created_by && (
+              <Button className="mt-3.5 w-full" loading={markingPaid} onClick={() => void markBillPaid()}>
+                <CheckCircle2 size={16} /> Mark bill as paid
+              </Button>
+            )}
+
+          {/* Members List */}
+          <div className="mt-3 space-y-2.5">
+            {debts.per_person.map((person) => {
+              const transfer = outgoingTransfer(person.user_id);
+              const payment = transfer ? transferPayment(payments, transfer) : undefined;
+              const isPayer = person.user_id === payerId;
+              const status = isPayer || payment?.status === "confirmed"
+                ? "Paid"
+                : payment
+                  ? "Payment pending"
+                  : "Pending";
+              const items = personAssignedDetails(person.user_id);
+              const isExpanded = Boolean(expandedPersons[person.user_id]);
+
+              return (
+                <div
+                  className="rounded-2xl border border-line/60 bg-white p-3.5 transition-all hover:border-line"
+                  key={person.user_id}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    {/* Member Info */}
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <Avatar size="normal" user={person.user || personUser(person.user_id)} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <strong className="text-sm font-semibold text-ink truncate">
+                            {person.user?.display_name || person.user?.email || personName(person.user_id)}
+                          </strong>
+                          {isPayer && (
+                            <span className="rounded-md bg-blue/10 px-1.5 py-0.5 text-[10px] font-bold text-blue">
+                              คนจ่าย
+                            </span>
+                          )}
+                        </div>
+                        {items.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => togglePerson(person.user_id)}
+                            className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted hover:text-blue transition-colors"
+                          >
+                            <span>{items.length} รายการ</span>
+                            <ChevronDown
+                              size={12}
+                              className={`transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+                            />
+                          </button>
+                        ) : (
+                          <span className="text-xs text-muted">ไม่มีรายการ</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Amount & Status Badge */}
+                    <div className="text-right shrink-0">
+                      <div className="text-base font-bold text-ink">{money(person.owed)}</div>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          status === "Paid"
+                            ? "bg-emerald-50 text-success"
+                            : status === "Payment pending"
+                              ? "bg-blue/10 text-blue"
+                              : "bg-amber-50 text-amber-700"
+                        }`}
+                      >
+                        {status === "Paid" && <CheckCircle2 size={11} />}
+                        {status === "Paid" ? "จ่ายแล้ว" : status === "Payment pending" ? "รอตรวจสอบ" : "ยังไม่จ่าย"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Expanded Item Breakdown */}
+                  {isExpanded && items.length > 0 && (
+                    <div className="mt-3 divide-y divide-line/30 border-t border-line/40 pt-2 text-xs">
+                      {items.map((item, idx) => (
+                        <div key={`${item.id}-${idx}`} className="flex items-center justify-between py-1 text-muted">
+                          <span className="truncate pr-2">
+                            {item.name} <span className="text-muted/70">×{Number(item.quantity.toFixed(2))}</span>
+                          </span>
+                          <span className="font-medium text-ink shrink-0">{money(item.price)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+
+        <Card className="p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between border-b border-line/50 pb-3">
+            <div>
+              <h2 className="text-base font-bold text-ink">Suggested transfers</h2>
+              <span className="text-xs text-muted">รายการโอนเงิน</span>
+            </div>
           </div>
           {debts.transfers.length === 0 ? (
-            <div className="rounded-xl bg-soft px-4 py-3 text-sm text-slate-500">
+            <div className="rounded-xl bg-soft/70 px-4 py-3 text-sm text-slate-500">
               {details.bill.status === "settled"
                 ? "This bill has been marked as paid."
                 : markingPaid
@@ -325,7 +463,7 @@ function SummaryContent() {
                   : "No transfer is needed. This bill is ready to be marked as paid."}
             </div>
           ) : (
-            <div className="grid gap-3">
+            <div className="divide-y divide-line/30">
               {debts.transfers.map((transfer, index) => {
                 const payment = transferPayment(payments, transfer);
                 const isMine = transfer.from_user_id === user?.id;
@@ -339,14 +477,14 @@ function SummaryContent() {
                 const transferKey = `${transfer.from_user_id}-${transfer.to_user_id}`;
                 return (
                   <div
-                    className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-b-0"
+                    className="flex items-center justify-between gap-3 py-3"
                     key={`${transfer.from_user_id}-${transfer.to_user_id}-${index}`}
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <Avatar user={personUser(transfer.from_user_id)} />
-                      <span>
-                        <strong>{personName(transfer.from_user_id)}</strong>
-                        <small className="block text-muted">
+                      <span className="min-w-0">
+                        <strong className="block truncate text-sm text-ink">{personName(transfer.from_user_id)}</strong>
+                        <small className="block text-xs text-muted">
                           pays {personName(transfer.to_user_id)}
                         </small>
                       </span>
@@ -357,7 +495,7 @@ function SummaryContent() {
                       </span>
                     ) : isLocalTransfer ? (
                       <Button
-                        className="min-h-10 px-3 text-xs"
+                        className="min-h-9 px-3 text-xs"
                         loading={confirmingTransfer === transferKey}
                         onClick={() => setTransferToConfirm(transfer)}
                       >
@@ -365,13 +503,13 @@ function SummaryContent() {
                       </Button>
                     ) : isMine ? (
                       <Link
-                        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue px-4 font-bold text-white"
+                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-blue px-3.5 text-xs font-bold text-white hover:bg-blue-dark transition-colors"
                         href={paymentHref(billId, transfer, payment)}
                       >
-                        {payment ? "Continue" : money(transfer.amount)} <ArrowRight size={16} />
+                        {payment ? "Continue" : money(transfer.amount)} <ArrowRight size={14} />
                       </Link>
                     ) : payment ? (
-                      <span className="text-sm font-bold text-muted">Waiting for payer</span>
+                      <span className="text-xs font-bold text-muted">Waiting for payer</span>
                     ) : (
                       <span className="text-sm font-bold text-muted">{money(transfer.amount)}</span>
                     )}
@@ -380,73 +518,6 @@ function SummaryContent() {
               })}
             </div>
           )}
-        </Card>
-
-        <Card>
-          <div className="mb-3 flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-blue">
-            <UserCheck size={14} /> Payer
-          </div>
-          <h2>{personName(payerId)}</h2>
-          <p className="text-muted">The payer can be updated here before settling.</p>
-          {!details.bill.paid_by && (
-            <Button variant="ghost" onClick={() => void choosePayer()}>
-              <CreditCard size={16} /> Set me as payer
-            </Button>
-          )}
-          {details.bill.status !== "settled" &&
-            debts.transfers.length === 0 &&
-            allItemsAssigned(details) &&
-            user?.id === details.bill.created_by && (
-              <Button className="mt-4" loading={markingPaid} onClick={() => void markBillPaid()}>
-                <CheckCircle2 size={16} /> Mark bill as paid
-              </Button>
-            )}
-          <div className="mt-7">
-            <div className="mb-3 flex items-center justify-between">
-              <h3>People</h3>
-              <span className="text-xs text-muted">Payment status</span>
-            </div>
-            <div className="grid gap-3">
-              {debts.per_person.map((person) => {
-                const transfer = outgoingTransfer(person.user_id);
-                const payment = transfer ? transferPayment(payments, transfer) : undefined;
-                const isPayer = person.user_id === payerId;
-                const status = isPayer || payment?.status === "confirmed"
-                  ? "Paid"
-                  : payment
-                    ? "Payment pending"
-                    : "Pending";
-                const itemsForPerson = assignedItems(person.user_id);
-                return (
-                  <div className="border-b border-line py-3 last:border-b-0" key={person.user_id}>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-3">
-                        <Avatar size="small" user={person.user || personUser(person.user_id)} />
-                        {person.user?.display_name || person.user?.email || personName(person.user_id)}
-                      </span>
-                      <strong>{money(person.owed)}</strong>
-                    </div>
-                    <div className="mt-2 pl-10 text-xs">
-                      <span
-                        className={
-                          status === "Paid"
-                            ? "font-bold text-success"
-                            : status === "Payment pending"
-                              ? "font-bold text-blue"
-                              : "text-muted"
-                        }
-                      >
-                        {status}
-                      </span>
-                    </div>
-                    {itemsForPerson.length > 0 && (
-                      <div className="mt-2 pl-10 text-xs text-muted">{itemsForPerson.join(", ")}</div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         </Card>
       </div>
       {transferToConfirm && (
