@@ -9,7 +9,7 @@ import type {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 const MAX_ATTEMPTS = 3;
-const REQUEST_TIMEOUT_MS = 15000;
+const REQUEST_TIMEOUT_MS = 45000;
 const OCR_REQUEST_TIMEOUT_MS = 60000;
 const RETRY_DELAY_MS = 700;
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
@@ -57,7 +57,7 @@ async function request<T>(
     } catch (error) {
       if (attempt === maxAttempts - 1) {
         if (error instanceof DOMException && error.name === "AbortError") {
-          throw new Error("The server took too long to respond. Please try again.");
+          throw new Error("The server took too long to respond (Render free tier may take ~45s to wake up). Please try again.");
         }
         throw error instanceof Error ? error : new Error("Unable to reach the server. Please try again.");
       }
