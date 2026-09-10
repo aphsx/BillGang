@@ -218,74 +218,97 @@ function SummaryContent() {
           </div>
         )}
 
-        <Card>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2>Bill summary</h2>
-              <p className="text-muted">The fairest way to settle up.</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShareOpen(true)}
-                className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink hover:bg-soft/40 transition-colors"
-              >
-                <Share2 size={12} className="text-blue" /> แชร์
-              </button>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-success">
-                <CheckCircle2 size={14} /> {details.bill.status}
-              </span>
-            </div>
-          </div>
-          <div className="mb-4 grid gap-2 border-b border-line pb-4">
-            <div className="flex items-center justify-between">
-              <h3>Items</h3>
+        <Card className="p-4 sm:p-5">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-3 border-b border-line/50 pb-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base font-bold text-ink truncate">
+                {details.bill.name || "Bill summary"}
+              </h2>
               <span className="text-xs text-muted">
-                {details.items.length} item{details.items.length === 1 ? "" : "s"}
+                {details.items.length} {details.items.length === 1 ? "item" : "items"}
               </span>
             </div>
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                details.bill.status === "settled"
+                  ? "bg-emerald-50 text-success font-semibold"
+                  : "bg-blue/10 text-blue"
+              }`}
+            >
+              {details.bill.status === "settled" ? (
+                <>
+                  <CheckCircle2 size={13} /> Settled
+                </>
+              ) : (
+                <>
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue" /> Active
+                </>
+              )}
+            </span>
+          </div>
+
+          {/* Items */}
+          <div className="divide-y divide-line/30 py-1">
             {details.items.length === 0 ? (
-              <p className="text-sm text-muted">No items added yet.</p>
+              <p className="py-3 text-sm text-muted">No items added yet.</p>
             ) : (
               details.items.map((item) => (
-                <div className="flex items-center justify-between gap-3 text-sm" key={item.id}>
-                  <span className="min-w-0 break-words">
-                    {item.name} <span className="text-muted">x{item.quantity}</span>
+                <div className="flex items-baseline justify-between gap-3 py-2 text-sm" key={item.id}>
+                  <div className="min-w-0 flex-1">
+                    <span className="font-medium text-ink">{item.name}</span>
+                    <span className="ml-1.5 text-xs text-muted">×{item.quantity}</span>
+                  </div>
+                  <span className="font-semibold text-ink shrink-0">
+                    {money(item.quantity * item.unit_price)}
                   </span>
-                  <strong>{money(item.quantity * item.unit_price)}</strong>
                 </div>
               ))
             )}
           </div>
-          <div className="flex justify-between py-2 text-sm text-muted">
-            <span>Items subtotal</span>
-            <strong className="text-ink">{money(subtotal)}</strong>
-          </div>
-          <div className="flex justify-between py-2 text-sm text-muted">
-            <span>
-              VAT ({details.bill.vat_pct}%{details.bill.charges_included ? ", included" : ""})
-            </span>
-            <strong className="text-ink">{money(vat)}</strong>
-          </div>
-          <div className="flex justify-between py-2 text-sm text-muted">
-            <span>Service charge ({details.bill.service_charge_pct}%)</span>
-            <strong className="text-ink">{money(service)}</strong>
-          </div>
-          <div className="mt-2 flex justify-between border-t border-line pt-4 text-base font-bold text-ink">
-            <span>Total</span>
-            <strong className="text-blue">{money(total)}</strong>
-          </div>
-          <div className="mt-4 flex items-center justify-between border-t border-line/60 pt-3">
-            <span className="text-xs text-muted">ส่งสลิปหรือสตอรี่ให้เพื่อน</span>
-            <button
-              type="button"
-              onClick={() => setShareOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:bg-soft/40 transition-colors"
-            >
-              <Share2 size={13} className="text-blue" />
-              แชร์สรุปบิล
-            </button>
-          </div>
+
+          {/* Breakdown & Total */}
+          {vat > 0 || service > 0 ? (
+            <div className="space-y-1.5 border-t border-line/50 pt-3 text-sm">
+              <div className="flex justify-between text-muted">
+                <span>Items subtotal</span>
+                <span className="font-medium text-ink">{money(subtotal)}</span>
+              </div>
+              {service > 0 && (
+                <div className="flex justify-between text-muted">
+                  <span>Service charge ({details.bill.service_charge_pct}%)</span>
+                  <span className="font-medium text-ink">{money(service)}</span>
+                </div>
+              )}
+              {vat > 0 && (
+                <div className="flex justify-between text-muted">
+                  <span>
+                    VAT ({details.bill.vat_pct}%{details.bill.charges_included ? ", included" : ""})
+                  </span>
+                  <span className="font-medium text-ink">{money(vat)}</span>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between border-t border-line/40 pt-2.5">
+                <span className="text-sm font-semibold text-muted">Total</span>
+                <strong className="text-xl font-bold text-blue tracking-tight">{money(total)}</strong>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-baseline justify-between border-t border-line/50 pt-3">
+              <span className="text-sm font-semibold text-muted">Total</span>
+              <strong className="text-xl font-bold text-blue tracking-tight">{money(total)}</strong>
+            </div>
+          )}
+
+          {/* Minimal Share Action */}
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-xl bg-soft/60 py-2.5 text-xs font-semibold text-blue hover:bg-soft transition-colors"
+          >
+            <Share2 size={14} />
+            <span>แชร์สรุปบิล</span>
+          </button>
         </Card>
 
         <Card>
