@@ -468,11 +468,20 @@ export function BillShareModal({
                 </div>
               </div>
             ) : (
-              /* TRANSPARENT STORY 9:16 (Sticker template style: No outer wrapper, No top box) */
+              /* TRANSPARENT STORY 9:16 (Sticker template style) */
               <div
                 ref={storyRef}
-                style={{ backgroundColor: "transparent" }}
-                className="w-[265px] sm:w-[285px] aspect-[9/16] text-left p-4 sm:p-5 flex flex-col justify-between font-sans bg-transparent"
+                style={{
+                  backgroundColor: "transparent",
+                  backgroundImage:
+                    "linear-gradient(45deg,#e2e8f0 25%,transparent 25%)," +
+                    "linear-gradient(-45deg,#e2e8f0 25%,transparent 25%)," +
+                    "linear-gradient(45deg,transparent 75%,#e2e8f0 75%)," +
+                    "linear-gradient(-45deg,transparent 75%,#e2e8f0 75%)",
+                  backgroundSize: "16px 16px",
+                  backgroundPosition: "0 0,0 8px,8px -8px,-8px 0",
+                }}
+                className="w-[265px] sm:w-[285px] aspect-[9/16] text-left p-4 sm:p-5 flex flex-col justify-between font-sans"
               >
                 {/* 1. Header: Pure text, NO background box */}
                 <div className="px-0.5">
