@@ -468,17 +468,14 @@ export function BillShareModal({
                 </div>
               </div>
             ) : (
-              /* THEMED STORY 9:16 (Fitted for mobile screen height) */
+              /* TRANSPARENT STORY 9:16 (Sticker template style: No outer wrapper, No top box) */
               <div
                 ref={storyRef}
-                className={`w-[265px] sm:w-[285px] aspect-[9/16] text-left rounded-3xl p-5 sm:p-5.5 flex flex-col justify-between font-sans shadow-md border ${
-                  theme === "dark"
-                    ? "bg-[#1c2033] text-white border-white/10"
-                    : "bg-[#f6f8fd] text-ink border-line"
-                }`}
+                style={{ backgroundColor: "transparent" }}
+                className="w-[265px] sm:w-[285px] aspect-[9/16] text-left p-4 sm:p-5 flex flex-col justify-between font-sans bg-transparent"
               >
-                {/* 1. Header: Bill Name, Total & Compact Photo */}
-                <div>
+                {/* 1. Header: Pure text, NO background box */}
+                <div className="px-0.5">
                   <div className="flex items-center justify-between text-[10px] mb-2">
                     <span
                       className={`font-black tracking-widest uppercase ${
@@ -499,7 +496,7 @@ export function BillShareModal({
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="flex-1 min-w-0">
                       <h2
-                        className={`text-xl sm:text-2xl font-black tracking-tight line-clamp-2 leading-snug ${
+                        className={`text-xl sm:text-2xl font-black tracking-tight line-clamp-2 leading-tight ${
                           theme === "dark" ? "text-white" : "text-ink"
                         }`}
                       >
@@ -507,7 +504,7 @@ export function BillShareModal({
                       </h2>
 
                       <div
-                        className={`text-sm mt-0.5 tabular-nums font-bold ${
+                        className={`text-sm sm:text-base mt-1 tabular-nums font-bold ${
                           theme === "dark" ? "text-[#9ca3ff]" : "text-blue"
                         }`}
                       >
@@ -518,7 +515,7 @@ export function BillShareModal({
                     {activeImage && !imageError && (
                       <div className="relative shrink-0">
                         <div
-                          className={`h-12 w-12 sm:h-14 sm:w-14 overflow-hidden rounded-xl border shadow-xs ${
+                          className={`h-12 w-12 sm:h-13 sm:w-13 overflow-hidden rounded-2xl border shadow-xs ${
                             theme === "dark"
                               ? "border-white/20 bg-white/10"
                               : "border-line bg-white"
@@ -532,21 +529,12 @@ export function BillShareModal({
                             onError={() => setImageError(true)}
                           />
                         </div>
-                        <span
-                          className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-[8px] font-bold px-1.5 py-0.2 rounded-full whitespace-nowrap shadow-xs ${
-                            theme === "dark"
-                              ? "bg-white/20 text-white backdrop-blur-xs"
-                              : "bg-ink/80 text-white backdrop-blur-xs"
-                          }`}
-                        >
-                          ใบเสร็จ
-                        </span>
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* 2. Middle: People & Amounts */}
+                {/* 2. Middle: Floating blocks for each person */}
                 <div className="my-auto py-3 space-y-2">
                   {debts.per_person.map((person) => {
                     const isPayer = person.user_id === payerId;
@@ -561,14 +549,14 @@ export function BillShareModal({
                     return (
                       <div
                         key={person.user_id}
-                        className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 ${
+                        className={`flex items-center justify-between rounded-xl px-3 py-2 shadow-xs border ${
                           theme === "dark"
                             ? isPayer
-                              ? "bg-white/10"
-                              : "bg-white/5"
+                              ? "bg-[#252b42] text-white border-white/10"
+                              : "bg-[#1c2033] text-white border-white/10"
                             : isPayer
-                              ? "bg-blue/5 border border-blue/15"
-                              : "bg-white border border-slate-200/50"
+                              ? "bg-white text-ink border-blue/20 ring-1 ring-blue/15"
+                              : "bg-white text-ink border-slate-200/80"
                         }`}
                       >
                         <div className="flex items-center gap-1.5 min-w-0 pr-2 truncate">
@@ -587,7 +575,7 @@ export function BillShareModal({
                                   : "bg-soft text-blue"
                               }`}
                             >
-                              ผู้จ่าย
+                              คนจ่าย
                             </span>
                           )}
                           {isConfirmed && !isPayer && (
@@ -617,10 +605,12 @@ export function BillShareModal({
                   })}
                 </div>
 
-                {/* 3. Footer: PromptPay & Payer info */}
+                {/* 3. Footer: Floating PromptPay block */}
                 <div
-                  className={`pt-3 border-t ${
-                    theme === "dark" ? "border-white/10" : "border-line"
+                  className={`rounded-xl px-3 py-2.5 shadow-xs border ${
+                    theme === "dark"
+                      ? "bg-[#1c2033] border-white/10 text-white"
+                      : "bg-white border-slate-200/80 text-ink"
                   }`}
                 >
                   {payerPromptPay ? (
@@ -642,7 +632,7 @@ export function BillShareModal({
                     </div>
                   ) : (
                     <div
-                      className={`text-xs font-medium ${
+                      className={`text-xs font-medium text-center ${
                         theme === "dark" ? "text-slate-400" : "text-muted"
                       }`}
                     >
