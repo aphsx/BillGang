@@ -58,6 +58,7 @@ function SummaryContent() {
   const [autoSettleAttempted, setAutoSettleAttempted] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [expandedPersons, setExpandedPersons] = useState<Record<string, boolean>>({});
+  const [receiptLightbox, setReceiptLightbox] = useState(false);
 
   const togglePerson = (id: string) => {
     setExpandedPersons((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -233,13 +234,29 @@ function SummaryContent() {
         <Card className="p-4 sm:p-5">
           {/* Header */}
           <div className="flex items-center justify-between gap-3 border-b border-line/50 pb-3">
-            <div className="min-w-0 flex-1">
-              <h2 className="text-base font-bold text-ink truncate">
-                {details.bill.name || "Bill summary"}
-              </h2>
-              <span className="text-xs text-muted">
-                {details.items.length} {details.items.length === 1 ? "item" : "items"}
-              </span>
+            <div className="min-w-0 flex-1 flex items-center gap-3">
+              {details.bill.receipt_image_url && (
+                <button
+                  type="button"
+                  onClick={() => setReceiptLightbox(true)}
+                  className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-line/60 bg-soft shadow-xs hover:ring-2 hover:ring-blue/40 active:scale-95 transition-all"
+                  title="ดูรูปใบเสร็จ"
+                >
+                  <img
+                    src={details.bill.receipt_image_url}
+                    alt="Receipt"
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              )}
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-ink truncate">
+                  {details.bill.name || "Bill summary"}
+                </h2>
+                <span className="text-xs text-muted">
+                  {details.items.length} {details.items.length === 1 ? "item" : "items"}
+                </span>
+              </div>
             </div>
             <span
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -312,15 +329,31 @@ function SummaryContent() {
             </div>
           )}
 
-          {/* Minimal Share Action */}
-          <button
-            type="button"
-            onClick={() => setShareOpen(true)}
-            className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-xl bg-soft/60 py-2.5 text-xs font-semibold text-blue hover:bg-soft transition-colors"
-          >
-            <Share2 size={14} />
-            <span>แชร์สรุปบิล</span>
-          </button>
+          {/* Action Buttons */}
+          <div className="mt-3.5 flex flex-col gap-2">
+            {details.bill.receipt_image_url && (
+              <button
+                type="button"
+                onClick={() => setReceiptLightbox(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-line/70 bg-white py-2.5 text-xs font-semibold text-ink hover:bg-soft/40 transition-colors"
+              >
+                <img
+                  src={details.bill.receipt_image_url}
+                  alt=""
+                  className="h-4 w-4 rounded-full object-cover border border-line/50"
+                />
+                <span>ดูรูปใบเสร็จจริง</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-soft/60 py-2.5 text-xs font-semibold text-blue hover:bg-soft transition-colors"
+            >
+              <Share2 size={14} />
+              <span>แชร์สรุปบิล</span>
+            </button>
+          </div>
         </Card>
 
         <Card className="p-4 sm:p-5">
@@ -520,6 +553,32 @@ function SummaryContent() {
           )}
         </Card>
       </div>
+      {/* Receipt Lightbox */}
+      {receiptLightbox && details.bill.receipt_image_url && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm px-4"
+          onClick={() => setReceiptLightbox(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="ดูรูปใบเสร็จ"
+        >
+          <button
+            type="button"
+            className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-sm hover:bg-white/25 transition-colors"
+            onClick={() => setReceiptLightbox(false)}
+            aria-label="ปิด"
+          >
+            <X size={18} />
+          </button>
+          <img
+            src={details.bill.receipt_image_url}
+            alt="Receipt"
+            className="max-h-[85vh] max-w-full rounded-2xl shadow-2xl object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+
       {transferToConfirm && (
         <div className="fixed inset-0 z-50 grid place-items-end bg-black/45 px-4 pb-5" role="dialog" aria-modal="true">
           <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
