@@ -7,6 +7,7 @@
     "dev": "DOTENV_CONFIG_PATH=../.env bun run generate && DOTENV_CONFIG_PATH=../.env bun run --watch src/index.ts"
   },
   "dependencies": {
+    "@elysiajs/cors": "^1.4.2",
     "@elysiajs/jwt": "^1.4.2",
     "@elysiajs/openapi": "^1.4.15",
     "@prisma/adapter-neon": "^7.8.0",

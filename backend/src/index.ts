@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { Elysia } from "elysia";
+import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { AuthModule } from "./modules/auth";
 import { BillModule } from "./modules/bills";
@@ -8,6 +9,14 @@ import { UsersModule } from "./modules/users";
 import { WsModule } from "./modules/ws";
 
 const app = new Elysia()
+  .use(
+    cors({
+      origin: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+      credentials: true,
+    }),
+  )
   .use(
     openapi({
       path: "/docs",
