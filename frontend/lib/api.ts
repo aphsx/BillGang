@@ -7,7 +7,7 @@ import type {
   User,
 } from "@/lib/types";
 
-const API_BASE = "/api";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 const MAX_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 15000;
 const OCR_REQUEST_TIMEOUT_MS = 60000;
