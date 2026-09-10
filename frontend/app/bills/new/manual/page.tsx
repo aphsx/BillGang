@@ -7,9 +7,11 @@ import { useState } from "react";
 import { Protected } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { Button, ErrorMessage, Input, ScreenAppBar } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
 
 function ManualBillForm() {
   const router = useRouter();
+  const { t } = useI18n();
   const [form, setForm] = useState({
     name: "",
     date: new Date().toISOString().slice(0, 10),
@@ -39,17 +41,20 @@ function ManualBillForm() {
       });
       router.push(`/bills/${result.bill.id}/items`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create bill");
+      setError(err instanceof Error ? err.message : t("common.error"));
       setSaving(false);
     }
   }
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
-      <ScreenAppBar title="Create manually" />
+      <ScreenAppBar title={t("manualBill.title")} showLanguageSwitcher={true} />
       <div className="mb-5">
-        <Link className="inline-flex items-center gap-1 text-sm font-bold text-blue" href="/bills/new">
-          <ChevronLeft size={17} /> Back to options
+        <Link
+          className="inline-flex items-center gap-1 text-sm font-bold text-blue"
+          href="/bills/new"
+        >
+          <ChevronLeft size={17} /> {t("manualBill.backToOptions")}
         </Link>
       </div>
       <section className="rounded-2xl border border-line bg-white p-5 shadow-sm">
@@ -58,15 +63,17 @@ function ManualBillForm() {
             <Receipt size={25} />
           </span>
           <div>
-            <h2>Bill details</h2>
-            <p className="text-sm text-muted">You can add items on the next step.</p>
+            <h2 className="text-xl font-bold">{t("manualBill.billDetails")}</h2>
+            <p className="text-sm text-muted">
+              {t("newBill.helperTip")}
+            </p>
           </div>
         </div>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <form className="grid gap-4" onSubmit={submit}>
           <div className="grid gap-1.5">
             <label className="text-xs font-bold text-muted" htmlFor="manual-bill-name">
-              Bill name
+              {t("manualBill.billName")}
             </label>
             <Input
               id="manual-bill-name"
@@ -74,15 +81,18 @@ function ManualBillForm() {
               required
               value={form.name}
               onChange={update("name")}
-              placeholder="Dinner at Joe's"
+              placeholder={t("manualBill.billNamePlaceholder")}
             />
           </div>
           <div className="grid gap-1.5">
             <label className="text-xs font-bold text-muted" htmlFor="manual-bill-date">
-              Date
+              {t("manualBill.date")}
             </label>
             <div className="relative">
-              <CalendarDays className="absolute left-3 top-3 z-10 text-muted" size={18} />
+              <CalendarDays
+                className="absolute left-3 top-3 z-10 text-muted"
+                size={18}
+              />
               <Input
                 className="pl-10"
                 id="manual-bill-date"
@@ -99,9 +109,14 @@ function ManualBillForm() {
                 <input
                   type="checkbox"
                   checked={form.serviceEnabled}
-                  onChange={(event) => setForm((current) => ({ ...current, serviceEnabled: event.target.checked }))}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      serviceEnabled: event.target.checked,
+                    }))
+                  }
                 />
-                Service
+                {t("manualBill.serviceCharge")}
               </label>
               {form.serviceEnabled && (
                 <Input
@@ -121,9 +136,14 @@ function ManualBillForm() {
                 <input
                   type="checkbox"
                   checked={form.vatEnabled}
-                  onChange={(event) => setForm((current) => ({ ...current, vatEnabled: event.target.checked }))}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      vatEnabled: event.target.checked,
+                    }))
+                  }
                 />
-                VAT
+                {t("manualBill.vat")}
               </label>
               {form.vatEnabled && (
                 <Input
@@ -139,8 +159,13 @@ function ManualBillForm() {
               )}
             </div>
           </div>
-          <Button type="submit" className="mt-2 min-h-14 w-full" data-testid="create-bill" loading={saving}>
-            Create Bill
+          <Button
+            type="submit"
+            className="mt-2 min-h-14 w-full"
+            data-testid="create-bill"
+            loading={saving}
+          >
+            {saving ? t("manualBill.creating") : t("manualBill.createBill")}
           </Button>
         </form>
       </section>

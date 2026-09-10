@@ -9,6 +9,7 @@ import type { BillDetails, BillItem } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
 import { Button, ErrorMessage, Input } from "@/components/ui";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useI18n } from "@/lib/i18n";
 
 const OCR_LOADING_STEPS = [
   "Uploading receipt image",
@@ -34,6 +35,7 @@ function ItemsPageContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useI18n();
   const ocrState = searchParams.get("ocr");
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [form, setForm] = useState({ name: "", quantity: "1", price: "" });
@@ -179,12 +181,12 @@ function ItemsPageContent() {
   return <main className={`mx-auto min-h-screen w-full max-w-md bg-bg px-5 ${waitingForOcr ? "pb-8" : "pb-80"}`}>
     <BillNav
       bill={details.bill}
-      title="Add Items"
-      action={!waitingForOcr && (!reviewingOcr || draftBill) && <button type="button" className="border-0 bg-transparent font-bold text-blue disabled:opacity-50" onClick={() => void finishItems()} disabled={saving}>{saving ? "Saving..." : "Done"}</button>}
+      title={t("items.title")}
+      action={!waitingForOcr && (!reviewingOcr || draftBill) && <button type="button" className="border-0 bg-transparent font-bold text-blue disabled:opacity-50" onClick={() => void finishItems()} disabled={saving}>{saving ? t("common.saving") : t("common.done")}</button>}
     />
     <section className="px-0 py-4">
       {!waitingForOcr && <div className="mb-4 flex justify-start">
-        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> {ocrState === "failed" ? "Retry Scan" : "Scan Receipt"}</Link>
+        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> {ocrState === "failed" ? t("newBill.scanReceipt") : t("newBill.scanReceipt")}</Link>
       </div>}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {waitingForOcr ? <div className="grid gap-3 opacity-30" aria-hidden="true">
@@ -192,23 +194,23 @@ function ItemsPageContent() {
         <div className="h-24 rounded-2xl border border-line bg-white" />
       </div> : (
         <div className="grid gap-3">
-          {displayedItems.length === 0 ? <div className="p-12 px-5 text-center"><ReceiptIcon /><h3>No items yet</h3><p className="mb-6 text-muted">Add items below or scan a receipt.</p><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> Scan Receipt</Link></div> : displayedItems.map((item) => <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border border-line bg-white p-4" key={item.id}><div className="min-w-0 break-words"><strong>{item.name}</strong><div className="text-muted">x{item.quantity} · {money(item.unit_price)}</div></div><div className="text-right font-bold">{money(item.quantity * item.unit_price)}</div><div className="col-span-2 flex items-center justify-end gap-1.5"><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, Math.max(1, item.quantity - 1))}><Minus size={15} /></button><span>{item.quantity}</span><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, item.quantity + 1)}><Plus size={15} /></button><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void remove(item)}><Trash2 size={15} /></button></div></div>)}
+          {displayedItems.length === 0 ? <div className="p-12 px-5 text-center"><ReceiptIcon /><h3>{t("items.noItemsYet")}</h3><p className="mb-6 text-muted">{t("newBill.subtitle")}</p><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> {t("newBill.scanReceipt")}</Link></div> : displayedItems.map((item) => <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border border-line bg-white p-4" key={item.id}><div className="min-w-0 break-words"><strong>{item.name}</strong><div className="text-muted">x{item.quantity} · {money(item.unit_price)}</div></div><div className="text-right font-bold">{money(item.quantity * item.unit_price)}</div><div className="col-span-2 flex items-center justify-end gap-1.5"><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, Math.max(1, item.quantity - 1))}><Minus size={15} /></button><span>{item.quantity}</span><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, item.quantity + 1)}><Plus size={15} /></button><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void remove(item)}><Trash2 size={15} /></button></div></div>)}
         </div>
       )}
     </section>
     {!waitingForOcr && <section className="fixed inset-x-0 bottom-0 z-10 mx-auto w-full max-w-md rounded-t-2xl bg-white px-5 pb-6 pt-4 shadow-md">
-      <h3 className="mb-3">Add Item</h3>
+      <h3 className="mb-3">{t("items.addItem")}</h3>
       <form onSubmit={addItem} className="grid gap-3">
-        <Input id="item" data-testid="item-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Item name" />
+        <Input id="item" data-testid="item-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("items.itemNamePlaceholder")} />
         <div className="grid grid-cols-2 gap-3">
           <div className="flex min-w-0 items-center rounded-lg border border-line bg-input">
             <button type="button" className="m-1 grid h-9 w-9 flex-none place-items-center rounded-lg border-0 bg-soft text-blue" onClick={() => setForm({ ...form, quantity: String(Math.max(1, Number(form.quantity) - 1)) })}><Minus size={17} /></button>
             <Input className="min-w-0 border-0 bg-transparent text-center shadow-none" id="quantity" data-testid="item-quantity" type="number" min="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
             <button type="button" className="m-1 grid h-9 w-9 flex-none place-items-center rounded-lg border-0 bg-soft text-blue" onClick={() => setForm({ ...form, quantity: String(Number(form.quantity) + 1) })}><Plus size={17} /></button>
           </div>
-          <Input id="price" data-testid="item-price" type="number" min="0" step=".01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="Price" />
+          <Input id="price" data-testid="item-price" type="number" min="0" step=".01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder={t("items.price")} />
         </div>
-        <Button type="submit" className="min-h-14 w-full" data-testid="add-item" loading={saving}><Plus size={17} /> Add Item</Button>
+        <Button type="submit" className="min-h-14 w-full" data-testid="add-item" loading={saving}><Plus size={17} /> {t("items.addItem")}</Button>
       </form>
     </section>}
     {waitingForOcr && <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 px-5" role="alertdialog" aria-modal="true" aria-labelledby="ocr-loading-title">

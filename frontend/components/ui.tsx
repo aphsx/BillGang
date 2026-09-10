@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CircleAlert, LoaderCircle, Receipt } from "lucide-react";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 export function Button({
   children,
@@ -120,17 +121,25 @@ export function ScreenAppBar({
   backHref = "/",
   action,
   billName,
+  showLanguageSwitcher = false,
 }: {
   title: string;
   backHref?: string;
   action?: React.ReactNode;
   billName?: string;
+  showLanguageSwitcher?: boolean;
 }) {
   return (
     <header className="flex h-16 items-center justify-start gap-3 bg-bg px-5" aria-label={billName}>
       <Link className="flex w-11 items-center gap-1 text-blue" href={backHref} aria-label="Go back"><ArrowLeft size={20} /></Link>
       <h1 className="mb-0 flex-1 text-center text-lg">{title}</h1>
-      <span className="min-w-11 text-right font-bold text-blue">{action || ""}</span>
+      <div className="min-w-11 text-right font-bold text-blue">
+        {action ? (
+          action
+        ) : showLanguageSwitcher ? (
+          <LanguageSwitcher variant="pill" />
+        ) : null}
+      </div>
     </header>
   );
 }

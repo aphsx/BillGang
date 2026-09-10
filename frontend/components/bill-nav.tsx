@@ -6,11 +6,13 @@ export function BillNav({
   title,
   backHref = "/",
   action,
+  showLanguageSwitcher,
 }: {
   bill: Bill;
   title: string;
   backHref?: string;
   action?: React.ReactNode;
+  showLanguageSwitcher?: boolean;
 }) {
-  return <ScreenAppBar title={title} backHref={backHref} action={action} billName={bill.name} />;
+  return <ScreenAppBar title={title} backHref={backHref} action={action} billName={bill.name} showLanguageSwitcher={showLanguageSwitcher} />;
 }

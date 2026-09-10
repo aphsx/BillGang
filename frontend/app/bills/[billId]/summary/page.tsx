@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, ChevronDown, CreditCard, Share2, UserCheck, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, Share2, UserCheck, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Protected, useAuth } from "@/lib/auth";
 import { api, money } from "@/lib/api";
@@ -11,6 +11,7 @@ import type { BillDetails, DebtSummary, Payment, Transfer } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
 import { BillShareModal } from "@/components/bill-share-modal";
 import { Avatar, Button, Card, ErrorMessage } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
 
 function transferPayment(payments: Payment[], transfer: Transfer) {
   return payments.find(
@@ -48,6 +49,7 @@ function allItemsAssigned(details: BillDetails) {
 function SummaryContent() {
   const { billId } = useParams<{ billId: string }>();
   const { user } = useAuth();
+  const { t } = useI18n();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [debts, setDebts] = useState<DebtSummary | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -204,30 +206,29 @@ function SummaryContent() {
     <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
       <BillNav
         bill={details.bill}
-        title="Bill Summary"
+        title={t("summary.title")}
         action={
           <button
             type="button"
             onClick={() => setShareOpen(true)}
             className="inline-flex items-center gap-1 text-sm font-bold text-blue hover:text-blue-dark transition-colors"
-            title="แชร์สรุปบิล"
+            title={t("summary.shareBill")}
           >
             <Share2 size={16} />
-            <span>แชร์</span>
+            <span>{t("summary.shareBill")}</span>
           </button>
         }
       />
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {unassignedCount > 0 && (
         <div className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          {unassignedCount} item{unassignedCount === 1 ? " is" : "s are"} not fully assigned yet, so the
-          unassigned portion is not included in who owes what.
+          {unassignedCount} {t("summary.unassignedCount")}
         </div>
       )}
       <div className="grid items-start gap-4">
         {details.bill.status === "settled" && (
           <div className="flex items-center gap-3 rounded-2xl border border-green/30 bg-emerald-50 px-4 py-4 text-sm font-bold text-success">
-            <CheckCircle2 size={22} /> This bill is fully settled.
+            <CheckCircle2 size={22} /> {t("summary.allSettled")}
           </div>
         )}
 
@@ -240,7 +241,7 @@ function SummaryContent() {
                   type="button"
                   onClick={() => setReceiptLightbox(true)}
                   className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-line/60 bg-soft shadow-xs hover:ring-2 hover:ring-blue/40 active:scale-95 transition-all"
-                  title="ดูรูปใบเสร็จ"
+                  title={t("summary.viewReceipt")}
                 >
                   <img
                     src={details.bill.receipt_image_url}
@@ -251,10 +252,10 @@ function SummaryContent() {
               )}
               <div className="min-w-0">
                 <h2 className="text-base font-bold text-ink truncate">
-                  {details.bill.name || "Bill summary"}
+                  {details.bill.name || t("summary.title")}
                 </h2>
                 <span className="text-xs text-muted">
-                  {details.items.length} {details.items.length === 1 ? "item" : "items"}
+                  {details.items.length} {t("summary.items")}
                 </span>
               </div>
             </div>
@@ -267,11 +268,11 @@ function SummaryContent() {
             >
               {details.bill.status === "settled" ? (
                 <>
-                  <CheckCircle2 size={13} /> Settled
+                  <CheckCircle2 size={13} /> {t("home.settled")}
                 </>
               ) : (
                 <>
-                  <span className="h-1.5 w-1.5 rounded-full bg-blue" /> Active
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue" /> {t("home.active")}
                 </>
               )}
             </span>
@@ -280,7 +281,7 @@ function SummaryContent() {
           {/* Items */}
           <div className="divide-y divide-line/30 py-1">
             {details.items.length === 0 ? (
-              <p className="py-3 text-sm text-muted">No items added yet.</p>
+              <p className="py-3 text-sm text-muted">{t("items.noItemsYet")}</p>
             ) : (
               details.items.map((item) => (
                 <div className="flex items-baseline justify-between gap-3 py-2 text-sm" key={item.id}>
@@ -300,31 +301,31 @@ function SummaryContent() {
           {vat > 0 || service > 0 ? (
             <div className="space-y-1.5 border-t border-line/50 pt-3 text-sm">
               <div className="flex justify-between text-muted">
-                <span>Items subtotal</span>
+                <span>{t("summary.subtotal")}</span>
                 <span className="font-medium text-ink">{money(subtotal)}</span>
               </div>
               {service > 0 && (
                 <div className="flex justify-between text-muted">
-                  <span>Service charge ({details.bill.service_charge_pct}%)</span>
+                  <span>{t("summary.serviceCharge")} ({details.bill.service_charge_pct}%)</span>
                   <span className="font-medium text-ink">{money(service)}</span>
                 </div>
               )}
               {vat > 0 && (
                 <div className="flex justify-between text-muted">
                   <span>
-                    VAT ({details.bill.vat_pct}%{details.bill.charges_included ? ", included" : ""})
+                    {t("summary.vat")} ({details.bill.vat_pct}%{details.bill.charges_included ? ", included" : ""})
                   </span>
                   <span className="font-medium text-ink">{money(vat)}</span>
                 </div>
               )}
               <div className="flex items-baseline justify-between border-t border-line/40 pt-2.5">
-                <span className="text-sm font-semibold text-muted">Total</span>
+                <span className="text-sm font-semibold text-muted">{t("summary.total")}</span>
                 <strong className="text-xl font-bold text-blue tracking-tight">{money(total)}</strong>
               </div>
             </div>
           ) : (
             <div className="flex items-baseline justify-between border-t border-line/50 pt-3">
-              <span className="text-sm font-semibold text-muted">Total</span>
+              <span className="text-sm font-semibold text-muted">{t("summary.total")}</span>
               <strong className="text-xl font-bold text-blue tracking-tight">{money(total)}</strong>
             </div>
           )}
@@ -342,7 +343,7 @@ function SummaryContent() {
                   alt=""
                   className="h-4 w-4 rounded-full object-cover border border-line/50"
                 />
-                <span>ดูรูปใบเสร็จจริง</span>
+                <span>{t("summary.viewReceipt")}</span>
               </button>
             )}
             <button
@@ -351,7 +352,7 @@ function SummaryContent() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-soft/60 py-2.5 text-xs font-semibold text-blue hover:bg-soft transition-colors"
             >
               <Share2 size={14} />
-              <span>แชร์สรุปบิล</span>
+              <span>{t("summary.shareBill")}</span>
             </button>
           </div>
         </Card>
@@ -360,15 +361,15 @@ function SummaryContent() {
           {/* Header: Title & Payer Pill */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line/50 pb-3">
             <div>
-              <h2 className="text-base font-bold text-ink">ยอดสรุปรายคน</h2>
+              <h2 className="text-base font-bold text-ink">{t("summary.breakdownByPerson")}</h2>
               <span className="text-xs text-muted">
-                {debts.per_person.length} คน • สรุปยอดและรายการ
+                {debts.per_person.length} {t("common.members")}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-blue/10 px-2.5 py-1 text-xs font-semibold text-blue">
                 <UserCheck size={13} />
-                <span>คนจ่าย: {personName(payerId)}</span>
+                <span>{t("summary.payer")}: {personName(payerId)}</span>
               </span>
               {!details.bill.paid_by && (
                 <button
@@ -376,7 +377,7 @@ function SummaryContent() {
                   onClick={() => void choosePayer()}
                   className="rounded-full border border-blue/30 bg-white px-2.5 py-1 text-xs font-semibold text-blue hover:bg-soft/40 transition-colors"
                 >
-                  ฉันเป็นคนจ่าย
+                  {t("summary.iPaid")}
                 </button>
               )}
             </div>
@@ -387,7 +388,7 @@ function SummaryContent() {
             allItemsAssigned(details) &&
             user?.id === details.bill.created_by && (
               <Button className="mt-3.5 w-full" loading={markingPaid} onClick={() => void markBillPaid()}>
-                <CheckCircle2 size={16} /> Mark bill as paid
+                <CheckCircle2 size={16} /> {t("summary.markPaid")}
               </Button>
             )}
 
@@ -421,7 +422,7 @@ function SummaryContent() {
                           </strong>
                           {isPayer && (
                             <span className="rounded-md bg-blue/10 px-1.5 py-0.5 text-[10px] font-bold text-blue">
-                              คนจ่าย
+                              {t("summary.payer")}
                             </span>
                           )}
                         </div>
@@ -431,14 +432,14 @@ function SummaryContent() {
                             onClick={() => togglePerson(person.user_id)}
                             className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted hover:text-blue transition-colors"
                           >
-                            <span>{items.length} รายการ</span>
+                            <span>{items.length} {t("summary.items")}</span>
                             <ChevronDown
                               size={12}
                               className={`transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
                             />
                           </button>
                         ) : (
-                          <span className="text-xs text-muted">ไม่มีรายการ</span>
+                          <span className="text-xs text-muted">{t("items.noItemsYet")}</span>
                         )}
                       </div>
                     </div>
@@ -456,7 +457,11 @@ function SummaryContent() {
                         }`}
                       >
                         {status === "Paid" && <CheckCircle2 size={11} />}
-                        {status === "Paid" ? "จ่ายแล้ว" : status === "Payment pending" ? "รอตรวจสอบ" : "ยังไม่จ่าย"}
+                        {status === "Paid"
+                          ? t("summary.paidBadge")
+                          : status === "Payment pending"
+                            ? t("paid.waitingPayerConfirm")
+                            : t("summary.unpaidBadge")}
                       </span>
                     </div>
                   </div>
@@ -483,17 +488,17 @@ function SummaryContent() {
         <Card className="p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between border-b border-line/50 pb-3">
             <div>
-              <h2 className="text-base font-bold text-ink">Suggested transfers</h2>
-              <span className="text-xs text-muted">รายการโอนเงิน</span>
+              <h2 className="text-base font-bold text-ink">{t("summary.pendingPayments")}</h2>
+              <span className="text-xs text-muted">{t("paid.title")}</span>
             </div>
           </div>
           {debts.transfers.length === 0 ? (
             <div className="rounded-xl bg-soft/70 px-4 py-3 text-sm text-slate-500">
               {details.bill.status === "settled"
-                ? "This bill has been marked as paid."
+                ? t("summary.allSettled")
                 : markingPaid
-                  ? "Marking this one-person bill as paid..."
-                  : "No transfer is needed. This bill is ready to be marked as paid."}
+                  ? t("summary.markingPaid")
+                  : t("summary.allSettled")}
             </div>
           ) : (
             <div className="divide-y divide-line/30">
@@ -518,13 +523,13 @@ function SummaryContent() {
                       <span className="min-w-0">
                         <strong className="block truncate text-sm text-ink">{personName(transfer.from_user_id)}</strong>
                         <small className="block text-xs text-muted">
-                          pays {personName(transfer.to_user_id)}
+                          {t("summary.transferPrompt")} {personName(transfer.to_user_id)}
                         </small>
                       </span>
                     </span>
                     {payment?.status === "confirmed" ? (
                       <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-success">
-                        Paid
+                        {t("summary.paidBadge")}
                       </span>
                     ) : isLocalTransfer ? (
                       <Button
@@ -532,17 +537,17 @@ function SummaryContent() {
                         loading={confirmingTransfer === transferKey}
                         onClick={() => setTransferToConfirm(transfer)}
                       >
-                        Mark as paid
+                        {t("summary.markPaid")}
                       </Button>
                     ) : isMine ? (
                       <Link
                         className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-blue px-3.5 text-xs font-bold text-white hover:bg-blue-dark transition-colors"
                         href={paymentHref(billId, transfer, payment)}
                       >
-                        {payment ? "Continue" : money(transfer.amount)} <ArrowRight size={14} />
+                        {payment ? t("summary.confirmPayment") : money(transfer.amount)} <ArrowRight size={14} />
                       </Link>
                     ) : payment ? (
-                      <span className="text-xs font-bold text-muted">Waiting for payer</span>
+                      <span className="text-xs font-bold text-muted">{t("paid.waitingPayerConfirm")}</span>
                     ) : (
                       <span className="text-sm font-bold text-muted">{money(transfer.amount)}</span>
                     )}
@@ -560,13 +565,13 @@ function SummaryContent() {
           onClick={() => setReceiptLightbox(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="ดูรูปใบเสร็จ"
+          aria-label={t("summary.viewReceipt")}
         >
           <button
             type="button"
             className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-sm hover:bg-white/25 transition-colors"
             onClick={() => setReceiptLightbox(false)}
-            aria-label="ปิด"
+            aria-label={t("common.close")}
           >
             <X size={18} />
           </button>
@@ -584,13 +589,13 @@ function SummaryContent() {
           <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-blue">Confirm payment</p>
-                <h2>Mark this transfer as paid?</h2>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-blue">{t("summary.confirmPayment")}</p>
+                <h2>{t("summary.markPaid")}?</h2>
               </div>
               <button
                 type="button"
                 className="grid h-10 w-10 place-items-center rounded-full border-0 bg-soft text-muted"
-                aria-label="Close payment confirmation"
+                aria-label={t("common.close")}
                 onClick={() => setTransferToConfirm(null)}
               >
                 <X size={19} />
@@ -598,23 +603,20 @@ function SummaryContent() {
             </div>
             <div className="mb-5 rounded-2xl bg-soft px-4 py-4">
               <div className="mb-3 flex items-center justify-between gap-3">
-                <span className="text-sm text-muted">Amount</span>
+                <span className="text-sm text-muted">{t("paid.amountToPay")}</span>
                 <strong className="text-2xl text-blue">{money(transferToConfirm.amount)}</strong>
               </div>
               <div className="grid gap-1 text-sm">
                 <div className="flex justify-between gap-3">
-                  <span className="text-muted">From</span>
+                  <span className="text-muted">{t("paid.transferTo")}</span>
                   <strong>{personName(transferToConfirm.from_user_id)}</strong>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-muted">To</span>
+                  <span className="text-muted">➔</span>
                   <strong>{personName(transferToConfirm.to_user_id)}</strong>
                 </div>
               </div>
             </div>
-            <p className="mb-5 text-sm leading-6 text-muted">
-              This confirms the local transfer without opening PromptPay. The bill&apos;s payment status will be updated.
-            </p>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
@@ -622,7 +624,7 @@ function SummaryContent() {
                 disabled={Boolean(confirmingTransfer)}
                 onClick={() => setTransferToConfirm(null)}
               >
-                Cancel
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -630,7 +632,7 @@ function SummaryContent() {
                 disabled={Boolean(confirmingTransfer)}
                 onClick={() => void confirmLocalTransfer(transferToConfirm)}
               >
-                {confirmingTransfer ? "Updating..." : "Mark as paid"}
+                {confirmingTransfer ? t("common.saving") : t("summary.markPaid")}
               </button>
             </div>
           </div>

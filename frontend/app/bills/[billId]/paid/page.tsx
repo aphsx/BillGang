@@ -10,6 +10,7 @@ import { Protected, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { BillNav } from "@/components/bill-nav";
 import { Button, ErrorMessage, downloadSvg } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
 import type { Bill, Payment, User } from "@/lib/types";
 
 function PaymentContent() {
@@ -17,6 +18,7 @@ function PaymentContent() {
   const router = useRouter();
   const params = useSearchParams();
   const { user } = useAuth();
+  const { t } = useI18n();
   const [bill, setBill] = useState<Bill | null>(null);
   const [payment, setPayment] = useState<Payment | null>(null);
   const [toUser, setToUser] = useState<User | null>(null);
@@ -160,17 +162,17 @@ function PaymentContent() {
               <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-success">
                 <CheckCircle2 size={30} />
               </div>
-              <h2>Payment confirmed</h2>
+              <h2 className="text-xl font-bold">{t("summary.confirmPayment")}</h2>
               <p className="mb-6 text-muted">
                 {billSettled
-                  ? "This bill is fully settled."
-                  : "Your payment has been marked as paid."}
+                  ? t("summary.allSettled")
+                  : t("paid.paymentRecorded")}
               </p>
               <Link
                 className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-blue px-5 font-bold text-white"
                 href={`/bills/${billId}/summary`}
               >
-                Back to summary
+                {t("summary.title")}
               </Link>
             </div>
           </div>
@@ -180,15 +182,15 @@ function PaymentContent() {
               <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue">
                 <WalletCards size={25} />
               </div>
-              <h2>No PromptPay number set</h2>
+              <h2 className="text-xl font-bold">{t("profile.promptpayNumber")}</h2>
               <p className="mb-6 text-muted">
-                {toUser?.display_name || "The recipient"} has not added a PromptPay number yet.
+                {toUser?.display_name || t("common.member")} {t("summary.noPayerYet")}
               </p>
               <Link
                 className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-blue px-4 font-bold text-white"
                 href={`/bills/${billId}/summary`}
               >
-                Go Back
+                {t("common.back")}
               </Link>
             </div>
           </div>
@@ -196,7 +198,7 @@ function PaymentContent() {
           <div className="grid gap-6 pt-5">
             <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-soft px-4 py-2.5 text-sm font-semibold text-blue">
               <UserRound size={18} />
-              Pay to {toUser?.display_name || "Member"}
+              {t("paid.transferTo")} {toUser?.display_name || t("common.member")}
             </div>
 
             <section className="overflow-hidden rounded-2xl bg-white shadow-[0_4px_16px_rgba(0,0,0,0.08)]">
@@ -223,18 +225,18 @@ function PaymentContent() {
             </section>
 
             <div className="rounded-2xl bg-soft px-4 py-4 text-center text-sm text-slate-600">
-              Scan this QR code with your banking app, complete the transfer, then tap the button below.
+              {t("paid.saveQr")}
             </div>
 
             {isPayer ? (
               <div className="sticky bottom-0 z-10 -mx-5 grid gap-3 bg-bg px-5 pb-4 pt-1">
                 <Button className="min-h-14 w-full" loading={working} onClick={() => void confirmPayment()}>
-                  I have paid
+                  {working ? t("paid.confirming") : t("paid.confirmPaid")}
                 </Button>
               </div>
             ) : (
               <div className="rounded-2xl bg-white px-4 py-4 text-center text-sm font-semibold text-muted">
-                Waiting for the payer to confirm the payment.
+                {t("paid.waitingPayerConfirm")}
               </div>
             )}
           </div>

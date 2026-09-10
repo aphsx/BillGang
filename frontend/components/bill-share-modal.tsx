@@ -9,12 +9,12 @@ import {
   Share2,
   Smartphone,
   X,
-  CreditCard,
   Moon,
   Sun,
 } from "lucide-react";
 import { toBlob, toPng } from "html-to-image";
-import { money, shortDate } from "@/lib/api";
+import { money } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import type { BillDetails, DebtSummary, Payment } from "@/lib/types";
 
 type BillShareModalProps = {
@@ -40,6 +40,7 @@ export function BillShareModal({
   service,
   total,
 }: BillShareModalProps) {
+  const { t, formatDate } = useI18n();
   // Default to "slip" (สลิปแชท) as requested
   const [format, setFormat] = useState<"slip" | "story">("slip");
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -112,7 +113,7 @@ export function BillShareModal({
   const payerMember = details.members.find((m) => m.user_id === payerId);
   const payerName = payerMember?.user.display_name || payerMember?.user.email || "ผู้จ่ายบิล";
   const payerPromptPay = payerMember?.user.promptpay_number;
-  const billDate = shortDate(details.bill.date || details.bill.created_at || new Date().toISOString());
+  const billDate = formatDate(details.bill.date || details.bill.created_at || new Date().toISOString());
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -294,8 +295,7 @@ export function BillShareModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5 sm:py-3.5 bg-white shrink-0">
           <div>
-            <h2 className="text-sm font-bold text-ink tracking-tight">แชร์สรุปบิล</h2>
-            <p className="text-[11px] text-muted">ส่งเข้าแชท IG, LINE, หรือ Facebook ได้ทันที</p>
+            <h2 className="text-sm font-bold text-ink tracking-tight">{t("share.modalTitle")}</h2>
           </div>
           <button
             type="button"
@@ -709,7 +709,7 @@ export function BillShareModal({
               className="flex-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue hover:bg-blue-dark text-white text-xs font-bold shadow-sm disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               <Share2 size={15} className="shrink-0" />
-              <span>แชร์รูปบิล</span>
+              <span>{t("summary.shareBill")}</span>
             </button>
 
             {/* Save Image Tool */}
@@ -717,11 +717,11 @@ export function BillShareModal({
               type="button"
               disabled={generating}
               onClick={() => void handleDownloadImage()}
-              title="บันทึกรูปภาพ"
+              title={t("paid.saveQr")}
               className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 sm:px-3.5 text-xs font-bold text-ink hover:bg-soft/40 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               <Download size={15} className="shrink-0 text-blue" />
-              <span>บันทึก</span>
+              <span>{t("common.save")}</span>
             </button>
 
             {/* Copy Text Tool */}
@@ -729,7 +729,7 @@ export function BillShareModal({
               type="button"
               disabled={generating}
               onClick={() => void handleCopyText()}
-              title="คัดลอกข้อความสรุป"
+              title={t("share.copySummaryText")}
               className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 sm:px-3.5 text-xs font-bold text-ink hover:bg-soft/40 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               {copiedText ? (
@@ -737,7 +737,7 @@ export function BillShareModal({
               ) : (
                 <Copy size={15} className="shrink-0 text-blue" />
               )}
-              <span>{copiedText ? "คัดลอกแล้ว" : "คัดลอก"}</span>
+              <span>{copiedText ? t("common.copied") : t("common.copy")}</span>
             </button>
           </div>
         </div>

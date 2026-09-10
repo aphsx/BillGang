@@ -9,6 +9,7 @@ import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
 import { Avatar, AvatarStack, Card, ErrorMessage, Input, shortName } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
 
 function splitEqually(quantity: number, userIds: string[]) {
   const base = Math.floor(quantity / userIds.length);
@@ -38,6 +39,7 @@ function itemAllocation(item: BillItem, userIds: string[]) {
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
+  const { t } = useI18n();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [error, setError] = useState("");
@@ -242,7 +244,7 @@ function AssignContent() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-32">
-      <BillNav bill={details.bill} title="Assign" backHref={`/bills/${billId}/items`} />
+      <BillNav bill={details.bill} title={t("assign.title")} backHref={`/bills/${billId}/items`} />
       <button
         className="my-3 flex w-full items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 text-left text-ink"
         data-testid="payer-toggle"
@@ -250,14 +252,14 @@ function AssignContent() {
       >
         <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-100 text-xl">🧾</span>
         <span className="grid flex-1 gap-1">
-          <small className="text-xs text-muted">Paid by</small>
-          <strong>{payer ? shortName(payer.user) : "Tap to select"}</strong>
+          <small className="text-xs text-muted">{t("summary.payer")}</small>
+          <strong>{payer ? shortName(payer.user) : t("summary.selectPayer")}</strong>
         </span>
         <span className="text-muted">›</span>
       </button>
       {payerOpen && (
         <div className="mb-3 grid gap-1.5 rounded-2xl border border-line bg-white p-4" data-testid="payer-list">
-          <strong className="mb-1.5">Who paid the bill?</strong>
+          <strong className="mb-1.5">{t("summary.whoPaid")}</strong>
           {orderedMembers.map((member) => (
             <button
               className="flex items-center gap-2.5 border-0 bg-transparent py-2 text-left text-ink"
@@ -273,7 +275,7 @@ function AssignContent() {
         </div>
       )}
       <div className="mb-3 min-w-0 overflow-hidden rounded-2xl border border-line bg-white px-4 py-3">
-        <span className="mb-2 block text-xs font-bold text-muted">Assign to</span>
+        <span className="mb-2 block text-xs font-bold text-muted">{t("summary.assignedTo")}</span>
         <div className="flex min-w-0 flex-wrap items-start justify-start gap-x-2 gap-y-1">
           {orderedMembers.map((member) => {
             const selected = selectedUserId === member.user_id;
@@ -492,7 +494,7 @@ function AssignContent() {
       </Card>
       <div className="fixed inset-x-0 bottom-0 z-10 mx-auto grid w-full max-w-md grid-cols-2 gap-3 bg-white px-5 pb-6 pt-4 shadow-md">
         <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/invite`}>
-          <Link2 size={17} /> Invite
+          <Link2 size={17} /> {t("invite.title")}
         </Link>
         <button
           type="button"
@@ -500,7 +502,7 @@ function AssignContent() {
           onClick={() => void continueToSummary()}
           disabled={savingBill}
         >
-          {savingBill ? "Saving..." : "View Summary"}
+          {savingBill ? t("common.saving") : t("assign.proceedToSummary")}
         </button>
       </div>
     </main>
