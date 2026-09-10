@@ -173,22 +173,58 @@ export function BillShareModal({
     const node = getTargetNode();
     if (!node) return null;
 
-    return await toBlob(node, {
-      pixelRatio: 2.5,
-      cacheBust: true,
-      quality: 0.95,
-    });
+    // Strip checkerboard UI helper before capturing story
+    const origBgImage = node.style.backgroundImage;
+    const origBgSize = node.style.backgroundSize;
+    const origBgPos = node.style.backgroundPosition;
+    if (format === "story") {
+      node.style.backgroundImage = "none";
+      node.style.backgroundSize = "";
+      node.style.backgroundPosition = "";
+    }
+
+    try {
+      return await toBlob(node, {
+        pixelRatio: 2.5,
+        cacheBust: true,
+        quality: 0.95,
+      });
+    } finally {
+      if (format === "story") {
+        node.style.backgroundImage = origBgImage;
+        node.style.backgroundSize = origBgSize;
+        node.style.backgroundPosition = origBgPos;
+      }
+    }
   };
 
   const captureImageDataUrl = async (): Promise<string | null> => {
     const node = getTargetNode();
     if (!node) return null;
 
-    return await toPng(node, {
-      pixelRatio: 2.5,
-      cacheBust: true,
-      quality: 0.95,
-    });
+    // Strip checkerboard UI helper before capturing story
+    const origBgImage = node.style.backgroundImage;
+    const origBgSize = node.style.backgroundSize;
+    const origBgPos = node.style.backgroundPosition;
+    if (format === "story") {
+      node.style.backgroundImage = "none";
+      node.style.backgroundSize = "";
+      node.style.backgroundPosition = "";
+    }
+
+    try {
+      return await toPng(node, {
+        pixelRatio: 2.5,
+        cacheBust: true,
+        quality: 0.95,
+      });
+    } finally {
+      if (format === "story") {
+        node.style.backgroundImage = origBgImage;
+        node.style.backgroundSize = origBgSize;
+        node.style.backgroundPosition = origBgPos;
+      }
+    }
   };
 
   const handleNativeShare = async () => {
