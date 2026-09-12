@@ -182,50 +182,26 @@ export function BillShareModal({
     const node = getTargetNode();
     if (!node) return null;
 
-    // Strip checkerboard UI helper before capturing story
-    const origBgImage = node.style.backgroundImage;
-    const origBgSize = node.style.backgroundSize;
-    const origBgPos = node.style.backgroundPosition;
-    if (format === "story") {
-      node.style.backgroundImage = "none";
-      node.style.backgroundSize = "";
-      node.style.backgroundPosition = "";
-    }
-
     try {
       const isSlip = format === "slip";
       const bgColor = isSlip
         ? theme === "dark"
           ? "#12151d"
           : "#ffffff"
-        : undefined;
+        : theme === "dark"
+          ? "#090d16"
+          : "#f4f6fb";
 
-      // 2x Retina pixel ratio gives razor-sharp text and pixel-aligned borders without fractional interpolation blur
+      // 2x Retina pixel ratio gives razor-sharp text and pixel-aligned borders
       const canvas = await toCanvas(node, {
         pixelRatio: 2,
         cacheBust: true,
         backgroundColor: bgColor,
       });
 
-      let mimeType = "image/jpeg";
-      let ext = "jpg";
-      let quality = 0.85;
-
-      if (!isSlip) {
-        // Story requires alpha transparency for sticker template
-        // Check if browser supports canvas WebP export
-        const testWebp = canvas.toDataURL("image/webp", 0.85);
-        if (testWebp.startsWith("data:image/webp")) {
-          mimeType = "image/webp";
-          ext = "webp";
-          quality = 0.85;
-        } else {
-          // Fallback to PNG for browsers that do not support WebP canvas encoding
-          mimeType = "image/png";
-          ext = "png";
-          quality = 0.9;
-        }
-      }
+      const mimeType = "image/jpeg";
+      const ext = "jpg";
+      const quality = 0.85;
 
       const dataUrl = canvas.toDataURL(mimeType, quality);
 
@@ -248,12 +224,9 @@ export function BillShareModal({
         mimeType,
         sizeKb,
       };
-    } finally {
-      if (format === "story") {
-        node.style.backgroundImage = origBgImage;
-        node.style.backgroundSize = origBgSize;
-        node.style.backgroundPosition = origBgPos;
-      }
+    } catch (err) {
+      console.error("Capture error:", err);
+      return null;
     }
   };
 
@@ -537,20 +510,15 @@ export function BillShareModal({
                 </div>
               </div>
             ) : (
-              /* TRANSPARENT STORY 9:16 (Sticker template style) */
+              /* SOLID STORY 9:16 */
               <div
                 ref={storyRef}
                 style={{
-                  backgroundColor: "transparent",
-                  backgroundImage:
-                    "linear-gradient(45deg,#e2e8f0 25%,transparent 25%)," +
-                    "linear-gradient(-45deg,#e2e8f0 25%,transparent 25%)," +
-                    "linear-gradient(45deg,transparent 75%,#e2e8f0 75%)," +
-                    "linear-gradient(-45deg,transparent 75%,#e2e8f0 75%)",
-                  backgroundSize: "16px 16px",
-                  backgroundPosition: "0 0,0 8px,8px -8px,-8px 0",
+                  backgroundColor: theme === "dark" ? "#090d16" : "#f4f6fb",
                 }}
-                className="w-[265px] sm:w-[285px] aspect-[9/16] text-left p-4 sm:p-5 flex flex-col justify-between font-sans"
+                className={`w-[265px] sm:w-[285px] aspect-[9/16] text-left p-4 sm:p-5 flex flex-col justify-between font-sans rounded-2xl shadow-sm border ${
+                  theme === "dark" ? "border-white/10" : "border-line/80"
+                }`}
               >
                 {/* 1. Header: Pure text, NO background box */}
                 <div className="px-0.5">
