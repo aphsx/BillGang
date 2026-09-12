@@ -12,7 +12,7 @@ import {
   Moon,
   Sun,
 } from "lucide-react";
-import { toBlob, toPng } from "html-to-image";
+import { toCanvas } from "html-to-image";
 import { money } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type { BillDetails, DebtSummary, Payment } from "@/lib/types";
@@ -170,7 +170,15 @@ export function BillShareModal({
     }
   };
 
-  const captureImageBlob = async (): Promise<Blob | null> => {
+  interface CapturedResult {
+    dataUrl: string;
+    blob: Blob;
+    filename: string;
+    mimeType: string;
+    sizeKb: number;
+  }
+
+  const captureOptimizedImage = async (): Promise<CapturedResult | null> => {
     const node = getTargetNode();
     if (!node) return null;
 
@@ -185,40 +193,61 @@ export function BillShareModal({
     }
 
     try {
-      return await toBlob(node, {
-        pixelRatio: 2.5,
+      const isSlip = format === "slip";
+      const bgColor = isSlip
+        ? theme === "dark"
+          ? "#12151d"
+          : "#ffffff"
+        : undefined;
+
+      // 2x Retina pixel ratio gives razor-sharp text and pixel-aligned borders without fractional interpolation blur
+      const canvas = await toCanvas(node, {
+        pixelRatio: 2,
         cacheBust: true,
-        quality: 0.95,
+        backgroundColor: bgColor,
       });
-    } finally {
-      if (format === "story") {
-        node.style.backgroundImage = origBgImage;
-        node.style.backgroundSize = origBgSize;
-        node.style.backgroundPosition = origBgPos;
+
+      let mimeType = "image/jpeg";
+      let ext = "jpg";
+      let quality = 0.85;
+
+      if (!isSlip) {
+        // Story requires alpha transparency for sticker template
+        // Check if browser supports canvas WebP export
+        const testWebp = canvas.toDataURL("image/webp", 0.85);
+        if (testWebp.startsWith("data:image/webp")) {
+          mimeType = "image/webp";
+          ext = "webp";
+          quality = 0.85;
+        } else {
+          // Fallback to PNG for browsers that do not support WebP canvas encoding
+          mimeType = "image/png";
+          ext = "png";
+          quality = 0.9;
+        }
       }
-    }
-  };
 
-  const captureImageDataUrl = async (): Promise<string | null> => {
-    const node = getTargetNode();
-    if (!node) return null;
+      const dataUrl = canvas.toDataURL(mimeType, quality);
 
-    // Strip checkerboard UI helper before capturing story
-    const origBgImage = node.style.backgroundImage;
-    const origBgSize = node.style.backgroundSize;
-    const origBgPos = node.style.backgroundPosition;
-    if (format === "story") {
-      node.style.backgroundImage = "none";
-      node.style.backgroundSize = "";
-      node.style.backgroundPosition = "";
-    }
-
-    try {
-      return await toPng(node, {
-        pixelRatio: 2.5,
-        cacheBust: true,
-        quality: 0.95,
+      const blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(resolve, mimeType, quality);
       });
+
+      if (!blob) return null;
+
+      const sizeKb = Math.round(blob.size / 1024);
+      const safeBillName = details.bill.name.replace(/\s+/g, "_");
+      const filename = isSlip
+        ? `bill-${safeBillName}.${ext}`
+        : `billgang-story-${details.bill.id.slice(0, 6)}.${ext}`;
+
+      return {
+        dataUrl,
+        blob,
+        filename,
+        mimeType,
+        sizeKb,
+      };
     } finally {
       if (format === "story") {
         node.style.backgroundImage = origBgImage;
@@ -231,11 +260,10 @@ export function BillShareModal({
   const handleNativeShare = async () => {
     setGenerating(true);
     try {
-      const blob = await captureImageBlob();
-      if (!blob) throw new Error("ไม่สามารถสร้างรูปภาพได้");
+      const captured = await captureOptimizedImage();
+      if (!captured) throw new Error("ไม่สามารถสร้างรูปภาพได้");
 
-      const filename = `billgang-${format}-${details.bill.id.slice(0, 6)}.png`;
-      const file = new File([blob], filename, { type: "image/png" });
+      const file = new File([captured.blob], captured.filename, { type: captured.mimeType });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
@@ -244,8 +272,13 @@ export function BillShareModal({
           text: `สรุปบิล ${details.bill.name} ยอดรวม ${money(total)}`,
         });
       } else {
-        await handleDownloadImage();
-        showToast("บันทึกรูปภาพเรียบร้อย");
+        const link = document.createElement("a");
+        link.download = captured.filename;
+        link.href = captured.dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast(`บันทึกรูปภาพเรียบร้อย (${captured.sizeKb} KB)`);
       }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
@@ -260,17 +293,17 @@ export function BillShareModal({
   const handleDownloadImage = async () => {
     setGenerating(true);
     try {
-      const dataUrl = await captureImageDataUrl();
-      if (!dataUrl) throw new Error("ไม่สามารถสร้างรูปภาพได้");
+      const captured = await captureOptimizedImage();
+      if (!captured) throw new Error("ไม่สามารถสร้างรูปภาพได้");
 
       const link = document.createElement("a");
-      link.download = `bill-${details.bill.name.replace(/\s+/g, "_")}.png`;
-      link.href = dataUrl;
+      link.download = captured.filename;
+      link.href = captured.dataUrl;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
 
-      showToast("บันทึกรูปภาพสำเร็จ");
+      showToast(`บันทึกรูปภาพสำเร็จ (${captured.sizeKb} KB)`);
     } catch (err) {
       console.error("Download error:", err);
       showToast("ไม่สามารถดาวน์โหลดรูปได้");
