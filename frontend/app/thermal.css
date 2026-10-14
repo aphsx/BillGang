@@ -146,20 +146,23 @@ body { margin: 0; background: var(--desk); color: var(--on-desk); font-family: v
 
 /* ---------- actions ---------- */
 .tp-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 52px; padding: 0 26px; border: 0; border-radius: var(--radius-none); background: var(--button); color: var(--on-button); font-family: var(--font-sans); font-weight: 700; font-size: 17px; line-height: 1.2; text-decoration: none; box-shadow: var(--shadow-btn); cursor: pointer; }
-.tp-slip .tp-btn { background: var(--ink); color: var(--on-ink); }
+.tp-slip .tp-btn { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+.tp-slip .tp-btn:hover { transform: none; opacity: 0.88; }
+.tp-slip .tp-btn:active { transform: none; opacity: 0.95; }
 .tp-btn.tp-btn-paper { min-height: 44px; padding: 0 18px; background: var(--paper); color: var(--ink); font-size: 15px; box-shadow: var(--shadow-btn-sm); }
 .tp-btn:hover { transform: translate(-2px, -2px); }
 .tp-btn:active { transform: translate(6px, 6px); box-shadow: none; }
 .tp-btn-paper:active { transform: translate(4px, 4px); box-shadow: none; }
-.tp-btn:focus-visible, .tp-btn.is-focus { outline: none; box-shadow: var(--focus-ring), var(--shadow-btn); }
-.tp-btn-paper:focus-visible, .tp-btn-paper.is-focus { box-shadow: var(--focus-ring), var(--shadow-btn-sm); }
+.tp-btn:disabled, .tp-btn[disabled] { opacity: 0.5; cursor: not-allowed; pointer-events: none; transform: none; box-shadow: none; }
+.tp-btn:focus-visible, .tp-btn.is-focus { outline: none; box-shadow: var(--focus-ring); }
+.tp-btn-paper:focus-visible, .tp-btn-paper.is-focus { box-shadow: var(--focus-ring); }
 .tp-link { color: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: var(--line-rule); text-underline-offset: 6px; }
 .tp-link:hover { color: var(--accent-on-desk); }
 .tp-slip .tp-link:hover { color: var(--accent); }
 .tp-link:focus-visible, .tp-link.is-focus { outline: none; box-shadow: var(--focus-ring); }
 
 /* ---------- inputs & forms ---------- */
-.tp-input { box-sizing: border-box; width: 100%; min-height: 48px; padding: 10px 14px; border: var(--line-rule) solid var(--ink); border-radius: var(--radius-none); background: var(--paper); color: var(--ink); font-family: var(--font-mono); font-size: 15px; line-height: 1.5; box-shadow: 3px 3px 0 var(--ink); }
+.tp-input { box-sizing: border-box; width: 100%; min-height: 48px; padding: 10px 14px; border: var(--line-rule) solid var(--ink); border-radius: var(--radius-none); background: var(--paper); color: var(--ink); font-family: var(--font-mono); font-size: 15px; line-height: 1.5; box-shadow: none; }
 .tp-input:focus { outline: none; box-shadow: var(--focus-ring); border-color: var(--accent); }
 .tp-input::placeholder { color: var(--ink-faded); font-family: var(--font-sans); font-size: 14px; }
 .tp-input:disabled { background: var(--paper-shade); color: var(--ink-faded); cursor: not-allowed; }

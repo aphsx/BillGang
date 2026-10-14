@@ -128,7 +128,7 @@ export default function LoginPage() {
             <div>
               <label
                 htmlFor="email"
-                className="label block"
+                className="label block tp-faded"
                 style={{ fontSize: "12px", marginBottom: "6px" }}
               >
                 อีเมล (EMAIL)
@@ -136,20 +136,19 @@ export default function LoginPage() {
               <input
                 id="email"
                 type="email"
-                required
+                disabled
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
                 autoComplete="email"
                 className="tp-input"
-                disabled={submitting}
               />
             </div>
 
             <div>
               <label
                 htmlFor="password"
-                className="label block"
+                className="label block tp-faded"
                 style={{ fontSize: "12px", marginBottom: "6px" }}
               >
                 รหัสผ่าน (PASSWORD)
@@ -157,21 +156,19 @@ export default function LoginPage() {
               <input
                 id="password"
                 type="password"
-                required
-                minLength={8}
+                disabled
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 autoComplete="current-password"
                 className="tp-input"
-                disabled={submitting}
               />
             </div>
 
             <div style={{ marginTop: "8px" }}>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled
                 className="tp-btn"
                 style={{
                   width: "100%",
@@ -180,7 +177,7 @@ export default function LoginPage() {
                   fontSize: "16px",
                 }}
               >
-                {submitting ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}
+                เข้าสู่ระบบ
               </button>
             </div>
           </form>
