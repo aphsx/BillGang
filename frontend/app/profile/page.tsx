@@ -44,93 +44,72 @@ function ProfileContent() {
 
   return (
     <div className="tp-desk min-h-screen">
-      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-10 pt-4">
-        <header className="mb-5 flex items-center justify-between gap-3">
-          <Link href="/" className="tp-link text-sm">
+      <header className="tp-printer w-full">
+        <div
+          className="tp-printer-in mx-auto w-full max-w-md"
+          style={{ padding: "12px 16px 14px" }}
+        >
+          <Link
+            href="/"
+            className="tp-brand"
+            style={{
+              color: "var(--on-slot)",
+              fontFamily: "var(--font-mono)",
+              fontSize: "14px",
+              textDecoration: "none",
+            }}
+          >
             ← {t("common.back")}
           </Link>
-          <span className="logo-word" style={{ fontSize: "18px" }}>
-            {t("profile.title")}
-          </span>
-          <button
-            type="button"
-            onClick={() => setLocale(locale === "th" ? "en" : "th")}
-            className="tp-link cursor-pointer text-xs"
-          >
-            {locale === "th" ? "EN" : "ไทย"}
-          </button>
-        </header>
+          <nav className="tp-nav" style={{ gap: "8px" }}>
+            <button
+              type="button"
+              onClick={() => setLocale(locale === "th" ? "en" : "th")}
+              className="tp-btn tp-btn-paper"
+              style={{
+                minHeight: "32px",
+                padding: "0 10px",
+                fontSize: "12px",
+                boxShadow: "none",
+              }}
+            >
+              {locale === "th" ? "EN" : "ไทย"}
+            </button>
+          </nav>
+        </div>
+        <div className="tp-slot-gap" aria-hidden="true" />
+      </header>
 
+      <div className="mx-auto flex w-full max-w-md flex-col items-center px-4 py-6 pb-10">
         <section
-          className="tp-slip tp-tear-bot"
+          className="tp-slip tp-tear-top tp-tear-bot tp-receipt w-full"
           style={{
-            padding: "24px 20px",
+            padding: "28px 22px 22px",
             filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
           }}
         >
-          <div className="tp-center mb-5">
+          <div className="receipt-title tp-center" style={{ fontSize: "18px" }}>
+            {t("profile.title").toUpperCase()}
+          </div>
+          <div className="tp-center tp-faded" style={{ fontSize: "12px", marginTop: "2px" }}>
+            {t("profile.yourProfile")}
+          </div>
+
+          <hr className="tp-dash" style={{ margin: "14px 0 16px" }} />
+
+          <div className="tp-center mb-4">
             <div className="flex justify-center">
               <Avatar size="large" user={user || undefined} />
             </div>
-            <h1
-              className="font-bold"
-              style={{ fontSize: "18px", margin: "12px 0 4px" }}
+            <p
+              className="tp-soft mt-3 truncate"
+              style={{ fontSize: "13px", margin: "12px 0 0" }}
             >
-              {t("profile.yourProfile")}
-            </h1>
-            <p className="tp-faded" style={{ fontSize: "13px", margin: 0 }}>
               {user?.email}
             </p>
           </div>
 
           <hr className="tp-dash" style={{ margin: "0 0 16px" }} />
-
-          <div className="mb-4">
-            <div
-              className="label tp-faded mb-2"
-              style={{ fontSize: "12px" }}
-            >
-              {t("profile.language")}
-            </div>
-            <div
-              className="grid grid-cols-2 gap-0 border-2 border-[var(--ink)]"
-              role="group"
-              aria-label={t("profile.language")}
-            >
-              <button
-                type="button"
-                className="cursor-pointer"
-                style={{
-                  minHeight: "40px",
-                  border: 0,
-                  background: locale === "th" ? "var(--ink)" : "var(--paper)",
-                  color: locale === "th" ? "var(--paper)" : "var(--ink-faded)",
-                  fontWeight: 700,
-                  fontSize: "14px",
-                  fontFamily: "var(--font-sans)",
-                }}
-                onClick={() => setLocale("th")}
-              >
-                ไทย
-              </button>
-              <button
-                type="button"
-                className="cursor-pointer"
-                style={{
-                  minHeight: "40px",
-                  border: 0,
-                  background: locale === "en" ? "var(--ink)" : "var(--paper)",
-                  color: locale === "en" ? "var(--paper)" : "var(--ink-faded)",
-                  fontWeight: 700,
-                  fontSize: "14px",
-                  fontFamily: "var(--font-sans)",
-                }}
-                onClick={() => setLocale("en")}
-              >
-                EN
-              </button>
-            </div>
-          </div>
 
           <form onSubmit={submit} className="flex flex-col gap-4">
             {error && (

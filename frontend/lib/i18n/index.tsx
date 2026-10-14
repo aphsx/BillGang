@@ -20,23 +20,18 @@ const I18nContext = createContext<I18nContextType | null>(null);
 const STORAGE_KEY = "billgang_locale";
 
 function getInitialLocale(): Locale {
-  if (typeof window === "undefined") return "en";
+  if (typeof window === "undefined") return "th";
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved === "th" || saved === "en") return saved;
-
-    const navLang = (navigator.languages && navigator.languages[0]) || navigator.language || "";
-    if (navLang.toLowerCase().startsWith("th")) {
-      return "th";
-    }
   } catch {
     // Ignore storage / navigator errors
   }
-  return "en";
+  return "th";
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("en");
+  const [locale, setLocaleState] = useState<Locale>("th");
 
   useEffect(() => {
     const initial = getInitialLocale();

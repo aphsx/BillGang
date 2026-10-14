@@ -183,7 +183,11 @@ function Dashboard() {
             {visible.map((bill) => {
               const menuOpen = menuOpenId === bill.id;
               return (
-                <li key={bill.id} className="relative w-full">
+                <li
+                  key={bill.id}
+                  className="relative w-full"
+                  style={{ zIndex: menuOpen ? 50 : 1 }}
+                >
                   <article
                     className="tp-slip tp-tear-bot w-full"
                     style={{
@@ -252,7 +256,7 @@ function Dashboard() {
 
                         {menuOpen && (
                           <div
-                            className="absolute right-0 top-10 z-20 grid min-w-32 border-2 border-[var(--ink)] bg-[var(--paper)] p-1"
+                            className="absolute right-0 top-10 z-50 grid min-w-36 border-2 border-[var(--ink)] bg-[var(--paper)] p-1"
                             style={{ boxShadow: "4px 4px 0 var(--ink)" }}
                           >
                             <Link
