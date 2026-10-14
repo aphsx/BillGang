@@ -169,12 +169,16 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled
-                className="tp-btn"
+                className="tp-btn tp-btn-paper"
                 style={{
                   width: "100%",
                   justifyContent: "center",
                   minHeight: "48px",
-                  fontSize: "16px",
+                  fontSize: "15px",
+                  border: "2px solid var(--ink)",
+                  background: "var(--paper)",
+                  color: "var(--ink)",
+                  boxShadow: "none",
                 }}
               >
                 เข้าสู่ระบบ
