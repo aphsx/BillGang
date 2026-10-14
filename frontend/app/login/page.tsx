@@ -66,8 +66,10 @@ export default function LoginPage() {
   );
 
   return (
-    <div className="tp-desk min-h-screen flex flex-col justify-between items-center p-4 sm:p-8">
-      <header className="w-full max-w-[400px] flex justify-between items-center py-2">
+    <div className="tp-desk relative min-h-[100dvh]">
+      <header
+        className="absolute left-1/2 top-0 z-10 flex w-full max-w-[400px] -translate-x-1/2 items-center justify-between px-4 py-4 sm:px-0 sm:py-6"
+      >
         <Link
           href="/"
           className="logo-word text-inherit hover:opacity-80 transition-opacity"
@@ -107,8 +109,8 @@ export default function LoginPage() {
         </div>
       </header>
 
-      {/* Main Clean Thermal Receipt */}
-      <main className="my-auto w-full max-w-[400px]">
+      <main className="flex min-h-[100dvh] w-full items-center justify-center px-4 py-20">
+        <div className="w-full max-w-[400px]">
         <div
           className="tp-slip tp-tear-top tp-tear-bot tp-receipt"
           style={{
@@ -119,9 +121,6 @@ export default function LoginPage() {
           {/* Header */}
           <div className="receipt-title tp-center" style={{ fontSize: "20px" }}>
             SIGN IN
-          </div>
-          <div className="tp-center tp-faded" style={{ fontSize: "13px", marginTop: "2px" }}>
-            เข้าสู่ระบบเพื่อจัดการบิล
           </div>
 
           <hr className="tp-dash" style={{ margin: "14px 0 16px" }} />
@@ -145,7 +144,7 @@ export default function LoginPage() {
                 className="label block tp-faded"
                 style={{ fontSize: "12px", marginBottom: "6px" }}
               >
-                อีเมล (EMAIL)
+                {t("auth.email")}
               </label>
               <input
                 id="email"
@@ -156,6 +155,12 @@ export default function LoginPage() {
                 placeholder="name@example.com"
                 autoComplete="email"
                 className="tp-input"
+                style={{
+                  background: "var(--paper)",
+                  border: "2px solid var(--ink)",
+                  color: "var(--ink)",
+                  opacity: 0.5,
+                }}
               />
             </div>
 
@@ -165,7 +170,7 @@ export default function LoginPage() {
                 className="label block tp-faded"
                 style={{ fontSize: "12px", marginBottom: "6px" }}
               >
-                รหัสผ่าน (PASSWORD)
+                {t("auth.password")}
               </label>
               <input
                 id="password"
@@ -176,6 +181,12 @@ export default function LoginPage() {
                 placeholder="••••••••"
                 autoComplete="current-password"
                 className="tp-input"
+                style={{
+                  background: "var(--paper)",
+                  border: "2px solid var(--ink)",
+                  color: "var(--ink)",
+                  opacity: 0.5,
+                }}
               />
             </div>
 
@@ -195,21 +206,12 @@ export default function LoginPage() {
                   boxShadow: "none",
                 }}
               >
-                เข้าสู่ระบบ
+                {t("auth.signIn")}
               </button>
             </div>
           </form>
 
-          {/* Divider */}
-          <div style={{ margin: "16px 0 14px" }}>
-            <hr className="tp-dash" />
-            <div
-              className="tp-center tp-faded"
-              style={{ fontSize: "12px", marginTop: "4px" }}
-            >
-              หรือเข้าสู่ระบบด้วย
-            </div>
-          </div>
+          <hr className="tp-dash" style={{ margin: "16px 0 14px" }} />
 
           {/* Google Sign In */}
           {googleSubmitting && (
@@ -228,14 +230,6 @@ export default function LoginPage() {
           </div>
 
           <hr className="tp-dash" style={{ margin: "20px 0 14px" }} />
-
-          {/* Register Link */}
-          <div className="tp-center" style={{ fontSize: "14px" }}>
-            <span className="tp-soft">ยังไม่มีบัญชี?</span>{" "}
-            <Link href="/register" className="tp-link tp-accent">
-              <b>สมัครสมาชิก</b>
-            </Link>
-          </div>
 
           {/* Barcode */}
           <div className="flex justify-center mt-4 mb-2">
@@ -257,10 +251,10 @@ export default function LoginPage() {
             THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ
           </div>
         </div>
+        </div>
       </main>
 
-      {/* Subtle Bottom Footer */}
-      <footer className="w-full max-w-[400px] text-center py-4 text-xs tp-faded">
+      <footer className="absolute bottom-0 left-1/2 w-full max-w-[400px] -translate-x-1/2 px-4 py-4 text-center text-xs tp-faded sm:px-0">
         BILLGANG © 2026 · THERMAL PRINT EDITION
       </footer>
     </div>
