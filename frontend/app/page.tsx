@@ -2,10 +2,33 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CalendarDays, MoreVertical, Receipt, Users } from "lucide-react";
 import { Protected, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type { Bill } from "@/lib/types";
+
+function BillThumbnail({ imageUrl }: { imageUrl?: string | null }) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  return (
+    <div
+      className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden"
+      style={{ background: "var(--paper-shade)", color: "var(--accent)" }}
+    >
+      {imageUrl && !imageFailed ? (
+        <img
+          className="h-full w-full object-cover"
+          src={imageUrl}
+          alt=""
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <Receipt size={22} />
+      )}
+    </div>
+  );
+}
 
 function Dashboard() {
   const { user } = useAuth();
@@ -80,25 +103,37 @@ function Dashboard() {
           </div>
         </header>
 
-        <div className="mb-4 flex border-b-2 border-dashed border-[var(--rule)]">
+        <div className="mb-6 grid grid-cols-2 gap-3">
           <button
             type="button"
-            className={`flex-1 pb-2.5 text-sm font-bold transition-colors ${
-              tab === "active"
-                ? "border-b-2 border-[var(--accent)] text-[var(--accent)]"
-                : "text-[var(--on-desk-faded)]"
+            className={`tp-slip tp-tear-bot w-full cursor-pointer text-center ${
+              tab === "active" ? "" : "opacity-55"
             }`}
+            style={{
+              padding: "12px 10px",
+              fontWeight: 700,
+              fontSize: "14px",
+              lineHeight: 1.2,
+              color: tab === "active" ? "var(--accent)" : "var(--ink-faded)",
+              filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+            }}
             onClick={() => setTab("active")}
           >
             {t("home.active")}
           </button>
           <button
             type="button"
-            className={`flex-1 pb-2.5 text-sm font-bold transition-colors ${
-              tab === "settled"
-                ? "border-b-2 border-[var(--accent)] text-[var(--accent)]"
-                : "text-[var(--on-desk-faded)]"
+            className={`tp-slip tp-tear-bot w-full cursor-pointer text-center ${
+              tab === "settled" ? "" : "opacity-55"
             }`}
+            style={{
+              padding: "12px 10px",
+              fontWeight: 700,
+              fontSize: "14px",
+              lineHeight: 1.2,
+              color: tab === "settled" ? "var(--accent)" : "var(--ink-faded)",
+              filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+            }}
             onClick={() => setTab("settled")}
           >
             {t("home.settled")}
@@ -128,85 +163,107 @@ function Dashboard() {
             </p>
           </div>
         ) : (
-          <ul className="grid gap-3">
+          <ul className="m-0 grid list-none gap-5 p-0">
             {visible.map((bill) => {
               const menuOpen = menuOpenId === bill.id;
               return (
-                <li key={bill.id} className="relative">
+                <li key={bill.id} className="relative w-full">
                   <article
-                    className="tp-slip tp-tear-bot"
-                    style={{ padding: "14px 16px" }}
+                    className="tp-slip tp-tear-bot w-full"
+                    style={{
+                      padding: "12px 14px",
+                      filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+                    }}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex min-h-12 items-center gap-3">
                       <Link
                         href={`/bills/${bill.id}/summary`}
-                        className="min-w-0 flex-1 text-inherit"
+                        className="flex min-w-0 flex-1 items-center gap-3 text-inherit no-underline"
                       >
-                        <h2
-                          className="truncate font-bold"
-                          style={{ fontSize: "16px", margin: 0, lineHeight: 1.3 }}
-                        >
-                          {bill.name}
-                        </h2>
-                        <p
-                          className="tp-soft mt-1"
-                          style={{ fontSize: "12px", margin: 0 }}
-                        >
-                          {formatMembers(bill.member_count || 1)}
-                          {" · "}
-                          {formatDate(bill.date)}
-                          {bill.receipt_total != null && (
-                            <>
-                              {" · "}
-                              <span className="tp-num text-[var(--ink)]">
-                                ฿{Number(bill.receipt_total).toLocaleString()}
-                              </span>
-                            </>
-                          )}
-                        </p>
+                        <BillThumbnail imageUrl={bill.receipt_image_url} />
+                        <div className="min-w-0 flex-1 overflow-hidden">
+                          <h2
+                            className="truncate font-bold"
+                            style={{
+                              fontSize: "15px",
+                              margin: "0 0 2px",
+                              lineHeight: 1.25,
+                            }}
+                          >
+                            {bill.name}
+                          </h2>
+                          <div
+                            className="flex flex-nowrap items-center gap-x-3 overflow-hidden tp-soft"
+                            style={{ fontSize: "12px", whiteSpace: "nowrap" }}
+                          >
+                            <span className="inline-flex shrink-0 items-center gap-1">
+                              <Users size={13} />
+                              {formatMembers(bill.member_count || 1)}
+                            </span>
+                            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                              <CalendarDays size={13} className="shrink-0" />
+                              {formatDate(bill.date)}
+                            </span>
+                          </div>
+                        </div>
                       </Link>
 
-                      <button
-                        type="button"
-                        className="tp-link shrink-0 cursor-pointer"
-                        style={{ fontSize: "13px", padding: "2px 4px" }}
-                        aria-label={t("summary.billActions")}
-                        onClick={() =>
-                          setMenuOpenId(menuOpen ? null : bill.id)
-                        }
-                      >
-                        ···
-                      </button>
-                    </div>
-
-                    {menuOpen && (
-                      <div
-                        className="absolute right-3 top-12 z-20 grid min-w-36 border-2 border-[var(--ink)] bg-[var(--paper)]"
-                        style={{ boxShadow: "4px 4px 0 var(--ink)" }}
-                      >
-                        <Link
-                          className="px-3 py-2 text-left text-sm hover:bg-[var(--paper-shade)]"
-                          href={`/bills/${bill.id}/items`}
-                          onClick={() => setMenuOpenId(null)}
-                        >
-                          {t("home.editBill")}
-                        </Link>
-                        <Link
-                          className="px-3 py-2 text-left text-sm hover:bg-[var(--paper-shade)]"
-                          href={`/bills/${bill.id}/invite`}
-                          onClick={() => setMenuOpenId(null)}
-                        >
-                          {t("summary.inviteFriends")}
-                        </Link>
+                      <div className="relative flex shrink-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{
+                            background:
+                              bill.status === "settled"
+                                ? "var(--rule)"
+                                : "#3fa66b",
+                          }}
+                          title={
+                            bill.status === "settled"
+                              ? t("home.settled")
+                              : t("home.active")
+                          }
+                        />
                         <button
                           type="button"
-                          className="px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
-                          onClick={() => void removeBill(bill.id)}
+                          className="grid h-8 w-8 shrink-0 place-items-center cursor-pointer border-2 border-[var(--ink)] bg-[var(--paper)] text-[var(--ink-faded)]"
+                          aria-label={t("summary.billActions")}
+                          onClick={() =>
+                            setMenuOpenId(menuOpen ? null : bill.id)
+                          }
                         >
-                          {t("home.deleteBill")}
+                          <MoreVertical size={18} />
                         </button>
+
+                        {menuOpen && (
+                          <div
+                            className="absolute right-0 top-10 z-20 grid min-w-32 border-2 border-[var(--ink)] bg-[var(--paper)] p-1"
+                            style={{ boxShadow: "4px 4px 0 var(--ink)" }}
+                          >
+                            <Link
+                              className="px-3 py-2 text-left text-sm hover:bg-[var(--paper-shade)]"
+                              href={`/bills/${bill.id}/items`}
+                              onClick={() => setMenuOpenId(null)}
+                            >
+                              {t("home.editBill")}
+                            </Link>
+                            <Link
+                              className="px-3 py-2 text-left text-sm hover:bg-[var(--paper-shade)]"
+                              href={`/bills/${bill.id}/invite`}
+                              onClick={() => setMenuOpenId(null)}
+                            >
+                              {t("summary.inviteFriends")}
+                            </Link>
+                            <button
+                              type="button"
+                              className="px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                              onClick={() => void removeBill(bill.id)}
+                            >
+                              {t("home.deleteBill")}
+                            </button>
+                          </div>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </article>
                 </li>
               );
