@@ -58,12 +58,28 @@ export default function LoginPage() {
         setError(
           err instanceof Error ? err.message : t("auth.googleSignInFailed"),
         );
-      } finally {
         setGoogleSubmitting(false);
       }
     },
     [signInWithGoogle, t],
   );
+
+  const showWaitScreen = googleSubmitting || (!loading && !!user);
+
+  if (showWaitScreen) {
+    return (
+      <div className="tp-desk flex min-h-[100dvh] flex-col items-center justify-center gap-5 px-4">
+        <div
+          className="tp-sprite tp-clip-scanning-items"
+          role="img"
+          aria-label={t("auth.pleaseWait")}
+        />
+        <p className="label tp-faded tp-wait-text" style={{ fontSize: "15px", margin: 0 }}>
+          {t("auth.pleaseWait")}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="tp-desk relative min-h-[100dvh]">
@@ -213,15 +229,6 @@ export default function LoginPage() {
 
           <hr className="tp-dash" style={{ margin: "16px 0 14px" }} />
 
-          {/* Google Sign In */}
-          {googleSubmitting && (
-            <p
-              className="tp-center tp-faded"
-              style={{ fontSize: "13px", margin: "4px 0" }}
-            >
-              กำลังเข้าสู่ระบบผ่าน Google...
-            </p>
-          )}
           <div className="w-full flex justify-center">
             <GoogleSignIn
               onCredential={handleGoogleCredential}

@@ -195,6 +195,8 @@ body { margin: 0; background: var(--desk); color: var(--on-desk); font-family: v
 .tp-slot-gap { height: var(--line-slot); max-width: 1200px; margin: 0 auto; background: var(--slot-gap); }
 .tp-led { display: inline-block; width: 12px; height: 12px; background: var(--accent); animation: tp-led var(--led-ms) steps(2, jump-none) infinite; }
 @keyframes tp-led { from { background: var(--accent); } to { background: var(--accent-bright); } }
+.tp-wait-text { letter-spacing: 0.14em; animation: tp-wait-pulse 1.4s ease-in-out infinite; }
+@keyframes tp-wait-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 
 /* ---------- mascot clips: 96x96 frames in one strip, stepped at frame-ms ---------- */
 .tp-sprite { --s: var(--pixel-2x); width: calc(96px * var(--s)); height: calc(96px * var(--s)); background-repeat: no-repeat; background-size: auto 100%; image-rendering: pixelated; flex: none; }

@@ -33,6 +33,7 @@ export const en: TranslationDictionary = {
     signingIn: "Signing in...",
     signInWithGoogle: "Sign in with Google",
     signingInWithGoogle: "Signing in with Google...",
+    pleaseWait: "Just a moment...",
     newToBillGang: "New to BillGang?",
     createAccount: "Create an account",
     creatingAccount: "Creating account...",

@@ -33,6 +33,7 @@ export const th: TranslationDictionary = {
     signingIn: "กำลังเข้าสู่ระบบ...",
     signInWithGoogle: "เข้าสู่ระบบด้วย Google",
     signingInWithGoogle: "กำลังเข้าสู่ระบบด้วย Google...",
+    pleaseWait: "รอสักครู่...",
     newToBillGang: "ยังไม่มีบัญชี BillGang?",
     createAccount: "สร้างบัญชีใหม่",
     creatingAccount: "กำลังสร้างบัญชี...",

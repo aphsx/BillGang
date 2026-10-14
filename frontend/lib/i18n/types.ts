@@ -33,6 +33,7 @@ export interface TranslationDictionary {
     signingIn: string;
     signInWithGoogle: string;
     signingInWithGoogle: string;
+    pleaseWait: string;
     newToBillGang: string;
     createAccount: string;
     creatingAccount: string;
