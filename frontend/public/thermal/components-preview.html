@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="th" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Billgang Thermal Print — All Components Preview</title>
+  <link rel="stylesheet" href="/thermal/bundle.css">
+  <style>
+    .demo-container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 32px 20px 120px;
+      display: flex;
+      flex-direction: column;
+      gap: 56px;
+    }
+    .demo-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 2px dashed var(--rule);
+    }
+    .theme-toggle-btn {
+      padding: 10px 20px;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 var(--ink);
+      transition: none;
+    }
+    .theme-toggle-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+    .demo-section {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .demo-section-title {
+      font-family: var(--font-display);
+      font-size: 22px;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      border-bottom: 1px dotted var(--rule);
+      padding-bottom: 8px;
+    }
+    .demo-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 32px;
+    }
+  </style>
+</head>
+<body class="tp-desk">
+  <div class="demo-container">
+    <!-- HEADER -->
+    <div class="demo-header">
+      <div>
+        <div class="receipt-title">BILLGANG THERMAL PRINT</div>
+        <div class="meta tp-faded">DESIGN SYSTEM COMPONENT LIBRARY · LIVE PREVIEW</div>
+      </div>
+      <button class="theme-toggle-btn" onclick="toggleTheme()">
+        THEME: <span id="theme-label">PAPER</span> (CLICK TO TOGGLE)
+      </button>
+    </div>
+
+    <!-- 01. COVER -->
+    <div class="demo-section">
+      <div class="demo-section-title">01. COVER</div>
+      <div class="tp-slip" style="padding: 0; overflow: hidden; max-width: 960px;">
+        <div style="position: relative; width: 100%; height: 288px; background: var(--desk); overflow: hidden;">
+          <div style="position: absolute; top: 0; left: 0; width: 960px; height: 104px;" aria-hidden="true">
+            <svg viewBox="0 0 960 104" width="960" height="104" style="display: block;">
+              <rect fill="var(--slot)" x="0" y="0" width="960" height="40"/>
+              <rect fill="var(--slot-edge)" x="0" y="34" width="960" height="6"/>
+              <rect fill="var(--accent-bright)" x="912" y="14" width="12" height="12"/>
+              <rect fill="var(--slot-gap)" x="24" y="40" width="912" height="6"/>
+              <rect fill="var(--paper)" x="288" y="46" width="160" height="16"/>
+              <rect fill="var(--paper)" x="528" y="46" width="320" height="48"/>
+              <rect fill="var(--ink)" x="544" y="62" width="288" height="16"/>
+              <g fill="var(--paper)">
+                <rect x="288" y="62" width="8" height="8"/><rect x="304" y="62" width="8" height="8"/><rect x="320" y="62" width="8" height="8"/><rect x="336" y="62" width="8" height="8"/><rect x="352" y="62" width="8" height="8"/><rect x="368" y="62" width="8" height="8"/><rect x="384" y="62" width="8" height="8"/><rect x="400" y="62" width="8" height="8"/><rect x="416" y="62" width="8" height="8"/><rect x="432" y="62" width="8" height="8"/>
+                <rect x="528" y="94" width="8" height="8"/><rect x="544" y="94" width="8" height="8"/><rect x="560" y="94" width="8" height="8"/><rect x="576" y="94" width="8" height="8"/><rect x="592" y="94" width="8" height="8"/><rect x="608" y="94" width="8" height="8"/><rect x="624" y="94" width="8" height="8"/><rect x="640" y="94" width="8" height="8"/><rect x="656" y="94" width="8" height="8"/><rect x="672" y="94" width="8" height="8"/><rect x="688" y="94" width="8" height="8"/><rect x="704" y="94" width="8" height="8"/><rect x="720" y="94" width="8" height="8"/><rect x="736" y="94" width="8" height="8"/><rect x="752" y="94" width="8" height="8"/><rect x="768" y="94" width="8" height="8"/><rect x="784" y="94" width="8" height="8"/><rect x="800" y="94" width="8" height="8"/><rect x="816" y="94" width="8" height="8"/><rect x="832" y="94" width="8" height="8"/>
+              </g>
+              <rect fill="var(--accent)" x="784" y="70" width="96" height="32"/>
+            </svg>
+          </div>
+          <div style="position: absolute; left: var(--space-6); right: var(--space-6); bottom: var(--space-6);">
+            <h1 class="name" style="margin: 0; font-family: var(--font-display); font-size: clamp(36px, 6vw, 64px); line-height: 0.95; color: var(--on-desk);">Billgang Thermal Print</h1>
+            <p class="tag" style="margin: var(--space-3) 0 0 2px; font-family: var(--font-sans); font-size: 14px; color: var(--on-desk-soft);">Every surface is a receipt on the table.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 02. BUTTONS -->
+    <div class="demo-section">
+      <div class="demo-section-title">02. BUTTON</div>
+      <div class="tp-slip tp-flow" style="gap: var(--space-6); max-width: 860px;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px">
+          <a class="tp-btn" href="#">ดาวน์โหลดแอป</a>
+          <a class="tp-btn is-focus" href="#">โฟกัสจากคีย์บอร์ด</a>
+          <a class="tp-link" href="#">ดูวิธีใช้</a>
+        </div>
+        <div class="tp-printer" style="max-width: 520px">
+          <div class="tp-printer-in" style="justify-content: flex-start">
+            <a class="tp-btn tp-btn-paper" href="#">ดาวน์โหลดแอป</a>
+            <a class="tp-btn tp-btn-paper is-focus" href="#">โฟกัส</a>
+          </div>
+        </div>
+        <div class="tp-slip tp-slip-sm" style="max-width: 520px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; background: var(--paper-shade)">
+          <button class="tp-btn" type="button">กดจ่าย ฿270</button>
+          <a class="tp-link" href="#">ดูรายการของฉัน</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 03. COUPON -->
+    <div class="demo-section">
+      <div class="demo-section-title">03. COUPON</div>
+      <section class="tp-slip tp-coupon" aria-labelledby="cp-title" style="max-width: 860px">
+        <div class="tp-cutline" aria-hidden="true">
+          <img class="tp-px" src="/_blob/eed06bd87a602151d7af7ea9a2192c38" alt="" width="32" height="20" style="width: 32px; height: 20px">
+          <span class="tp-cut"></span>
+          <span>ตัดเก็บไว้</span>
+        </div>
+        <div class="tp-coupon-body">
+          <div class="tp-sprite tp-s3 tp-clip-idle-groove" role="img" aria-label="เพนกวินเต้นฉลอง"></div>
+          <div class="tp-flow" style="flex: 1 1 340px; min-width: 0">
+            <div class="receipt-title tp-accent">COUPON · 100% FAIR</div>
+            <h2 id="cp-title" class="h2">เลิกหารเท่า<br>เริ่มหารแฟร์</h2>
+            <p class="body tp-soft">ใช้ได้กับทุกมื้อของแก๊งคุณ ชวนเพื่อนมาลองหารบิลมื้อต่อไปด้วย Billgang</p>
+            <div style="display: flex; flex-wrap: wrap; gap: 20px 24px; padding: 6px 0">
+              <a class="tp-btn" href="#">ดาวน์โหลดบน iOS</a>
+              <a class="tp-btn" href="#">ดาวน์โหลดบน Android</a>
+            </div>
+            <img class="tp-px" src="/_blob/5f05751c62c38089cf13c92d6e33257d" alt="" width="216" height="48" style="width: 216px; height: 48px">
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 04 & 05: LINEITEM & PAYSLIP IN A ROW -->
+    <div class="demo-section">
+      <div class="demo-section-title">04. LINEITEM (RECEIPT) & 05. PAYSLIP (SCAN TO PAY)</div>
+      <div class="demo-row">
+        <!-- LINEITEM SLIP -->
+        <div class="tp-slip tp-tear-bot tp-receipt" style="width: 400px; max-width: 100%; padding: var(--space-6) 28px 22px">
+          <div class="logo-word tp-center">BILLGANG</div>
+          <div class="tp-center tp-faded" style="font-size: 13px">หมูกระทะวันศุกร์ · โต๊ะ 04 · 4 คน</div>
+          <hr class="tp-dash">
+          <div class="tp-line"><span>หมูสามชั้น x2</span><span>240</span></div>
+          <div class="tp-sub">คุณ, ต้น</div>
+          <div class="tp-line"><span>ชุดทะเลรวม</span><span>420</span></div>
+          <div class="tp-sub">มิ้นท์, ต้น, แพร</div>
+          <div class="tp-line"><span>เนื้อสไลซ์</span><span>300</span></div>
+          <div class="tp-line"><span>ข้าวผัดกุ้ง</span><span>120</span></div>
+          <div class="tp-line"><span>น้ำเปล่า + น้ำแข็ง</span><span>120</span></div>
+          <hr class="tp-dash">
+          <div class="tp-line total"><span>TOTAL</span><span>฿1,200</span></div>
+          <div class="tp-band">แยกตามที่กินจริง</div>
+          <div class="tp-line"><span>คุณ</span><span class="tp-lead"></span><b>270</b></div>
+          <div class="tp-line"><span>มิ้นท์</span><span class="tp-lead"></span><b>170</b></div>
+          <div class="tp-line"><span>ต้น (เจ้าของบิล)</span><span class="tp-lead"></span><b>440</b></div>
+          <div class="tp-line"><span>แพร</span><span class="tp-lead"></span><b>320</b></div>
+          <hr class="tp-dash">
+          <img class="tp-px" src="/_blob/5f05751c62c38089cf13c92d6e33257d" alt="" width="216" height="48" style="width: 216px; height: 48px; margin: 0 auto">
+          <div class="tp-center tp-faded" style="font-size: 12px; letter-spacing: 0.1em; margin-top: 8px">THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ</div>
+        </div>
+
+        <!-- PAYSLIP -->
+        <div class="tp-slip tp-tear-top tp-tear-bot tp-receipt" style="width: 340px; max-width: 100%; margin-top: 8px; padding: 26px 28px 22px; align-items: center; gap: var(--space-3)">
+          <div class="receipt-title">SCAN TO PAY</div>
+          <div class="tp-person" style="align-self: stretch; font-size: 14px; gap: 10px">
+            <img class="tp-head" src="/_blob/86b9bc0349b7a67f44db64a40b39c38b" alt="" width="32" height="32">
+            <span class="tp-name">จ่ายให้ <b>ต้น</b></span>
+            <span class="tp-faded" style="font-size: 12px">หมูกระทะวันศุกร์</span>
+          </div>
+          <hr class="tp-dash" style="align-self: stretch">
+          <div class="amount-xl tp-num">฿270.00</div>
+          <img class="tp-px" src="/_blob/5500ee8db960fbe53f507706bfc5dcbb" alt="ภาพตัวอย่าง QR PromptPay" width="198" height="198" style="width: 198px; height: 198px">
+          <span class="tp-faded" style="font-size: 12px">ภาพตัวอย่าง · สแกนด้วยแอปธนาคาร</span>
+          <hr class="tp-dash" style="align-self: stretch">
+          <img class="tp-px" src="/_blob/5f05751c62c38089cf13c92d6e33257d" alt="" width="144" height="32" style="width: 144px; height: 32px">
+        </div>
+      </div>
+    </div>
+
+    <!-- 06. MASCOT -->
+    <div class="demo-section">
+      <div class="demo-section-title">06. MASCOT (11 CLIPS IN PHOTO SLIPS)</div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 24px 16px; justify-content: start">
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-idle" role="img" aria-label="เพนกวินยืนรอ"></div>
+          <figcaption><span class="tp-faded">idle</span><b>รอคุณอยู่</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-idle-wave" role="img" aria-label="เพนกวินโบกมือ"></div>
+          <figcaption><span class="tp-faded">idle-wave</span><b>ชวนเพื่อน</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-idle-think" role="img" aria-label="เพนกวินกำลังคิด"></div>
+          <figcaption><span class="tp-faded">idle-think</span><b>บิลยังว่าง</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-idle-sleepy" role="img" aria-label="เพนกวินง่วง"></div>
+          <figcaption><span class="tp-faded">idle-sleepy</span><b>แอบงีบ</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-idle-groove" role="img" aria-label="เพนกวินเต้น"></div>
+          <figcaption><span class="tp-faded">idle-groove</span><b>ฉลอง</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-scanning-items" role="img" aria-label="เพนกวินสแกนใบเสร็จ"></div>
+          <figcaption><span class="tp-faded">scanning-items</span><b>อ่านใบเสร็จ</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-adding-up" role="img" aria-label="เพนกวินรวมยอด"></div>
+          <figcaption><span class="tp-faded">adding-up</span><b>รวมยอด</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-calculating" role="img" aria-label="เพนกวินคำนวณ"></div>
+          <figcaption><span class="tp-faded">calculating</span><b>กำลังหาร</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-result-ready" role="img" aria-label="เพนกวินคำนวณเสร็จ"></div>
+          <figcaption><span class="tp-faded">result-ready</span><b>เสร็จแล้ว</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-result-ready-loop" role="img" aria-label="เพนกวินดีใจที่หารเสร็จ"></div>
+          <figcaption><span class="tp-faded">result-ready-loop</span><b>หารเสร็จแล้ว</b></figcaption>
+        </figure>
+        <figure class="tp-slip tp-tear-bot tp-photo">
+          <div class="tp-sprite tp-clip-presenting-result" role="img" aria-label="เพนกวินชูใบเสร็จ"></div>
+          <figcaption><span class="tp-faded">presenting-result</span><b>ยอดของคุณ</b></figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <!-- 07. PERSONROW -->
+    <div class="demo-section">
+      <div class="demo-section-title">07. PERSONROW (OWNER COPY: WHO HAS PAID)</div>
+      <div class="tp-slip tp-tear-top tp-tear-bot tp-flow" style="width: 460px; max-width: 100%; margin-top: 8px; padding: 26px 28px 22px; gap: 10px">
+        <div class="receipt-title" style="font-size: 20px; letter-spacing: 0.16em">OWNER COPY</div>
+        <hr class="tp-dash">
+        <div class="tp-person"><img class="tp-head" src="/_blob/f175a00c5e4c1279a8ae1eaa69b62a4b" alt="" width="32" height="32"><span class="tp-name">มิ้นท์ · 170</span><img class="tp-stamp" src="/_blob/66cc532f2036c1f98d69331df612406c" alt="จ่ายแล้ว" width="68" height="35"></div>
+        <div class="tp-person"><img class="tp-head" src="/_blob/a1eb87b83e354904e6d06ed5a6e32cbe" alt="" width="32" height="32"><span class="tp-name">คุณ · 270</span><img class="tp-stamp" src="/_blob/66cc532f2036c1f98d69331df612406c" alt="จ่ายแล้ว" width="68" height="35"></div>
+        <div class="tp-person"><img class="tp-head" src="/_blob/b06dcca5c9914a19ae014e664aec9dd4" alt="" width="32" height="32"><span class="tp-name">แพร · 320</span><img class="tp-stamp" src="/_blob/8f408d699ceaf5f7f62d3e5311f9b718" alt="รอจ่าย" width="110" height="37"></div>
+        <div class="tp-person"><img class="tp-head" src="/_blob/1aa4941b3d81223436b9ac0096af6ef7" alt="" width="32" height="32"><span class="tp-name">โอ๊ต · 0</span><span class="tp-faded" style="font-size: 13px">ยังไม่ติ๊กเมนู</span></div>
+        <hr class="tp-dash">
+        <div class="tp-person" style="font-size: 13px"><img class="tp-head" src="/_blob/86b9bc0349b7a67f44db64a40b39c38b" alt="" width="32" height="32"><span class="tp-name tp-faded">มุมมองของ ต้น (เจ้าของบิล)</span></div>
+      </div>
+    </div>
+
+    <!-- 08. PRINTERBAR -->
+    <div class="demo-section">
+      <div class="demo-section-title">08. PRINTERBAR (TOP NAVIGATION & HERO EXIT SLOT)</div>
+      <div style="width: 100%; border: 1px dashed var(--rule); padding-bottom: 24px; background: var(--desk)">
+        <header class="tp-printer" style="width: 100%">
+          <nav class="tp-printer-in" aria-label="หลัก">
+            <a class="tp-brand" href="#"><img class="tp-px" src="/_blob/e4e78820dafe579cff72c34354bbfd46" alt="Billgang" width="150" height="36" style="width: 150px; height: 36px"></a>
+            <div class="tp-nav">
+              <a href="#">วิธีใช้</a>
+              <a href="#">เจ้าของบิล</a>
+              <a href="#">PromptPay</a>
+              <a href="#">คำถาม</a>
+              <a class="tp-btn tp-btn-paper" href="#">ดาวน์โหลดแอป</a>
+              <span class="tp-led" aria-hidden="true"></span>
+            </div>
+          </nav>
+          <div class="tp-slot-gap" aria-hidden="true"></div>
+        </header>
+        <div style="max-width: 1200px; margin: 0 auto; padding: 0 var(--space-6); display: flex; justify-content: flex-end">
+          <div class="tp-slip tp-tear-bot tp-receipt" style="width: 400px; padding: var(--space-4) 28px 18px">
+            <div class="logo-word tp-center">BILLGANG</div>
+            <div class="tp-center tp-faded" style="font-size: 13px">พิมพ์ออกมาจากช่องกระดาษ</div>
+            <hr class="tp-dash">
+            <div class="tp-line"><span>หมูสามชั้น x2</span><span>240</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 09. PROGRESS -->
+    <div class="demo-section">
+      <div class="demo-section-title">09. PROGRESS (BILL COLLECTION DITHER BAR)</div>
+      <div class="tp-slip tp-slip-sm tp-flow tp-mono" style="width: 460px; max-width: 100%; gap: var(--space-3); font-size: 15px">
+        <div class="tp-line" style="flex-wrap: wrap"><b>หมูกระทะวันศุกร์</b><span style="font-size: 14px">เก็บแล้ว <b>440</b> / 760</span></div>
+        <div class="tp-progress" role="progressbar" aria-label="เก็บเงินแล้ว" aria-valuemin="0" aria-valuemax="760" aria-valuenow="440" aria-valuetext="440 จาก 760 บาท"><span style="width: 58%"></span></div>
+        <div class="tp-line" style="flex-wrap: wrap; margin-top: var(--space-2)"><b>ชาบูวันเกิดแพร</b><span style="font-size: 14px">เก็บแล้ว <b>1,860</b> / 1,860</span></div>
+        <div class="tp-progress" role="progressbar" aria-label="เก็บเงินแล้ว" aria-valuemin="0" aria-valuemax="1860" aria-valuenow="1860" aria-valuetext="ครบ 1,860 บาท"><span style="width: 100%"></span></div>
+      </div>
+    <!-- 10. SLIP -->
+    <div class="demo-section">
+      <div class="demo-section-title">10. SLIP (PAPER SURFACES & TORN TEAR EDGES)</div>
+      <div class="tp-row" style="padding: 8px 0">
+        <article class="tp-slip tp-slip-sm tp-tear-top tp-tear-bot tp-flow" style="width: 300px">
+          <div class="label tp-item-label">ITEM 01</div>
+          <img class="tp-px" src="/_blob/8066222494575c138cc70c97cbc5f143" alt="" width="32" height="32" style="width: 32px; height: 32px">
+          <h3 class="h3">สแกนใบเสร็จ</h3>
+          <p class="body tp-soft">ถ่ายรูปใบเสร็จ Billgang อ่านทุกบรรทัดให้ ไม่ต้องพิมพ์เมนูเอง</p>
+        </article>
+        <article class="tp-slip tp-tear-bot tp-flow" style="width: 380px; gap: var(--space-3)">
+          <div class="receipt-title">OWNER COPY</div>
+          <div class="meta tp-faded">RECEIPT No. 0042 · TABLE 04</div>
+          <hr class="tp-dash">
+          <p class="body tp-soft">สลิปแบบห้อยจากเครื่องพิมพ์ มีขอบฉีกแค่ด้านล่าง ใช้กับใบเสร็จหลักของหน้า</p>
+          <div style="background: var(--paper-shade); padding: var(--space-2) var(--space-3)" class="tp-receipt"><div class="tp-line"><span>แถวที่เลือก</span><span>240</span></div></div>
+        </article>
+      </div>
+    </div>
+
+    <!-- 11. STAMP -->
+    <div class="demo-section">
+      <div class="demo-section-title">11. STAMP (RUBBER PAID & PENDING STAMPS)</div>
+      <div class="tp-row">
+        <div class="tp-slip tp-slip-sm tp-flow" style="width: 300px; gap: var(--space-3)">
+          <div class="label">1X · ON A ROW</div>
+          <div style="display: flex; align-items: center; gap: var(--space-4)">
+            <img class="tp-stamp" src="/_blob/66cc532f2036c1f98d69331df612406c" alt="จ่ายแล้ว" width="68" height="35">
+            <img class="tp-stamp" src="/_blob/8f408d699ceaf5f7f62d3e5311f9b718" alt="รอจ่าย" width="110" height="37">
+          </div>
+        </div>
+        <div class="tp-slip tp-slip-sm tp-receipt" style="width: 340px; position: relative">
+          <div class="label">2X · ACROSS A RECEIPT</div>
+          <div class="tp-line"><span>คุณ</span><b>270</b></div>
+          <div class="tp-line"><span>มิ้นท์</span><b>170</b></div>
+          <div class="tp-line"><span>ต้น (เจ้าของบิล)</span><b>440</b></div>
+          <div class="tp-line"><span>แพร</span><b>320</b></div>
+          <img class="tp-stamp" src="/_blob/66cc532f2036c1f98d69331df612406c" alt="จ่ายแล้ว" width="136" height="70" style="position: absolute; right: 88px; top: 36px; width: 136px; height: 70px">
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const current = html.getAttribute('data-theme') || 'paper';
+      const next = current === 'paper' ? 'night' : 'paper';
+      html.setAttribute('data-theme', next);
+      document.getElementById('theme-label').textContent = next.toUpperCase();
+    }
+  </script>
+</body>
+</html>

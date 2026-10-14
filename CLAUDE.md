@@ -52,5 +52,7 @@ The project source and assets for the Thermal Print redesign live in `billgang-t
 - **Tokens**: `billgang-thermal/tokens.json` & `frontend/tokens.json`
 - **Stylesheet**: `billgang-thermal/bundle.css` & `frontend/app/thermal.css` (classes prefixed with `tp-*`)
 - **Interactive Demo**: `http://localhost:3001/thermal/thermal-demo.html`
+- **Component Preview & Gallery**: `http://localhost:3001/thermal/components-preview.html`
+- **Component Source Files**: `billgang-thermal/components/` (All 11 components: `Button`, `Coupon`, `Cover`, `LineItem`, `Mascot`, `PaySlip`, `PersonRow`, `PrinterBar`, `Progress`, `Slip`, `Stamp`)
 - **Mascot Animations**: 11 clips (`idle`, `idle-wave`, `idle-think`, `idle-sleepy`, `idle-groove`, `scanning-items`, `adding-up`, `calculating`, `result-ready`, `result-ready-loop`, `presenting-result`) with strips, sheets, APNGs, and GIFs available in `frontend/public/thermal/`.
 
