@@ -1,6 +1,111 @@
-# Billgang Thermal Print: Design Spec
+Billgang splits a group bill by what each person ate. Thermal Print is its identity: every surface is a thermal receipt lying on a table. Content is printed in one black ink on paper, with a blue second ink for the moments that matter: paid, the current step, the amount to transfer. The page itself is the desk. Build every screen as slips of paper placed on desk, and print onto them.
 
-> This file locks the **Thermal Print** identity of Billgang (v1.1) so every future screen, asset and
+## Content fundamentals
+Write Thai first, short and concrete, the way a friend explains a bill at the table: “ถ่ายรูปใบเสร็จ Billgang อ่านทุกบรรทัดให้”. Address the reader as คุณ; name people by first name (มิ้นท์, ต้น, แพร).
+Receipt vocabulary is Latin capitals and stays English: TOTAL, ITEM 01, OWNER COPY, SCAN TO PAY, PAID, PENDING, RECEIPT No. 0042. Set it in receipt-title, label or meta, never in running Thai copy.
+Money is exact and plain: ฿270, ฿1,200, ฿270.00 on a payment slip. Use tabular numbers (font-variant-numeric: tabular-nums) wherever amounts line up. Never round, never write “around”.
+Never invent product facts. Unknown answers stay visible placeholders: “[คำตอบ: ราคา / แพ็กเกจ]”.
+No emoji, no exclamation marks, no fake statistics or testimonials. Examples are labelled as examples (“ตัวอย่าง ฿1,200 ÷ 4”, “ภาพตัวอย่าง QR”).
+
+## Colour
+Two inks, one paper, one desk. Text on paper is ink, ink-soft or ink-faded. Text placed directly on the desk is on-desk, on-desk-soft or on-desk-faded. Never set ink tokens on desk or on-desk tokens on paper: the night theme separates them.
+accent is the second ink. Spend it only on: the PAID stamp, ITEM and step labels, the main button's offset shadow, the progress fill, and second-ink effects inside the mascot clips. It prints on paper only; blue text on the desk uses accent-on-desk.
+paper never changes between themes. In the night theme only the desk and desk text change, so every printed image (mascot, heads, stamps, icons, QR) keeps its contrast. Never put a printed image directly on the desk; give it a slip.
+The main button on desk is button with on-button (ink on the paper desk, paper on the night desk); inside a slip it is always ink with on-ink.
+rule draws dashed rules and dotted leaders. It is a mark, never text.
+The printer bar uses slot, slot-edge, slot-gap and on-slot. Nothing else uses them.
+No gradients, no glows, no colour tints. If something needs emphasis, print it in accent or invert it with an ink band and on-ink text.
+
+## Type
+Three families. display (DotGothic16) for Latin capitals and numbers only: slip titles (receipt-title), amounts (amount-xl, total). It has no Thai glyphs: never set Thai in it.
+sans (IBM Plex Sans Thai) for every heading and paragraph: h1 once per page, h2 per section, h3 inside slips, body-lg for intros, body for running copy.
+mono (IBM Plex Mono with Thai falling back to IBM Plex Sans Thai) for everything that is a receipt row: line-item, line-sub, label, meta.
+Never letter-space Thai. Tracking belongs to Latin capitals only (receipt-title, label, meta, logo-word); a Thai label or inverse band is set at normal spacing.
+Headings balance (text-wrap: balance); running copy stays under 34em wide.
+
+## Print patterns: people are told apart by pattern, not colour
+One-bit printing cannot carry hue, so each person in a bill gets a print pattern on their cap. Use the heads in Patterns in this order as people join: head-you.png (solid, always the viewer), head-mint.png (vertical stripes), head-ton.png (checker), head-prae.png (dots), head-new.png (horizontal stripes). Show a head at pixel-2x (32px) beside the person's name. Never recolour heads to tell people apart, and always print the name next to the head. A head alone is not an identifier.
+
+## Stamps and status
+Paid is the stamp-paid.png stamp (accent ink). Pending is stamp-pending.png (ink). Both are drawn tilted; never rotate or scale them by a non-integer.
+A stamp always has the status word as its alt text, and the row it sits on still reads correctly without it. Stamps may overlap row text slightly, like a real rubber stamp, but never cover an amount.
+The two states differ in ink colour and in border weight (double border for PAID, single for PENDING), not by hue alone.
+
+## Pixel and dither rules
+Every pixel image is drawn at 1x and shown at an integer scale with image-rendering: pixelated: stamps at 1x on rows and 2x as a feature, everything else at pixel-2x, pixel-3x or pixel-4x. Files named -4x are already at 4x: show them at their own size or exactly half. Never scale by 1.5, never rotate, never blur.
+Shading inside images is a 4×4 Bayer ordered dither in ink. Effects (floating numbers, check badge, scan beam, notes) print as solid accent. A new image follows the same two-ink rule; see the Mascot section.
+Pattern fills in layout use the dither tiles: dither-25.png for empty tracks, dither-accent-50.png for progress, dither-50.png for a printed shade.
+
+## Layout
+bundle.css implements every rule on this page as tp- classes (tp-slip, tp-line, tp-btn, tp-person, tp-printer, tp-sprite…). Build from them and the components before writing new CSS.
+The page is desk with the desk.png speckle tile at 96px (paper theme only). Content sits on slips: paper, radius-none, shadow-slip, and a torn edge (tear-edge.png, 16×8px repeat) on the top or bottom where the paper was torn off the roll.
+Rows inside a slip are separated by line-rule dashed rule lines. Item and amount are joined by a dotted leader. Inverse ink bands (“แยกตามที่กินจริง”) mark a change of section inside one slip.
+Slip widths: the hero receipt 400px, standard slips 380–520px, a long receipt up to 860px. Pad slips space-8 (desktop) or space-6 (phone). Sections are space-30 apart. Everything wraps to one column at phone width.
+The top navigation is the printer (PrinterBar). The hero receipt hangs directly under its slot, as if it were just printed.
+The call to action is a coupon: a line-cut dashed border on a slip, with the scissors line above it.
+
+## Motion
+Motion is printed frames, never easing. Mascot clips step at frame-ms (70ms) with steps(); loops last a multiple of beat-ms. The printer LED blinks between accent and accent-bright every led-ms.
+Nothing slides, fades or bounces on scroll. Pages are complete at rest.
+Under prefers-reduced-motion: reduce, every clip and the LED stop on their first frame.
+
+## Iconography
+Icons are the 16px one-bit set in Icons (receipt, invite, check, QR, coin, scissors), shown at pixel-2x. They are printed: ink with paper inside; the invite plus and the checklist ticks print in accent.
+No icon fonts, no outline icon libraries, no emoji. A new icon is drawn on the 16px grid with the same 1px ink outline.
+
+## Logo
+Use lockup-4x.png on paper and desk, lockup-inverse-4x.png on slot or ink. Use the stacked lockups where width is tight, mark.png (or mark-tile.png on dark) alone at 32px or larger for avatars and favicons, and app-icon.png for the app icon.
+Clear space around the lockup is one mark width divided by four (16px at the master size). The wordmark is the pixel lettering in the image: never retype it in a font, except logo-word in a slip header.
+wordmark-dots-4x.png is a print-texture variant for large display only (coupons, posters). Do not use it below its master size.
+Never recolour, outline, rotate or stretch the logo.
+
+## Accessibility
+Every text token's note gives its contrast on the ground it is for. All pairs meet 4.5:1 in both themes; rule meets 3:1 on paper and paper-shade.
+Focus is focus-ring on every control: a 2px paper gap, then a solid 3px accent ring. On every ground one of the two holds 3:1 (the accent ring on desk and paper, the paper gap on slot), so focus reads in the printer bar too.
+People are identified by name plus pattern, statuses by word plus stamp, so nothing relies on colour alone.
+Tap targets are at least 44px tall.
+
+## Mascot
+The Billgang penguin in Thermal Print is the same character as the colour rig (v2.1), printed: its body is ordered-dithered into ink, its effects print in accent, and paper areas stay transparent so the slip shows through. Always place it on a slip, never directly on the desk.
+
+### Clips
+Each clip is one horizontal strip of 96×96 frames in Mascot. Show it at pixel-2x (192px) in running layout and pixel-3x (288px) for a feature moment, stepping at frame-ms.
+
+| File | Frames | Length | Use it for |
+|---|---|---|---|
+| `clip-idle.png` | 64 | 4.48s | Home, waiting for the user |
+| `clip-idle-wave.png` | 48 | 3.36s | Invite friends, onboarding |
+| `clip-idle-think.png` | 48 | 3.36s | Empty bill, waiting for items |
+| `clip-idle-sleepy.png` | 64 | 4.48s | Nobody has touched the app for a while |
+| `clip-idle-groove.png` | 32 | 2.24s | Coupon and celebratory moments |
+| `clip-scanning-items.png` | 48 | 3.36s | OCR reading a receipt |
+| `clip-adding-up.png` | 48 | 3.36s | Short calculation |
+| `clip-calculating.png` | 48 | 3.36s | Long calculation |
+| `clip-result-ready.png` | 32 | 2.24s one-shot | The moment the split finishes, then hand over to the loop |
+| `clip-result-ready-loop.png` | 32 | 2.24s | The split is done (held state) |
+| `clip-presenting-result.png` | 48 | 3.36s | Hero, summary and share screens |
+
+`still-idle.png` is frame 0 of the idle clip: use it where motion is off. `model-sheet.png` is the reference sheet for the printed penguin: poses with guides, expressions, the dither rules and every clip's key pose.
+
+### Showing a clip
+```css
+.tp-sprite { --s: 2; width: calc(96px * var(--s)); height: calc(96px * var(--s));
+  background-repeat: no-repeat; background-size: auto 100%; image-rendering: pixelated; }
+.tp-clip-idle { background-image: url(<clip-idle.png>); animation: tp-pg64 4.48s steps(64) infinite; }
+@keyframes tp-pg64 { from { background-position: 0 0 } to { background-position: calc(-6144px * var(--s)) 0 } }
+```
+A loop runs `steps(N)` to minus N frames; a one-shot runs `steps(N, jump-none)` to minus N−1 frames with `forwards`, so it stops on its last frame. `result-ready` is the one-shot: on `animationend`, swap to `result-ready-loop`. `bundle.css` ships the classes for every clip (`tp-clip-<name>`).
+
+### Rules
+New poses come from the rig, then go through the same two-ink dither (Bayer 4×4, ink below a luminance of about 62, paper above about 226). Never draw a printed pose by hand or trace the colour sprite.
+The dither is anchored to absolute pixel position, so frames never shimmer. Keep that when adding clips.
+Never recolour the mascot, never mix it with the colour version on one page, and never show it smaller than pixel-2x.
+
+---
+
+# Billgang Thermal Print: Design Spec (Complete Reference)
+
+> This file locks the **Thermal Print** identity of Billgang (v1) so every future screen, asset and
 > mascot clip comes out in the same style. Every value here is taken from the design system's
 > `tokens.json`, `bundle.css` and the kit source code. Nothing is estimated.
 
@@ -9,10 +114,8 @@
 | File | What it is for |
 |---|---|
 | `design-thermal.md` (this file) | The rules and specs of the Thermal Print style |
-| Design System artifact **Billgang Thermal Print** | Live tokens, `bundle.css`, 10 components with previews, 43 assets: https://claude.ai/artifact/99RwP2pzcfWReaFuYM729M |
-| `thermal-model-sheet.png` | Visual anchor: poses with guides, expressions, how printing works, people, inks, scale, every clip's key pose |
-| `billgang-thermal-v1.1.zip` | The animation pack: strips, sprite sheet + json, APNG, GIF, frame sheets, demo page |
-| `thermal-kit-source.zip` | The Python that generates every Thermal asset, the model sheet and the pack (**source of truth for images**) |
+| Design System artifact **Billgang Thermal Print** | Live tokens, `bundle.css`, 11 components with previews, 41 assets: https://claude.ai/artifact/99RwP2pzcfWReaFuYM729M |
+| `thermal-kit-source.zip` | The Python that generates every Thermal asset (**source of truth for images**) |
 | `penguin-design/design.md` + `penguin-rig-source.zip` | The penguin character and its rig. Thermal clips are made *from* the colour clips |
 
 > **Top rule:** if this file disagrees with the code (`tokens.json`, `bundle.css`, the kit scripts),
@@ -64,8 +167,7 @@ thermal() from thermal_kit.py. Never draw or retouch the printed frames by hand.
 Clip name:   <kebab-case>
 App moment:  <screen/state from section 9.2>
 Loop/one-shot, length, key poses: <as in penguin design.md template>
-Deliver:     colour strip + th-<name>-strip.png + tp-clip-<name> CSS + a row in thermal_clips.py
-             (with its key frame), then re-run thermal_export.py and thermal_model_sheet.py
+Deliver:     colour strip + th-<name>-strip.png + tp-clip-<name> CSS + a row in the clip table
 ```
 
 ---
@@ -121,13 +223,6 @@ every printed image keeps its contrast.
 | `on-slot` | `#E9E6DE` | same | Nav links on slot |
 | `focus` | → `accent` | same | Keyboard focus, always drawn as `focus-ring` |
 
-**Rules**
-- Text on paper uses `ink*` tokens; text on desk uses `on-desk*` tokens. Never cross them: the night theme splits them apart.
-- `accent` is spent only on: the PAID stamp, ITEM/step labels, the main button's offset shadow, the progress fill, second-ink effects inside mascot clips, the invite plus and checklist ticks in icons.
-- A printed image (mascot, head, stamp, icon, QR) never sits directly on the desk. Give it a slip.
-- No gradients, glows, tints or transparency effects. Emphasis = print it in `accent`, or invert it (an `ink` band with `on-ink` text).
-- `slot*` / `on-slot` belong to the printer bar only.
-
 ---
 
 ## 3. Type
@@ -156,12 +251,6 @@ All three load from Google Fonts (`DotGothic16`, `IBM Plex Mono` 400/600, `IBM P
 | `label` | mono | 13 / 1.5 / 600 | .14em | ITEM 01 (in accent) |
 | `meta` | mono | 14 / 1.5 / 400 | .12em | RECEIPT No. 0042 · TABLE 04 · 21:42 |
 
-**Rules**
-- **Never letter-space Thai.** Tracking is for Latin capitals only. A Thai label or band is set at normal spacing.
-- On a landing page, `h1`/`h2` may scale down fluidly on phones (`clamp(42px, 5vw, 66px)`, `clamp(30px, 3.4vw, 44px)`), never up.
-- Headings use `text-wrap: balance`; running copy stays under 34em.
-- Amounts use tabular numbers wherever they line up.
-
 ---
 
 ## 4. Spacing, shape, depth, lines
@@ -175,334 +264,19 @@ All three load from Google Fonts (`DotGothic16`, `IBM Plex Mono` 400/600, `IBM P
 | pixel | `pixel-2x` 2 · `pixel-3x` 3 · `pixel-4x` 4 |
 | frame | `frame-ms` 70ms · `beat-ms` 560ms (8 frames) · `led-ms` 1400ms |
 
-No soft shadows, no blur, no rounded corners, no borders around slips.
-
 ---
 
-## 5. Surfaces and layout
-
-- **Desk:** the page. Paper theme: `desk.png` tile at 96px (3x). Night theme: plain `desk`.
-- **Slip:** `paper`, `radius-none`, `shadow-slip`. Padding `space-8` desktop, `space-6` phone. Widths: hero receipt 400px, standard 380–520px, long receipt ≤860px.
-- **Torn edge:** `tear-edge.png` (4×2) repeated at 16×8px on the top and/or bottom edge; the bottom one is flipped (`scaleY(-1)`). A slip hanging from the printer has a bottom tear only.
-- **Inside a slip:** rows separated by `line-rule` dashed `rule` lines; item and amount joined by a dotted leader; an inverse `ink` band marks a new section (“แยกตามที่กินจริง”).
-- **Printer bar:** the top nav, max content width 1200px, padding `14px 24px 20px`, a `line-slot` bevel inside the bottom, then the 6px `slot-gap`. The hero receipt hangs directly under the gap.
-- **Coupon CTA:** a slip with a scissors + `line-cut` dashed line, then a `line-cut` dashed border box. One per page, near the end.
-- **Footer:** `*** END OF RECEIPT ***` in mono, letter-spaced (it is Latin).
-- Sections are `space-30` apart. Everything wraps to one column at phone width with a 24px gutter; no horizontal scroll.
-
----
-
-## 6. Components (bundle.css, prefix `tp-`)
-
-| Component | Markup | Use it for |
-|---|---|---|
-| Slip | `tp-slip` (+ `tp-slip-sm`, `tp-tear-top`, `tp-tear-bot`) | Every content block |
-| LineItem | `tp-receipt` › `tp-line` (item, amount) · `tp-lead` · `tp-sub` · `tp-dash` · `tp-line total` · `tp-band` | Receipt rows, TOTAL, section bands |
-| PaySlip | `tp-slip tp-receipt`: title, payee row, `amount-xl`, QR 6x, caption, barcode | The PromptPay screen |
-| Coupon | `tp-slip tp-coupon` › `tp-cutline` + `tp-coupon-body` | The page's CTA |
-| Button | `tp-btn` (main) · `tp-btn tp-btn-paper` (on slot/ink) · `tp-link` | Actions |
-| Stamp | `img.tp-stamp` | PAID / PENDING |
-| PersonRow | `tp-person` › `img.tp-head` + `.tp-name` + stamp/note | One person in a bill |
-| Progress | `tp-progress[role=progressbar]` › `span[style=width]` | Money collected |
-| PrinterBar | `header.tp-printer` › `nav.tp-printer-in` (`tp-brand`, `tp-nav`, `tp-led`) + `tp-slot-gap` | Top navigation |
-| Mascot | `tp-sprite tp-clip-<name>` (+ `tp-s3`), in a slip or `tp-photo` | Printed mascot clips |
-
-Helpers: `tp-desk`, `tp-pad`, `tp-flow`, `tp-row`, `tp-mono`, `tp-display`, `tp-num`, `tp-soft`, `tp-faded`,
-`tp-accent`, `tp-center`, `tp-px`. Type styles are plain classes named after the style (`.h2`, `.label`, `.total`…).
-
-**Button behaviour:** hover lifts 2px (`translate(-2px,-2px)`); pressed lands on its shadow
-(`translate(6px,6px)`, shadow off; 4px for the paper button); focus adds `focus-ring`. Hard steps, no transitions.
-One main `tp-btn` per section. Labels are short Thai verbs. No icons inside buttons.
-
----
-
-## 7. People and status
-
-**People = print pattern + name.** Heads are 16×16, shown at 32px beside the name, in join order:
-
-| Order | File | Cap pattern | Pattern rule (x, y in the 16×16 head) |
-|---|---|---|---|
-| 1 (always the viewer, “คุณ”) | `head-you.png` | solid | always ink |
-| 2 | `head-mint.png` | vertical stripes | `x % 2 == 0` |
-| 3 | `head-ton.png` | checker | `(x + y) % 2 == 0` |
-| 4 | `head-prae.png` | dots | `x % 2 == 0 and y % 2 == 0` |
-| 5+ | `head-new.png` | horizontal stripes | `y % 2 == 0` |
-
-Never recolour heads, never show a head without the name (heads are `alt=""`).
-More than 5 people: reuse patterns in the same order; the name tells them apart.
-
-**Status = word + stamp.**
-
-| Stamp | Size | Ink | Border | Tilt | alt |
-|---|---|---|---|---|---|
-| `stamp-paid.png` | 68×35 | `accent` | double | +8° (drawn in) | จ่ายแล้ว |
-| `stamp-pending.png` | 110×37 | `ink` | single | −6° (drawn in) | รอจ่าย |
-
-1x at the end of a person row; 2x stamped across a receipt, overlapping names a little, **never an amount**.
-A person who has not picked items yet shows a note (“ยังไม่ติ๊กเมนู”) instead of a stamp.
-
----
-
-## 8. Pixel and print rules
-
-- Every pixel image is drawn at **1x** and shown at an **integer scale** with `image-rendering: pixelated`: stamps 1x/2x, heads and icons 2x (32px), mascot 2x (192px) or 3x (288px). Files named `-4x` are 4x masters: show at their size or exactly half. Never 1.5x, never rotate, never blur.
-- **Two inks only:** `ink #23211E` and `accent #2D6BDC`. Paper areas inside a shape are opaque `paper #FBFAF6`; outside the shape is transparent.
-- **Shading = ordered dither**, never grey. The converter (`thermal()` in `thermal_kit.py`):
-
-  ```text
-  L      = 0.299 R + 0.587 G + 0.114 B           (per pixel of the colour frame)
-  t      = clamp((L − 62) / (226 − 62), 0, 1)     (darker than 62 = solid ink, lighter than 226 = paper)
-  Bayer4 = ([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]] + 0.5) / 16
-  ink    = opaque  and not FX and t < Bayer4[y % 4][x % 4]
-  ink   |= semi-transparent (soft shadows) and Bayer4[y % 4][x % 4] < 0.22
-  accent = FX colour and L < 215 and alpha > 90
-  ```
-
-  FX colours (print as solid `accent`): `6FA6FF E3EEFF 3F7FE6 7FB0FF B0D0FF 8AB8FF 2FBF71 1E8E52 7BE0A6 4FE3F0 B8F6FF 9FD3FF F27BA0 FFC2D6 F2557A FFB3C6`.
-  A new FX colour in the rig must be added to this list, or it will be dithered into ink.
-- The dither is **anchored to absolute pixel position** and frames are 96px wide (a multiple of 4), so every frame shares the same grid: no shimmer between frames. Never offset or crop frames by a non-multiple of 4.
-- Icons use the same converter with `lo=40, hi=235`, then every pixel inside the outline that came out empty is filled with `paper`.
-- Layout pattern fills use the 4×4 dither tiles at 8px: `dither-25` (empty tracks), `dither-50` (printed shade), `dither-accent-50` (progress fill).
-
----
-
-## 9. Mascot in print
-
-The Thermal penguin **is** the colour rig v2.1, printed through `thermal()`. Make new poses in the
-rig (see `penguin-design/design.md`), then convert. Never draw a printed pose by hand, never trace
-the colour sprite, never mix the colour and printed mascot on one page.
-
-### 9.1 Clips
-
-| Clip (`tp-clip-…`) | Frames | Duration | Loop |
-|---|---|---|---|
-| `idle` | 64 | 4.48s | loop |
-| `idle-wave` | 48 | 3.36s | loop |
-| `idle-think` | 48 | 3.36s | loop |
-| `idle-sleepy` | 64 | 4.48s | loop |
-| `idle-groove` | 32 | 2.24s | loop |
-| `scanning-items` | 48 | 3.36s | loop |
-| `adding-up` | 48 | 3.36s | loop |
-| `calculating` | 48 | 3.36s | loop |
-| `result-ready` | 32 | 2.24s | **one-shot**, holds the last frame, then hands over to `result-ready-loop` |
-| `result-ready-loop` | 32 | 2.24s | loop |
-| `presenting-result` | 48 | 3.36s | loop |
-| `still-idle.png` | 1 | — | static fallback (frame 0 of `idle`) |
-
-The same 11 clips as the colour set, in the same order: `thermal-sheet.json` frame indices match
-`penguin-sheet.json`. Each clip's key frame (the still used on the model sheet and in catalogues) is
-listed in `thermal_clips.py` and in the json (`keyFrame`).
-
-### 9.2 Which clip for which moment
-
-| App moment | Clip |
-|---|---|
-| Home, no bill open | `idle` |
-| No interaction for 30s+ | `idle-sleepy` (back to `idle` on the next tap) |
-| Onboarding, invite friends | `idle-wave` |
-| Empty bill, waiting for items | `idle-think` |
-| OCR reading a receipt | `scanning-items` |
-| Splitting (short / long) | `adding-up` / `calculating` |
-| Split done | `result-ready` once, then `result-ready-loop` while the screen stays |
-| Summary, share, landing hero | `presenting-result` |
-| Everyone paid, coupon, celebrations | `idle-groove` |
-
-One clip per screen region. Show it on a slip at `pixel-2x`; `pixel-3x` for a feature moment (coupon, wide hero).
-Never put the mascot over the PromptPay QR.
-
-### 9.3 CSS
-
-```css
-.tp-sprite { --s: var(--pixel-2x); width: calc(96px * var(--s)); height: calc(96px * var(--s));
-  background-repeat: no-repeat; background-size: auto 100%; image-rendering: pixelated; }
-.tp-clip-idle { background-image: url(clip-idle.png);
-  animation: tp-pg64 calc(var(--frame-ms) * 64) steps(64) infinite; }
-@keyframes tp-pg64 { from { background-position: 0 0 } to { background-position: calc(-6144px * var(--s)) 0 } }
-```
-
-- **Loop:** `steps(N)` to −N × 96 × s.
-- **One-shot:** `steps(N, jump-none)` to −(N−1) × 96 × s with `forwards`, so it stops on the last frame:
-
-  ```css
-  .tp-clip-result-ready { background-image: url(clip-result-ready.png);
-    animation: tp-pg32-once calc(var(--frame-ms) * 32) steps(32, jump-none) 1 forwards; }
-  @keyframes tp-pg32-once { from { background-position: 0 0 } to { background-position: calc(-2976px * var(--s)) 0 } }
-  ```
-
-  On `animationend`, swap to `tp-clip-result-ready-loop`: remove the old class, force a reflow
-  (`void el.offsetWidth`), add the new one, so the loop starts at frame 0.
-- Always write the `from { background-position: 0 0 }` keyframe: without it, swapping clip classes starts from a stale position.
-- Under `prefers-reduced-motion: reduce`, set `animation: none` (shows frame 0).
-
----
-
-## 10. Iconography and logo
-
-**Icons:** the 16px one-bit set, 1px ink outline, paper inside, shown at 32px. Files: `icon-receipt`,
-`icon-invite` (plus in accent), `icon-check` (a checklist, ticks in accent), `icon-qr`, `icon-coin`,
-`icon-scissors` (16×10). No icon fonts, no outline libraries, no emoji.
-
-**Logo**
-- **Wordmark:** BILLGANG in a 5×7 print font (I is 3 wide), bold = every lit pixel also lights the pixel to its right (2px stems), 1px letter gap → 53×7 at 1x.
-- **Mark:** `head-you` (the solid-cap head), 16×16.
-- **Lockup:** mark ×4 + 16px gap + wordmark ×4, vertically centred → `lockup-4x.png` 292×64. Stacked: mark centred above, 16px gap.
-- **Inverse** (`slot` / `ink` grounds): the mark on a 1px paper plate (`mark-tile`) + a paper wordmark.
-- **Dots variant** `wordmark-dots-4x.png`: regular weight, each pixel a 3×3 dot in a 4×4 cell. Large display only.
-- **App icon** 32×32: a paper slip with a torn bottom edge, the mark, an accent print line, a 1px ink outline.
-- Clear space = mark width ÷ 4 (16px at the 4x master). Never retype the wordmark in a font (except `logo-word` in a slip header), never recolour, outline, rotate or stretch.
-- In the printer bar the logo is `lockup-inverse-4x.png` at exactly half size (150×36).
-
----
-
-## 11. Motion
-
-- Motion is printed frames, never easing: `steps()` at `frame-ms`; loops are multiples of `beat-ms`.
-- The printer LED blinks `accent` ↔ `accent-bright`, `steps(2, jump-none)`, every `led-ms`.
-- Nothing slides, fades, parallaxes or bounces on scroll. Pages are complete at rest.
-- Interaction states are hard 2px / 6px offsets, no transitions.
-
----
-
-## 12. Copy and voice
-
-- **Thai first**, short and concrete, like a friend explaining the bill at the table. Address the reader as คุณ; people by first name (มิ้นท์, ต้น, แพร).
-- **Receipt vocabulary is Latin capitals and stays English:** `TOTAL`, `ITEM 01`, `OWNER COPY`, `SCAN TO PAY`, `PAID`, `PENDING`, `RECEIPT No. 0042`, `COUPON · 100% FAIR`, `*** END OF RECEIPT ***`. Set it in `receipt-title`, `label` or `meta`, never in running Thai copy.
-- **Money is exact:** `฿270`, `฿1,200`, `฿270.00` on a payment slip. Never round, never “ประมาณ”.
-- **No invented facts:** unknown product answers stay visible placeholders, e.g. `[คำตอบ: ราคา / แพ็กเกจ]`.
-- No emoji, no exclamation marks, no fake statistics or testimonials. Examples are labelled (“ตัวอย่าง ฿1,200 ÷ 4”, “ภาพตัวอย่าง QR”).
-
-Real lines from the landing page, to match the voice:
-
-| Where | Copy |
-|---|---|
-| Hero h1 | ใบเสร็จใบเดียว แยกบิลให้ทุกคน |
-| Hero intro | ถ่ายรูปใบเสร็จ Billgang อ่านทุกบรรทัดให้ เพื่อนติ๊กเมนูของตัวเองแบบ real-time แล้วพิมพ์ยอดของแต่ละคนออกมา จ่ายผ่าน PromptPay ได้ทันที |
-| Compare h2 | คนกินน้อย ไม่ต้องจ่ายแทนคนกินเยอะ |
-| Owner h2 | เจ้าของบิลไม่ต้องไล่จำว่าใครยังไม่จ่าย |
-| Pay h2 | กดจ่ายครั้งเดียว ได้ QR ที่ใส่ยอดไว้แล้ว |
-| Coupon h2 | เลิกหารเท่า เริ่มหารแฟร์ |
-| Receipt footer | THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ |
-
----
-
-## 13. Accessibility
-
-| Pair | Paper theme | Night theme |
-|---|---|---|
-| `on-desk` / `desk` | 11.6:1 | 14.5:1 |
-| `on-desk-soft` / `desk` | 6.8:1 | 8.4:1 |
-| `on-desk-faded` / `desk` | 5.2:1 | 5.6:1 |
-| `accent-on-desk` / `desk` | 5.9:1 | 7.9:1 |
-| `ink` / `paper` | 15.4:1 | same |
-| `ink-soft` / `paper` | 9.0:1 | same |
-| `ink-faded` / `paper` (`paper-shade`) | 6.9:1 (6.1:1) | same |
-| `accent` / `paper`, `on-accent` / `accent` | 4.7:1 | same |
-| `on-slot` / `slot` | 11.8:1 | 10.5:1 |
-| `accent-bright` / `slot` (nav hover) | 6.7:1 | 6.0:1 |
-| `rule` / `paper` (mark) | 3.5:1 | same |
-
-- Focus ring: a 2px paper gap then a 3px accent ring. On every ground one of the two holds 3:1 (accent 3.5:1 on desk, 4.7:1 on paper; the paper gap 14:1 on slot).
-- Nothing relies on colour alone: people = name + pattern, status = word + stamp, progress = printed numbers + `aria-valuetext`.
-- Tap targets ≥ 44px. Sprites have `role="img"` and a Thai `aria-label` describing the action. Decorative images (`alt=""`): heads beside names, icons beside text, barcode, LED.
-
----
-
-## 14. Asset source and regeneration
-
-`thermal-kit-source.zip` rebuilds all 43 design system assets **pixel-for-pixel** (checked in a clean folder),
-plus the model sheet and the animation pack.
-
-```bash
-# needs Python 3 + numpy + Pillow, and the colour strips exported by the penguin rig
-export BILLGANG_STRIPS=path/to/penguin-v2.1     # folder with penguin-<clip>-strip.png
-python3 landing_assets.py    # colour landing set: icons, heads, placeholder QR      -> landing/
-python3 theme_assets.py      # desk tile, tear edge, barcode (+ the two unused themes) -> themes/
-python3 thermal_kit.py       # printed clips, heads, icons, stamps, scissors, dither   -> thermal/
-python3 thermal_logo.py      # wordmark, mark, lockups, app icon                      -> thermal/logo/
-python3 stage_ds_assets.py   # rename into the design system groups                   -> ds-upload/<Group>/
-
-# model sheet + animation pack (fonts: a folder with DotGothic16 and IBM Plex Mono .ttf/.woff/.woff2)
-export BILLGANG_FONTS=path/to/fonts BILLGANG_RIG=path/to/rig BILLGANG_TOKENS=ds/tokens.json
-python3 thermal_model_sheet.py   # -> billgang-thermal/thermal-model-sheet.png
-python3 thermal_export.py        # -> billgang-thermal/ (strips, sheet, json, APNG, GIF, contact/, demo)
-```
-
-Shared modules: `thermal_print.py` (the converter), `thermal_clips.py` (the clip table: frames,
-loop, app moment, key frame), `thermal_paper.py` (desk, slips, torn edges and receipt type for sheets).
-
-| Asset | Made by | Recipe |
-|---|---|---|
-| Clips, still | `thermal_kit.py` | `thermal()` over each colour strip |
-| Heads | `thermal_kit.py` | 16×16 head template; cap pixels follow the pattern rule (section 7) |
-| Icons | `landing_assets.py` → `thermal_kit.py` | colour icon → `thermal(lo=40, hi=235)` → paper fill |
-| Stamps | `thermal_kit.py` | 5×7 font at 2px per dot, a 2px border (PAID adds a 1px inner border 1px inside it), 12% seeded pixel dropout, rotated with nearest-neighbour (PAID +8°, PENDING −6°) |
-| Dither tiles | `thermal_kit.py` | `Bayer4 < level` in ink (25/50/75%) or accent (50%) |
-| Desk tile | `theme_assets.py` | 32×32 `desk`, 60 `desk-speck` dots, 14 `#EBE8E1` flecks, seed 2 |
-| Tear edge | `theme_assets.py` | 4×2 paper: `.##.` / `####` |
-| Barcode | `theme_assets.py` | 72×16 random bars, seed 11 (decorative, encodes nothing) |
-| Placeholder QR | `landing_assets.py` → `stage_ds_assets.py` | colour QR re-inked to ink/paper, finders in accent |
-| Logos | `thermal_logo.py` | section 10 |
-| Model sheet | `thermal_model_sheet.py` | rig poses/expressions → `thermal()`, laid out as slips on the desk |
-| Animation pack | `thermal_export.py` | strips → 12-column sheet + json, APNG @4x (transparent), GIF @4x (on paper), frame sheets, showcase GIF, demo page |
-
-All randomness is seeded: the same code gives the same pixels. After changing an asset, re-upload it
-to the design system (same group and file name) and update that group's `README.md` note.
-
----
-
-## 15. Checklist before shipping a screen or asset
-
-- [ ] Only tokens: no new hex values, fonts, radii, shadows, blurs or gradients.
-- [ ] Every content block is a slip on the desk; printed images sit on paper.
-- [ ] Text on paper uses `ink*`, text on desk uses `on-desk*`; rendered in **both** paper and night themes.
-- [ ] `accent` appears only where section 2 allows it; one main `tp-btn` per section.
-- [ ] Thai is never letter-spaced; DotGothic16 never carries Thai.
-- [ ] Amounts are exact, tabular, and never covered by a stamp.
-- [ ] People shown with name + pattern head in join order; statuses with word + stamp + alt text.
-- [ ] Pixel images at integer scale, `image-rendering: pixelated`, no rotation.
-- [ ] Mascot: a rig clip through `thermal()`, `steps()` at 70ms, `from` keyframe present, reduced motion stops it.
-- [ ] Focus visible on every control; tap targets ≥ 44px; one column with no horizontal scroll at phone width.
-- [ ] No emoji, no invented facts; placeholders and examples are labelled.
-
----
-
-## 16. Filled example prompts
-
-**A screen**
-
-```text
-Design a new Billgang screen in the Thermal Print style from the attached design-thermal.md.
-Use the Billgang Thermal Print design system: its tokens, bundle.css classes (tp-*) and components.
-Do not add colours, fonts, radii or shadows that are not tokens.
-
-Screen:          Bill room, owner view (phone, 390px)
-User's goal:     ต้น sees who has paid for หมูกระทะวันศุกร์ and nudges แพร
-Content:         TOTAL ฿1,200; คุณ 270 PAID, มิ้นท์ 170 PAID, แพร 320 PENDING; collected 440 / 760
-Slips on screen: PrinterBar (compact), OWNER COPY slip with Progress + PersonRows,
-                 one tp-btn "เตือนแพร" under the slip
-Mascot clip:     idle-think at pixel-2x in a small photo slip above the list
-Theme check:     render both paper and night
-Deliver:         Design artifact, one artboard per theme
-```
-
-**An asset**
-
-```text
-Make a new Thermal Print asset per design-thermal.md section 8 and 14.
-Draw it in thermal-kit-source.zip (add it to the right script), 1-bit ink + optional accent,
-on the 16px grid with a 1px ink outline (icons), paper inside, transparent outside.
-
-Asset:      icon-bell, 16x16, for the "nudge friends who haven't paid" button row
-Ink use:    ink only; two short accent strokes beside the bell for the ring
-Group:      Icons
-Deliver:    the PNG at 1x, the script change, a 4x preview, and the usage note for assets/Icons/README.md
-```
-
----
-
-## 17. Version history
-
-| Version | Date | Changes |
-|---|---|---|
-| v1.1 | 2026-10-10 | Printed the one-shot `result-ready` (11 clips, same as the colour set); model sheet; animation pack (sheet + json, APNG, GIF, frame sheets, showcase, demo); converter moved to `thermal_print.py`, clip table to `thermal_clips.py`; design system: `clip-result-ready.png`, `model-sheet.png`, `tp-clip-result-ready` |
-| v1 | 2026-10-10 | First Thermal Print CI: 2 themes (paper / night desk), colour, type, spacing, shadow, line, pixel and frame tokens; `bundle.css`; 10 components (Slip, LineItem, PaySlip, Coupon, Button, Stamp, PersonRow, Progress, PrinterBar, Mascot) + cover; 41 assets in 6 groups; kit source that rebuilds every asset |
+## 5. Components Summary (bundle.css, prefix `tp-`)
+
+All 11 design system components implemented in `billgang-thermal/components/`:
+1. **Cover**: Header skeleton 960×288 with paper exit slot and status LED.
+2. **Button**: `tp-btn`, `tp-btn-paper`, keyboard focus ring, links.
+3. **Coupon**: Cut line with scissors, dashed border, promo call-to-action.
+4. **LineItem**: Receipt rows with dotted leader, `tp-sub`, TOTAL, and inverse band.
+5. **PaySlip**: PromptPay payment slip, payee details, `amount-xl`, and crisp QR.
+6. **Mascot**: 11 printed penguin animation clips in photo slips.
+7. **PersonRow**: User avatars with pattern caps, amount, and PAID/PENDING stamps.
+8. **PrinterBar**: Top navigation with printer styling, slot gap, and hero receipt anchor.
+9. **Progress**: Bill collection progress bar using 4×4 Bayer dither textures.
+10. **Slip**: Paper surface base with top and bottom torn roll edges.
+11. **Stamp**: Rubber stamps for PAID (+8° accent) and PENDING (−6° ink).
