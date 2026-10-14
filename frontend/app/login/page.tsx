@@ -67,26 +67,40 @@ export default function LoginPage() {
 
   return (
     <div className="tp-desk min-h-screen flex flex-col justify-between items-center p-4 sm:p-8">
-      {/* Subtle Top Utilities */}
-      <header className="w-full max-w-[400px] flex justify-between items-center py-2 text-xs font-mono">
-        <Link href="/" className="logo-word text-inherit hover:opacity-80 transition-opacity">
+      <header className="w-full max-w-[400px] flex justify-between items-center py-2">
+        <Link
+          href="/"
+          className="logo-word text-inherit hover:opacity-80 transition-opacity"
+          style={{ fontSize: "18px" }}
+        >
           BILLGANG
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={toggleTheme}
-            className="tp-link cursor-pointer"
+            className="tp-btn tp-btn-paper"
             title="สลับธีมโต๊ะ"
+            style={{
+              minHeight: "32px",
+              padding: "0 10px",
+              fontSize: "12px",
+              boxShadow: "none",
+            }}
           >
-            {theme === "paper" ? "🌙 NIGHT" : "☀️ PAPER"}
+            {theme === "paper" ? "NIGHT" : "PAPER"}
           </button>
-          <span className="opacity-40">|</span>
           <button
             type="button"
             onClick={() => setLocale(locale === "th" ? "en" : "th")}
-            className="tp-link cursor-pointer"
+            className="tp-btn tp-btn-paper"
             title="เปลี่ยนภาษา"
+            style={{
+              minHeight: "32px",
+              padding: "0 10px",
+              fontSize: "12px",
+              boxShadow: "none",
+            }}
           >
             {locale === "th" ? "EN" : "ไทย"}
           </button>
