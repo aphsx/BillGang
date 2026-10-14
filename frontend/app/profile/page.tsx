@@ -1,16 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Globe, LogOut, Save } from "lucide-react";
 import { Protected, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
-import { Avatar, Button, ErrorMessage, Input, ScreenAppBar } from "@/components/ui";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { Avatar } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function ProfileContent() {
   const { user, signOut, refresh } = useAuth();
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const [name, setName] = useState("");
   const [promptpay, setPromptpay] = useState("");
   const [avatar, setAvatar] = useState<File | null>(null);
@@ -44,90 +43,195 @@ function ProfileContent() {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
-      <ScreenAppBar title={t("profile.title")} showLanguageSwitcher={false} />
-      <section className="mx-auto my-4 w-full rounded-2xl border border-line bg-white p-5 shadow-sm">
-        <div className="mb-6 text-center">
-          <div className="flex justify-center">
-            <Avatar size="large" user={user || undefined} />
-          </div>
-          <h2 className="mt-4 text-xl font-bold">{t("profile.yourProfile")}</h2>
-          <p className="text-sm text-muted">{user?.email}</p>
-        </div>
+    <div className="tp-desk min-h-screen">
+      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-10 pt-4">
+        <header className="mb-5 flex items-center justify-between gap-3">
+          <Link href="/" className="tp-link text-sm">
+            ← {t("common.back")}
+          </Link>
+          <span className="logo-word" style={{ fontSize: "18px" }}>
+            {t("profile.title")}
+          </span>
+          <button
+            type="button"
+            onClick={() => setLocale(locale === "th" ? "en" : "th")}
+            className="tp-link cursor-pointer text-xs"
+          >
+            {locale === "th" ? "EN" : "ไทย"}
+          </button>
+        </header>
 
-        {/* Language Selection Card */}
-        <div className="mb-6 rounded-2xl border border-line bg-slate-50/70 p-3.5">
-          <div className="mb-2.5 flex items-center gap-2">
-            <Globe size={16} className="text-blue" />
-            <div>
-              <div className="text-xs font-bold text-ink">{t("profile.language")}</div>
-              <div className="text-[11px] text-muted">{t("profile.languageDesc")}</div>
-            </div>
-          </div>
-          <LanguageSwitcher variant="select" />
-        </div>
-
-        <form onSubmit={submit}>
-          {error && <ErrorMessage>{error}</ErrorMessage>}
-          {message && (
-            <div className="mb-4 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm font-medium text-emerald-700">
-              {message}
-            </div>
-          )}
-
-          <div className="mb-4 grid gap-1.5">
-            <label className="text-xs font-bold text-muted" htmlFor="name">
-              {t("profile.displayName")}
-            </label>
-            <Input
-              id="name"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-
-          <div className="mb-4 grid gap-1.5">
-            <label className="text-xs font-bold text-muted" htmlFor="promptpay">
-              {t("profile.promptpayNumber")}
-            </label>
-            <Input
-              id="promptpay"
-              value={promptpay}
-              onChange={(e) => setPromptpay(e.target.value)}
-              placeholder={t("profile.promptpayPlaceholder")}
-            />
-          </div>
-
-          <div className="mb-6 grid gap-1.5">
-            <label className="text-xs font-bold text-muted" htmlFor="avatar">
-              {t("profile.avatarImage")}
-            </label>
-            <Input
-              id="avatar"
-              type="file"
-              accept="image/*"
-              onChange={(e) => setAvatar(e.target.files?.[0] || null)}
-            />
-          </div>
-
-          <Button type="submit" className="min-h-14 w-full" loading={saving}>
-            <Save size={17} /> {saving ? t("common.saving") : t("profile.saveProfile")}
-          </Button>
-        </form>
-
-        <Button
-          variant="danger"
-          className="mt-3 min-h-14 w-full"
-          onClick={() => {
-            signOut();
-            window.location.href = "/login";
+        <section
+          className="tp-slip tp-tear-bot"
+          style={{
+            padding: "24px 20px",
+            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
           }}
         >
-          <LogOut size={17} /> {t("profile.signOut")}
-        </Button>
-      </section>
-    </main>
+          <div className="tp-center mb-5">
+            <div className="flex justify-center">
+              <Avatar size="large" user={user || undefined} />
+            </div>
+            <h1
+              className="font-bold"
+              style={{ fontSize: "18px", margin: "12px 0 4px" }}
+            >
+              {t("profile.yourProfile")}
+            </h1>
+            <p className="tp-faded" style={{ fontSize: "13px", margin: 0 }}>
+              {user?.email}
+            </p>
+          </div>
+
+          <hr className="tp-dash" style={{ margin: "0 0 16px" }} />
+
+          <div className="mb-4">
+            <div
+              className="label tp-faded mb-2"
+              style={{ fontSize: "12px" }}
+            >
+              {t("profile.language")}
+            </div>
+            <div
+              className="grid grid-cols-2 gap-0 border-2 border-[var(--ink)]"
+              role="group"
+              aria-label={t("profile.language")}
+            >
+              <button
+                type="button"
+                className="cursor-pointer"
+                style={{
+                  minHeight: "40px",
+                  border: 0,
+                  background: locale === "th" ? "var(--ink)" : "var(--paper)",
+                  color: locale === "th" ? "var(--paper)" : "var(--ink-faded)",
+                  fontWeight: 700,
+                  fontSize: "14px",
+                  fontFamily: "var(--font-sans)",
+                }}
+                onClick={() => setLocale("th")}
+              >
+                ไทย
+              </button>
+              <button
+                type="button"
+                className="cursor-pointer"
+                style={{
+                  minHeight: "40px",
+                  border: 0,
+                  background: locale === "en" ? "var(--ink)" : "var(--paper)",
+                  color: locale === "en" ? "var(--paper)" : "var(--ink-faded)",
+                  fontWeight: 700,
+                  fontSize: "14px",
+                  fontFamily: "var(--font-sans)",
+                }}
+                onClick={() => setLocale("en")}
+              >
+                EN
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            {error && (
+              <div className="tp-alert tp-alert-error" role="alert">
+                {error}
+              </div>
+            )}
+            {message && (
+              <div className="tp-alert" role="status">
+                {message}
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="name"
+                className="label block tp-faded"
+                style={{ fontSize: "12px", marginBottom: "6px" }}
+              >
+                {t("profile.displayName")}
+              </label>
+              <input
+                id="name"
+                className="tp-input"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="promptpay"
+                className="label block tp-faded"
+                style={{ fontSize: "12px", marginBottom: "6px" }}
+              >
+                {t("profile.promptpayNumber")}
+              </label>
+              <input
+                id="promptpay"
+                className="tp-input"
+                value={promptpay}
+                onChange={(e) => setPromptpay(e.target.value)}
+                placeholder={t("profile.promptpayPlaceholder")}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="avatar"
+                className="label block tp-faded"
+                style={{ fontSize: "12px", marginBottom: "6px" }}
+              >
+                {t("profile.avatarImage")}
+              </label>
+              <input
+                id="avatar"
+                className="tp-input"
+                type="file"
+                accept="image/*"
+                onChange={(e) => setAvatar(e.target.files?.[0] || null)}
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="tp-btn w-full"
+              disabled={saving}
+              style={{
+                minHeight: "48px",
+                justifyContent: "center",
+                fontSize: "15px",
+                marginTop: "4px",
+              }}
+            >
+              {saving ? t("common.saving") : t("profile.saveProfile")}
+            </button>
+          </form>
+
+          <hr className="tp-dash" style={{ margin: "18px 0 14px" }} />
+
+          <button
+            type="button"
+            className="tp-btn tp-btn-paper w-full"
+            style={{
+              minHeight: "48px",
+              justifyContent: "center",
+              fontSize: "15px",
+              border: "2px solid var(--ink)",
+              boxShadow: "none",
+            }}
+            onClick={() => {
+              signOut();
+              window.location.href = "/login";
+            }}
+          >
+            {t("profile.signOut")}
+          </button>
+        </section>
+      </div>
+    </div>
   );
 }
 

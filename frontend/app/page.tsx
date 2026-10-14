@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CalendarDays, MoreVertical, Receipt, Users } from "lucide-react";
+import { Avatar } from "@/components/ui";
 import { Protected, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -73,36 +74,51 @@ function Dashboard() {
 
   return (
     <div className="tp-desk min-h-screen">
-      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-24 pt-4">
-        <header className="mb-5 flex items-center justify-between gap-3">
-          <Link href="/" className="logo-word text-inherit" style={{ fontSize: "20px" }}>
+      <header className="tp-printer w-full">
+        <div
+          className="tp-printer-in mx-auto w-full max-w-md"
+          style={{ padding: "12px 16px 14px" }}
+        >
+          <Link
+            href="/"
+            className="tp-brand logo-word"
+            style={{ fontSize: "18px", color: "var(--on-slot)" }}
+          >
             BILLGANG
           </Link>
-          <div className="flex items-center gap-2">
+          <nav className="tp-nav" style={{ gap: "8px" }} aria-label="main">
             <button
               type="button"
               onClick={() => setLocale(locale === "th" ? "en" : "th")}
-              className="tp-link cursor-pointer text-xs"
+              className="tp-btn tp-btn-paper"
+              style={{
+                minHeight: "32px",
+                padding: "0 10px",
+                fontSize: "12px",
+                boxShadow: "none",
+              }}
               title={locale === "th" ? "English" : "ไทย"}
             >
               {locale === "th" ? "EN" : "ไทย"}
             </button>
             <Link
-              href="/join"
-              className="tp-link text-xs"
-            >
-              {t("home.joinBill")}
-            </Link>
-            <Link
               href="/profile"
-              className="tp-link text-xs"
+              className="inline-flex items-center"
               aria-label={t("profile.title")}
+              title={user?.display_name || t("profile.title")}
             >
-              {user?.display_name || t("profile.title")}
+              <Avatar
+                size="small"
+                user={user || undefined}
+                className="ring-2 ring-[var(--accent-bright)]"
+              />
             </Link>
-          </div>
-        </header>
+          </nav>
+        </div>
+        <div className="tp-slot-gap" aria-hidden="true" />
+      </header>
 
+      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-24 pt-5">
         <div className="mb-6 grid grid-cols-2 gap-3">
           <button
             type="button"
