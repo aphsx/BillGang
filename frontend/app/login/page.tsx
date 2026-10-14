@@ -2,24 +2,36 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Logo, Button, ErrorMessage, Input } from "@/components/ui";
 import { GoogleSignIn } from "@/components/google-sign-in";
-import { LanguageSwitcher } from "@/components/language-switcher";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 
 export default function LoginPage() {
   const { user, loading, signIn, signInWithGoogle } = useAuth();
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [theme, setTheme] = useState<"paper" | "night">("paper");
 
   useEffect(() => {
     if (!loading && user) window.location.href = "/";
   }, [loading, user]);
+
+  useEffect(() => {
+    const saved = (localStorage.getItem("billgang-theme") as "paper" | "night") || "paper";
+    setTheme(saved);
+    document.documentElement.setAttribute("data-theme", saved);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "paper" ? "night" : "paper";
+    setTheme(next);
+    localStorage.setItem("billgang-theme", next);
+    document.documentElement.setAttribute("data-theme", next);
+  };
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -54,67 +66,188 @@ export default function LoginPage() {
   );
 
   return (
-    <main className="relative grid min-h-screen w-full place-items-center bg-bg p-6">
-      <div className="absolute right-5 top-5">
-        <LanguageSwitcher />
-      </div>
-      <section className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <Logo />
-          <h1 className="mt-3 text-3xl font-bold">{t("auth.welcomeBack")}</h1>
-          <p className="mt-1 text-muted">{t("auth.tagline")}</p>
+    <div className="tp-desk min-h-screen flex flex-col justify-between items-center p-4 sm:p-8">
+      {/* Subtle Top Utilities */}
+      <header className="w-full max-w-[400px] flex justify-between items-center py-2 text-xs font-mono">
+        <Link href="/" className="logo-word text-inherit hover:opacity-80 transition-opacity">
+          BILLGANG
+        </Link>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="tp-link cursor-pointer"
+            title="สลับธีมโต๊ะ"
+          >
+            {theme === "paper" ? "🌙 NIGHT" : "☀️ PAPER"}
+          </button>
+          <span className="opacity-40">|</span>
+          <button
+            type="button"
+            onClick={() => setLocale(locale === "th" ? "en" : "th")}
+            className="tp-link cursor-pointer"
+            title="เปลี่ยนภาษา"
+          >
+            {locale === "th" ? "EN" : "ไทย"}
+          </button>
         </div>
-        <form onSubmit={submit}>
-          {error && <ErrorMessage>{error}</ErrorMessage>}
-          <div className="mb-4 grid gap-1.5">
-            <label className="text-xs font-bold text-muted" htmlFor="email">
-              {t("auth.email")}
-            </label>
-            <Input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t("auth.emailPlaceholder")}
-              autoComplete="email"
+      </header>
+
+      {/* Main Clean Thermal Receipt */}
+      <main className="my-auto w-full max-w-[400px]">
+        <div
+          className="tp-slip tp-tear-top tp-tear-bot tp-receipt"
+          style={{
+            padding: "32px 28px 24px",
+            boxSizing: "border-box",
+          }}
+        >
+          {/* Header */}
+          <div className="receipt-title tp-center" style={{ fontSize: "20px" }}>
+            SIGN IN
+          </div>
+          <div className="tp-center tp-faded" style={{ fontSize: "13px", marginTop: "2px" }}>
+            เข้าสู่ระบบเพื่อจัดการบิล
+          </div>
+
+          <hr className="tp-dash" style={{ margin: "14px 0 16px" }} />
+
+          {/* Error Message */}
+          {error && (
+            <div
+              className="tp-alert tp-alert-error"
+              role="alert"
+              style={{ marginBottom: "16px" }}
+            >
+              {error}
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <div>
+              <label
+                htmlFor="email"
+                className="label block"
+                style={{ fontSize: "12px", marginBottom: "6px" }}
+              >
+                อีเมล (EMAIL)
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                autoComplete="email"
+                className="tp-input"
+                disabled={submitting}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="password"
+                className="label block"
+                style={{ fontSize: "12px", marginBottom: "6px" }}
+              >
+                รหัสผ่าน (PASSWORD)
+              </label>
+              <input
+                id="password"
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                autoComplete="current-password"
+                className="tp-input"
+                disabled={submitting}
+              />
+            </div>
+
+            <div style={{ marginTop: "8px" }}>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="tp-btn"
+                style={{
+                  width: "100%",
+                  justifyContent: "center",
+                  minHeight: "48px",
+                  fontSize: "16px",
+                }}
+              >
+                {submitting ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}
+              </button>
+            </div>
+          </form>
+
+          {/* Divider */}
+          <div style={{ margin: "16px 0 14px" }}>
+            <hr className="tp-dash" />
+            <div
+              className="tp-center tp-faded"
+              style={{ fontSize: "12px", marginTop: "4px" }}
+            >
+              หรือเข้าสู่ระบบด้วย
+            </div>
+          </div>
+
+          {/* Google Sign In */}
+          {googleSubmitting && (
+            <p
+              className="tp-center tp-faded"
+              style={{ fontSize: "13px", margin: "4px 0" }}
+            >
+              กำลังเข้าสู่ระบบผ่าน Google...
+            </p>
+          )}
+          <div className="w-full flex justify-center">
+            <GoogleSignIn
+              onCredential={handleGoogleCredential}
+              loading={googleSubmitting}
             />
           </div>
-          <div className="mb-4 grid gap-1.5">
-            <label className="text-xs font-bold text-muted" htmlFor="password">
-              {t("auth.password")}
-            </label>
-            <Input
-              id="password"
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={t("auth.passwordPlaceholder")}
-              autoComplete="current-password"
+
+          <hr className="tp-dash" style={{ margin: "20px 0 14px" }} />
+
+          {/* Register Link */}
+          <div className="tp-center" style={{ fontSize: "14px" }}>
+            <span className="tp-soft">ยังไม่มีบัญชี?</span>{" "}
+            <Link href="/register" className="tp-link tp-accent">
+              <b>สมัครสมาชิก</b>
+            </Link>
+          </div>
+
+          {/* Barcode */}
+          <div className="flex justify-center mt-4 mb-2">
+            <img
+              className="tp-px"
+              src="/_blob/5f05751c62c38089cf13c92d6e33257d"
+              alt=""
+              width="180"
+              height="36"
+              style={{ width: "180px", height: "36px" }}
             />
           </div>
-          <Button type="submit" className="min-h-14 w-full" loading={submitting}>
-            {submitting ? t("auth.signingIn") : t("auth.signIn")}
-          </Button>
-        </form>
-        <div className="my-5 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-          <span>{t("common.or")}</span>
+
+          {/* Footer Note */}
+          <div
+            className="tp-center tp-faded"
+            style={{ fontSize: "11px", letterSpacing: "0.08em" }}
+          >
+            THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ
+          </div>
         </div>
-        {googleSubmitting && (
-          <p className="mb-3 text-center text-sm text-muted">
-            {t("auth.signingInWithGoogle")}
-          </p>
-        )}
-        <GoogleSignIn onCredential={handleGoogleCredential} loading={googleSubmitting} />
-        <p className="my-5 text-center text-sm text-muted">
-          {t("auth.newToBillGang")}{" "}
-          <Link className="font-bold text-blue" href="/register">
-            {t("auth.createAccount")}
-          </Link>
-        </p>
-      </section>
-    </main>
+      </main>
+
+      {/* Subtle Bottom Footer */}
+      <footer className="w-full max-w-[400px] text-center py-4 text-xs tp-faded">
+        BILLGANG © 2026 · THERMAL PRINT EDITION
+      </footer>
+    </div>
   );
 }

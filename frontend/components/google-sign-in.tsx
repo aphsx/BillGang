@@ -56,19 +56,25 @@ export function GoogleSignIn({ onCredential, loading = false }: GoogleSignInProp
     };
   }, [clientId]);
 
+  const initializedRef = useRef(false);
+
   useEffect(() => {
     if (!clientId || !ready || !buttonRef.current || !window.google) return;
 
+    if (!initializedRef.current) {
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: (response) => {
+          setError("");
+          void onCredential(response.credential);
+        },
+        ux_mode: "popup",
+      });
+      initializedRef.current = true;
+    }
+
     buttonRef.current.replaceChildren();
     const buttonWidth = Math.min(400, buttonRef.current.clientWidth || 400);
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      callback: (response) => {
-        setError("");
-        void onCredential(response.credential);
-      },
-      ux_mode: "popup",
-    });
     window.google.accounts.id.renderButton(buttonRef.current, {
       theme: "outline",
       size: "large",

@@ -158,6 +158,15 @@ body { margin: 0; background: var(--desk); color: var(--on-desk); font-family: v
 .tp-slip .tp-link:hover { color: var(--accent); }
 .tp-link:focus-visible, .tp-link.is-focus { outline: none; box-shadow: var(--focus-ring); }
 
+/* ---------- inputs & forms ---------- */
+.tp-input { box-sizing: border-box; width: 100%; min-height: 48px; padding: 10px 14px; border: var(--line-rule) solid var(--ink); border-radius: var(--radius-none); background: var(--paper); color: var(--ink); font-family: var(--font-mono); font-size: 15px; line-height: 1.5; box-shadow: 3px 3px 0 var(--ink); }
+.tp-input:focus { outline: none; box-shadow: var(--focus-ring); border-color: var(--accent); }
+.tp-input::placeholder { color: var(--ink-faded); font-family: var(--font-sans); font-size: 14px; }
+.tp-input:disabled { background: var(--paper-shade); color: var(--ink-faded); cursor: not-allowed; }
+
+.tp-alert { border: var(--line-rule) dashed var(--ink); background: var(--paper-shade); padding: var(--space-3) var(--space-4); font-family: var(--font-mono); font-size: 13px; line-height: 1.5; color: var(--ink); }
+.tp-alert-error { border-color: var(--ink); background: var(--paper-shade); color: var(--ink); }
+
 /* ---------- status ---------- */
 .tp-head { width: 32px; height: 32px; image-rendering: pixelated; flex: none; display: block; }
 .tp-person { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; font-family: var(--font-mono); font-size: 15px; }
