@@ -42,3 +42,15 @@ It uses ElysiaJS, Prisma, PostgreSQL/Neon, Cloudflare R2, and Groq for OCR. Requ
 3. Generate an invite code and share it.
 4. Assign items collaboratively over WebSocket.
 5. Review optimized debts, generate PromptPay QR, and upload a payment slip.
+
+## Thermal Print Design System (v1.1)
+
+The project source and assets for the Thermal Print redesign live in `billgang-thermal/` and `frontend/public/thermal/`.
+
+- **Live Design Spec Artifact**: [Claude Artifact](https://claude.ai/artifact/99RwP2pzcfWReaFuYM729M)
+- **Design Spec**: `billgang-thermal/design-thermal.md`
+- **Tokens**: `billgang-thermal/tokens.json` & `frontend/tokens.json`
+- **Stylesheet**: `billgang-thermal/bundle.css` & `frontend/app/thermal.css` (classes prefixed with `tp-*`)
+- **Interactive Demo**: `http://localhost:3001/thermal/thermal-demo.html`
+- **Mascot Animations**: 11 clips (`idle`, `idle-wave`, `idle-think`, `idle-sleepy`, `idle-groove`, `scanning-items`, `adding-up`, `calculating`, `result-ready`, `result-ready-loop`, `presenting-result`) with strips, sheets, APNGs, and GIFs available in `frontend/public/thermal/`.
+

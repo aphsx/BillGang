@@ -1,0 +1,128 @@
+{
+  "style": "Billgang Thermal Print",
+  "frameWidth": 96,
+  "frameHeight": 96,
+  "frameMs": 70,
+  "inks": {
+    "ink": "#23211E",
+    "accent": "#2D6BDC",
+    "paper": "transparent (show on #FBFAF6)"
+  },
+  "animations": {
+    "idle": {
+      "strip": "thermal-idle-strip.png",
+      "frames": 64,
+      "frameMs": 70,
+      "durationMs": 4480,
+      "loop": true,
+      "screen": "home",
+      "sheetStartIndex": 0,
+      "keyFrame": 0
+    },
+    "idle-wave": {
+      "strip": "thermal-idle-wave-strip.png",
+      "frames": 48,
+      "frameMs": 70,
+      "durationMs": 3360,
+      "loop": true,
+      "screen": "home",
+      "sheetStartIndex": 64,
+      "keyFrame": 12
+    },
+    "idle-groove": {
+      "strip": "thermal-idle-groove-strip.png",
+      "frames": 32,
+      "frameMs": 70,
+      "durationMs": 2240,
+      "loop": true,
+      "screen": "home",
+      "sheetStartIndex": 112,
+      "keyFrame": 4
+    },
+    "idle-think": {
+      "strip": "thermal-idle-think-strip.png",
+      "frames": 48,
+      "frameMs": 70,
+      "durationMs": 3360,
+      "loop": true,
+      "screen": "home",
+      "sheetStartIndex": 144,
+      "keyFrame": 16
+    },
+    "idle-sleepy": {
+      "strip": "thermal-idle-sleepy-strip.png",
+      "frames": 64,
+      "frameMs": 70,
+      "durationMs": 4480,
+      "loop": true,
+      "screen": "home",
+      "sheetStartIndex": 192,
+      "keyFrame": 8
+    },
+    "scanning-items": {
+      "strip": "thermal-scanning-items-strip.png",
+      "frames": 48,
+      "frameMs": 70,
+      "durationMs": 3360,
+      "loop": true,
+      "screen": "scan",
+      "sheetStartIndex": 256,
+      "keyFrame": 12
+    },
+    "adding-up": {
+      "strip": "thermal-adding-up-strip.png",
+      "frames": 48,
+      "frameMs": 70,
+      "durationMs": 3360,
+      "loop": true,
+      "screen": "split",
+      "sheetStartIndex": 304,
+      "keyFrame": 28
+    },
+    "calculating": {
+      "strip": "thermal-calculating-strip.png",
+      "frames": 48,
+      "frameMs": 70,
+      "durationMs": 3360,
+      "loop": true,
+      "screen": "split",
+      "sheetStartIndex": 352,
+      "keyFrame": 28
+    },
+    "result-ready": {
+      "strip": "thermal-result-ready-strip.png",
+      "frames": 32,
+      "frameMs": 70,
+      "durationMs": 2240,
+      "loop": false,
+      "screen": "result",
+      "sheetStartIndex": 400,
+      "keyFrame": 16
+    },
+    "result-ready-loop": {
+      "strip": "thermal-result-ready-loop-strip.png",
+      "frames": 32,
+      "frameMs": 70,
+      "durationMs": 2240,
+      "loop": true,
+      "screen": "result",
+      "sheetStartIndex": 432,
+      "keyFrame": 4
+    },
+    "presenting-result": {
+      "strip": "thermal-presenting-result-strip.png",
+      "frames": 48,
+      "frameMs": 70,
+      "durationMs": 3360,
+      "loop": true,
+      "screen": "result",
+      "sheetStartIndex": 464,
+      "keyFrame": 36
+    }
+  },
+  "sheet": {
+    "image": "thermal-sheet.png",
+    "columns": 12,
+    "rows": 43
+  }
+}
