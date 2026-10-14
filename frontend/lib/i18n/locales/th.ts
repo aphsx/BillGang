@@ -51,7 +51,7 @@ export const th: TranslationDictionary = {
     createFirstBill: "สร้างบิลแรกของคุณ",
     createFirstBillDesc: "เริ่มสร้างบิลใหม่แล้วชวนเพื่อนมาหารกัน",
     whatWouldYouLikeToDo: "คุณต้องการทำอะไร?",
-    createNewBill: "สร้างบิลใหม่",
+    createNewBill: "คิดบิลใหม่",
     createNewBillDesc: "เริ่มสร้างบิลใหม่และเชิญเพื่อนเข้าร่วม",
     joinBill: "เข้าร่วมบิล",
     joinBillDesc: "ใช้รหัสเชิญหรือสแกน QR Code",
