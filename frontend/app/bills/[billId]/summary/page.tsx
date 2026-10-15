@@ -11,6 +11,7 @@ import type { BillDetails, DebtSummary, Payment, Transfer } from "@/lib/types";
 import { BillShareModal } from "@/components/bill-share-modal";
 import { Avatar, shortName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
+import { MascotLoading } from "@/components/mascot-loading";
 
 function transferPayment(payments: Payment[], transfer: Transfer) {
   return payments.find(
@@ -186,10 +187,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
             </button>
           </div>
         ) : (
-          <div
-            className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--rule)] border-t-[var(--accent)]"
-            aria-label="loading"
-          />
+          <MascotLoading fullScreen={false} />
         )}
       </div>
     );
@@ -831,11 +829,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
 export default function SummaryPage() {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="grid min-h-screen place-items-center">
-        <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
-      </div>
-    );
+    return <MascotLoading fullScreen />;
   }
   return <SummaryContent publicView={!user} />;
 }

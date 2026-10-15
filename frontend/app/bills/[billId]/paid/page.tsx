@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { BillNav } from "@/components/bill-nav";
 import { Button, ErrorMessage, downloadSvg } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
+import { MascotLoading } from "@/components/mascot-loading";
 import type { Bill, Payment, User } from "@/lib/types";
 
 function PaymentContent() {
@@ -119,7 +120,7 @@ function PaymentContent() {
     return (
       <div className="grid min-h-screen place-items-center px-5 text-center">
         {loading ? (
-          <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
+          <MascotLoading fullScreen={false} />
         ) : (
           <div>
             {error && <ErrorMessage>{error}</ErrorMessage>}
@@ -153,9 +154,7 @@ function PaymentContent() {
       <div className="px-5">
         {error && <ErrorMessage>{error}</ErrorMessage>}
         {loading ? (
-          <div className="grid min-h-[70vh] place-items-center">
-            <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
-          </div>
+          <MascotLoading fullScreen={false} />
         ) : confirmed ? (
           <div className="grid min-h-[70vh] place-items-center text-center">
             <div>
@@ -249,11 +248,7 @@ function PaymentContent() {
 function PaymentPageInner() {
   return (
     <Suspense
-      fallback={
-        <div className="grid min-h-screen place-items-center">
-          <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
-        </div>
-      }
+      fallback={<MascotLoading fullScreen />}
     >
       <PaymentContent />
     </Suspense>

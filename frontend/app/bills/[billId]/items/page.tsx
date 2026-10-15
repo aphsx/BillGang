@@ -8,6 +8,7 @@ import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
+import { MascotLoading } from "@/components/mascot-loading";
 
 import { OcrLoading } from "@/components/ocr-loading";
 const OCR_MAX_WAIT_MS = 90_000;
@@ -208,14 +209,7 @@ function ItemsPageContent() {
   }
 
   if (!details) {
-    return (
-      <div className="tp-desk grid min-h-screen place-items-center">
-        <div
-          className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--rule)] border-t-[var(--accent)]"
-          aria-label="loading"
-        />
-      </div>
-    );
+    return <MascotLoading fullScreen />;
   }
 
   const displayedItems = [...details.items, ...draftItems];

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import { MascotLoading } from "@/components/mascot-loading";
 
 export default function LoginPage() {
   const { user, loading, signIn, signInWithGoogle } = useAuth();
@@ -67,18 +68,7 @@ export default function LoginPage() {
   const showWaitScreen = googleSubmitting || (!loading && !!user);
 
   if (showWaitScreen) {
-    return (
-      <div className="tp-desk flex min-h-[100dvh] flex-col items-center justify-center gap-5 px-4">
-        <div
-          className="tp-sprite tp-clip-scanning-items"
-          role="img"
-          aria-label={t("auth.pleaseWait")}
-        />
-        <p className="label tp-faded tp-wait-text" style={{ fontSize: "15px", margin: 0 }}>
-          {t("auth.pleaseWait")}
-        </p>
-      </div>
-    );
+    return <MascotLoading fullScreen />;
   }
 
   return (

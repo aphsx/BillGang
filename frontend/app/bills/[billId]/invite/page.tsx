@@ -8,6 +8,7 @@ import { useParams } from "next/navigation";
 import { Protected } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { MascotLoading } from "@/components/mascot-loading";
 import type { BillDetails } from "@/lib/types";
 import { BillNav } from "@/components/bill-nav";
 import { Button, ErrorMessage, downloadSvg } from "@/components/ui";
@@ -67,11 +68,7 @@ function InviteContent() {
   }
 
   if (!details) {
-    return (
-      <div className="grid min-h-screen place-items-center">
-        <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
-      </div>
-    );
+    return <MascotLoading fullScreen />;
   }
 
   return (

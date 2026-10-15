@@ -9,6 +9,7 @@ import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { Avatar, AvatarStack, fullName, shortName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
+import { MascotLoading } from "@/components/mascot-loading";
 
 /** People added on this page live only in the browser until the user continues. */
 const PENDING_PREFIX = "pending-member-";
@@ -264,14 +265,7 @@ function AssignContent() {
   const remainingUnits = splitItem ? Math.max(splitItem.quantity - allocatedUnits, 0) : 0;
 
   if (!details) {
-    return (
-      <div className="tp-desk grid min-h-screen place-items-center">
-        <div
-          className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--rule)] border-t-[var(--accent)]"
-          aria-label="loading"
-        />
-      </div>
-    );
+    return <MascotLoading fullScreen />;
   }
 
   const paperBtn = {

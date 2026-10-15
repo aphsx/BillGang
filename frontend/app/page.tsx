@@ -7,6 +7,7 @@ import { shortName } from "@/components/ui";
 import { Protected, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { MascotLoading } from "@/components/mascot-loading";
 import type { Bill } from "@/lib/types";
 
 function BillThumbnail({ imageUrl }: { imageUrl?: string | null }) {
@@ -202,12 +203,7 @@ function Dashboard() {
         )}
 
         {loading ? (
-          <div className="grid min-h-48 place-items-center">
-            <div
-              className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--rule)] border-t-[var(--accent)]"
-              aria-label="loading"
-            />
-          </div>
+          <MascotLoading fullScreen={false} />
         ) : visible.length === 0 ? (
           <div
             className="tp-slip tp-tear-bot tp-center"
