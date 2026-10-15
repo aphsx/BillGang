@@ -10,6 +10,10 @@ import type { BillDetails, BillItem } from "@/lib/types";
 import { Avatar, AvatarStack, shortName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
+/** People added on this page live only in the browser until the user continues. */
+const PENDING_PREFIX = "pending-member-";
+const isPendingMember = (userId?: string | null) => Boolean(userId?.startsWith(PENDING_PREFIX));
+
 function splitEqually(quantity: number, userIds: string[]) {
   const base = Math.floor(quantity / userIds.length);
   const remainder = quantity % userIds.length;
@@ -45,7 +49,6 @@ function AssignContent() {
   const [payerOpen, setPayerOpen] = useState(false);
   const [addPersonOpen, setAddPersonOpen] = useState(false);
   const [personName, setPersonName] = useState("");
-  const [addingPerson, setAddingPerson] = useState(false);
   const [splitItem, setSplitItem] = useState<BillItem | null>(null);
   const [allocation, setAllocation] = useState<Record<string, number>>({});
   const [draftAllocations, setDraftAllocations] = useState<Record<string, Record<string, number>>>({});
@@ -82,6 +85,12 @@ function AssignContent() {
   }, [details, selectedUserId]);
 
   async function setPayer(userId: string) {
+    if (isPendingMember(userId)) {
+      // Not in the DB yet: remember the choice locally, it is saved on continue.
+      setDetails((current) => current && { ...current, bill: { ...current.bill, paid_by: userId } });
+      setPayerOpen(false);
+      return;
+    }
     try {
       const result = await api.payer(billId, userId);
       setDetails((current) => current && { ...current, bill: result.bill });
@@ -91,20 +100,31 @@ function AssignContent() {
     }
   }
 
-  async function addPerson(event: React.FormEvent) {
+  function addPerson(event: React.FormEvent) {
     event.preventDefault();
-    setAddingPerson(true);
+    if (!details) return;
+    const taken = new Set(
+      details.members
+        .map((member) => member.user.display_name?.trim().toUpperCase())
+        .filter(Boolean),
+    );
+    const name =
+      personName.trim() ||
+      Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index)).find(
+        (letter) => !taken.has(letter),
+      ) ||
+      `Person ${details.members.length + 1}`;
+    const id = `${PENDING_PREFIX}${crypto.randomUUID()}`;
+    const member: BillDetails["members"][number] = {
+      bill_id: billId,
+      user_id: id,
+      role: "guest",
+      user: { id, email: "", display_name: name, avatar_url: null, promptpay_number: null },
+    };
+    setDetails((current) => current && { ...current, members: [...current.members, member] });
     setError("");
-    try {
-      const result = await api.addMember(billId, personName.trim() || undefined);
-      setDetails((current) => current && { ...current, members: [...current.members, result.member] });
-      setPersonName("");
-      setAddPersonOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add person");
-    } finally {
-      setAddingPerson(false);
-    }
+    setPersonName("");
+    setAddPersonOpen(false);
   }
 
   function openSplit(item: BillItem) {
@@ -165,6 +185,39 @@ function AssignContent() {
     setSavingBill(true);
     setError("");
     try {
+      // 1) Persist locally-added people (one by one so a retry never duplicates them).
+      const idMap: Record<string, string> = {};
+      for (const member of details.members.filter((m) => isPendingMember(m.user_id))) {
+        const result = await api.addMember(billId, member.user.display_name || undefined);
+        const realId = result.member.user_id;
+        idMap[member.user_id] = realId;
+        setDetails((current) =>
+          current && {
+            ...current,
+            bill: current.bill.paid_by === member.user_id ? { ...current.bill, paid_by: realId } : current.bill,
+            members: current.members.map((m) => (m.user_id === member.user_id ? result.member : m)),
+          },
+        );
+        setDraftAllocations((current) =>
+          Object.fromEntries(
+            Object.entries(current).map(([itemId, alloc]) => [
+              itemId,
+              Object.fromEntries(
+                Object.entries(alloc).map(([uid, qty]) => [uid === member.user_id ? realId : uid, qty]),
+              ),
+            ]),
+          ),
+        );
+        setSelectedUserId((current) => (current === member.user_id ? realId : current));
+      }
+
+      // 2) Payer chosen while still a local person.
+      const pendingPayer = details.bill.paid_by;
+      if (isPendingMember(pendingPayer) && pendingPayer && idMap[pendingPayer]) {
+        await api.payer(billId, idMap[pendingPayer]);
+      }
+
+      // 3) Assignments, using real ids.
       await Promise.all(
         details.items.map((item) =>
           api.setItemAssignments(
@@ -172,7 +225,7 @@ function AssignContent() {
             item.id,
             Object.entries(currentDrafts[item.id] || {})
               .filter(([, quantity]) => quantity > 0)
-              .map(([user_id, quantity]) => ({ user_id, quantity })),
+              .map(([user_id, quantity]) => ({ user_id: idMap[user_id] ?? user_id, quantity })),
           ),
         ),
       );
@@ -519,10 +572,9 @@ function AssignContent() {
               <button
                 type="submit"
                 className="tp-btn"
-                disabled={addingPerson}
                 style={{ minHeight: "48px", justifyContent: "center" }}
               >
-                {addingPerson ? t("common.saving") : t("common.ok")}
+                {t("common.ok")}
               </button>
             </div>
           </form>
