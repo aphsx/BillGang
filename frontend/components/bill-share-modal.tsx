@@ -185,12 +185,10 @@ export function BillShareModal({
     try {
       const isSlip = format === "slip";
       const bgColor = isSlip
-        ? theme === "dark"
-          ? "#12151d"
-          : "#ffffff"
+        ? "#fbfaf6"
         : theme === "dark"
-          ? "#090d16"
-          : "#f4f6fb";
+          ? "#1b1a18"
+          : "#dedbd3";
 
       // 2x Retina pixel ratio gives razor-sharp text and pixel-aligned borders
       const canvas = await toCanvas(node, {
