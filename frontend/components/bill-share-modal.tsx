@@ -378,24 +378,24 @@ export function BillShareModal({
                 filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
               }}
             >
-              <div className="flex items-center justify-between pb-2.5" style={{ borderBottom: "2px solid var(--ink)", fontSize: "11px" }}>
+              <div className="flex items-center justify-between pb-2" style={{ borderBottom: "1px solid var(--ink)", fontSize: "11px" }}>
                 <span style={{ fontWeight: 700, letterSpacing: "0.14em" }}>BILLGANG</span>
                 <span className="tp-faded">{billDate}</span>
               </div>
 
-              <div className="flex items-center justify-between gap-3 py-3" style={{ borderBottom: "1px dashed var(--ink)" }}>
+              <div className="flex items-center justify-between gap-3 py-2.5" style={{ borderBottom: "1px dashed var(--rule)" }}>
                 <div className="min-w-0 flex-1">
                   <h3 className="m-0 truncate font-bold" style={{ fontSize: "16px", lineHeight: 1.2 }}>
                     {details.bill.name}
                   </h3>
-                  <div className="mt-1 font-bold tabular-nums" style={{ fontSize: "22px", color: ACCENT }}>
+                  <div className="mt-1 font-bold tabular-nums" style={{ fontSize: "20px", color: ACCENT }}>
                     {money(total)}
                   </div>
                 </div>
                 {activeImage && !imageError && (
                   <div
-                    className="h-14 w-14 shrink-0 overflow-hidden"
-                    style={{ border: "2px solid var(--ink)", background: "var(--paper-shade)" }}
+                    className="h-12 w-12 shrink-0 overflow-hidden"
+                    style={{ border: "1px solid var(--ink)", background: "var(--paper-shade)" }}
                   >
                     <img
                       crossOrigin="anonymous"
@@ -408,47 +408,49 @@ export function BillShareModal({
                 )}
               </div>
 
-              <div className="py-2.5">
-                <div className="tp-faded flex items-center justify-between pb-1.5" style={{ fontSize: "10px", fontWeight: 700 }}>
+              <div className="py-2">
+                <div className="tp-faded flex items-center justify-between pb-1" style={{ fontSize: "10px", fontWeight: 700 }}>
                   <span>ใครจ่ายเท่าไหร่</span>
                   <span>ยอดที่ต้องโอน</span>
                 </div>
-                {debts.per_person.map((person) => {
-                  const isPayer = person.user_id === payerId;
-                  const isConfirmed = payments.some(
-                    (p) =>
-                      p.from_user_id === person.user_id &&
-                      p.to_user_id === payerId &&
-                      p.status === "confirmed",
-                  );
-                  const name = person.user?.display_name || person.user?.email || "สมาชิก";
-                  return (
-                    <div
-                      key={person.user_id}
-                      className="flex items-center justify-between py-2"
-                      style={{ fontSize: "13px", borderTop: "1px dashed var(--rule)" }}
-                    >
-                      <div className="flex min-w-0 items-center gap-1.5 pr-2">
-                        <span className="truncate font-medium">{name}</span>
-                        {isPayer && (
-                          <span className="shrink-0 px-1.5 py-0.5" style={{ fontSize: "9px", background: "var(--paper-shade)" }}>
-                            ผู้จ่าย
-                          </span>
-                        )}
-                        {isConfirmed && !isPayer && (
-                          <span className="tp-faded shrink-0" style={{ fontSize: "9px" }}>
-                            โอนแล้ว
-                          </span>
-                        )}
+                <div className="space-y-0.5">
+                  {debts.per_person.map((person) => {
+                    const isPayer = person.user_id === payerId;
+                    const isConfirmed = payments.some(
+                      (p) =>
+                        p.from_user_id === person.user_id &&
+                        p.to_user_id === payerId &&
+                        p.status === "confirmed",
+                    );
+                    const name = person.user?.display_name || person.user?.email || "สมาชิก";
+                    return (
+                      <div
+                        key={person.user_id}
+                        className="flex items-center justify-between py-0.5"
+                        style={{ fontSize: "13px", lineHeight: "1.3" }}
+                      >
+                        <div className="flex min-w-0 items-center gap-1.5 pr-2">
+                          <span className="truncate font-medium">{name}</span>
+                          {isPayer && (
+                            <span className="shrink-0 px-1.5 py-0.5" style={{ fontSize: "9px", background: "var(--paper-shade)" }}>
+                              ผู้จ่าย
+                            </span>
+                          )}
+                          {isConfirmed && !isPayer && (
+                            <span className="tp-faded shrink-0" style={{ fontSize: "9px" }}>
+                              โอนแล้ว
+                            </span>
+                          )}
+                        </div>
+                        <span className="shrink-0 font-bold tabular-nums">{money(person.owed)}</span>
                       </div>
-                      <span className="shrink-0 font-bold tabular-nums">{money(person.owed)}</span>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
 
               {(vat > 0 || service > 0 || discount > 0) && (
-                <div className="tp-soft space-y-0.5 pb-1 pt-2" style={{ fontSize: "10px", borderTop: "1px dashed var(--ink)" }}>
+                <div className="tp-soft space-y-0.5 pb-1 pt-2" style={{ fontSize: "10px", borderTop: "1px dashed var(--rule)" }}>
                   <div className="flex justify-between">
                     <span>ยอดอาหาร</span>
                     <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(subtotal)}</span>
@@ -474,7 +476,7 @@ export function BillShareModal({
                 </div>
               )}
 
-              <div className="mt-3 pt-2.5" style={{ borderTop: "2px solid var(--ink)", fontSize: "12px" }}>
+              <div className="mt-2.5 pt-2" style={{ borderTop: "1px dashed var(--rule)", fontSize: "12px" }}>
                 {payerPromptPay ? (
                   <div className="flex items-baseline justify-between">
                     <span className="tp-faded">พร้อมเพย์ ({payerName})</span>
