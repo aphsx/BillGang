@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Check, Link2, Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { Protected } from "@/lib/auth";
 import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
-import { BillNav } from "@/components/bill-nav";
-import { Avatar, AvatarStack, Card, ErrorMessage, Input, shortName } from "@/components/ui";
+import { Avatar, AvatarStack, shortName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function splitEqually(quantity: number, userIds: string[]) {
@@ -39,7 +38,7 @@ function itemAllocation(item: BillItem, userIds: string[]) {
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [error, setError] = useState("");
@@ -47,7 +46,6 @@ function AssignContent() {
   const [addPersonOpen, setAddPersonOpen] = useState(false);
   const [personName, setPersonName] = useState("");
   const [addingPerson, setAddingPerson] = useState(false);
-  const [assigningAll, setAssigningAll] = useState(false);
   const [splitItem, setSplitItem] = useState<BillItem | null>(null);
   const [allocation, setAllocation] = useState<Record<string, number>>({});
   const [draftAllocations, setDraftAllocations] = useState<Record<string, Record<string, number>>>({});
@@ -107,25 +105,6 @@ function AssignContent() {
     } finally {
       setAddingPerson(false);
     }
-  }
-
-  function assignAllToOwner() {
-    if (!details || details.members.length !== 1 || assigningAll) return;
-    const ownerId = details.bill.created_by;
-    const userIds = details.members.map((member) => member.user_id);
-    const unassigned = details.items.filter((item) => {
-      const current = draftAllocations[item.id] || itemAllocation(item, userIds);
-      return Object.values(current).reduce((sum, quantity) => sum + quantity, 0) < item.quantity;
-    });
-    if (unassigned.length === 0) return;
-
-    setAssigningAll(true);
-    setError("");
-    setDraftAllocations((current) => ({
-      ...current,
-      ...Object.fromEntries(unassigned.map((item) => [item.id, { [ownerId]: item.quantity }])),
-    }));
-    setAssigningAll(false);
   }
 
   function openSplit(item: BillItem) {
@@ -226,286 +205,408 @@ function AssignContent() {
         .filter(([, quantity]) => quantity > 0)
         .map(([userId]) => userId),
     );
-  const unassignedCount =
-    details?.items.filter((item) => {
-      const assigned = allocationFor(item);
-      return Object.values(assigned).reduce((sum, quantity) => sum + quantity, 0) < item.quantity;
-    }).length || 0;
   const allocatedUnits = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
   const remainingUnits = splitItem ? Math.max(splitItem.quantity - allocatedUnits, 0) : 0;
 
   if (!details) {
     return (
-      <div className="grid min-h-screen place-items-center">
-        <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
+      <div className="tp-desk grid min-h-screen place-items-center">
+        <div
+          className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--rule)] border-t-[var(--accent)]"
+          aria-label="loading"
+        />
       </div>
     );
   }
 
+  const paperBtn = {
+    minHeight: "32px",
+    padding: "0 10px",
+    fontSize: "12px",
+    boxShadow: "none",
+  } as const;
+
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-32">
-      <BillNav bill={details.bill} title={t("assign.title")} backHref={`/bills/${billId}/items`} />
-      <button
-        className="my-3 flex w-full items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 text-left text-ink"
-        data-testid="payer-toggle"
-        onClick={() => setPayerOpen(!payerOpen)}
-      >
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-100 text-xl">🧾</span>
-        <span className="grid flex-1 gap-1">
-          <small className="text-xs text-muted">{t("summary.payer")}</small>
-          <strong>{payer ? shortName(payer.user) : t("summary.selectPayer")}</strong>
-        </span>
-        <span className="text-muted">›</span>
-      </button>
-      {payerOpen && (
-        <div className="mb-3 grid gap-1.5 rounded-2xl border border-line bg-white p-4" data-testid="payer-list">
-          <strong className="mb-1.5">{t("summary.whoPaid")}</strong>
-          {orderedMembers.map((member) => (
+    <div className="tp-desk min-h-screen">
+      <header className="tp-printer sticky top-0 z-40 w-full">
+        <div
+          className="tp-printer-in mx-auto w-full max-w-md"
+          style={{ padding: "12px 16px 14px" }}
+        >
+          <Link
+            href={`/bills/${billId}/items`}
+            className="tp-brand"
+            style={{
+              color: "var(--on-slot)",
+              fontFamily: "var(--font-mono)",
+              fontSize: "14px",
+              textDecoration: "none",
+            }}
+          >
+            ← {t("common.back")}
+          </Link>
+          <nav className="tp-nav" style={{ gap: "8px" }}>
             <button
-              className="flex items-center gap-2.5 border-0 bg-transparent py-2 text-left text-ink"
-              data-testid={`payer-${member.user_id}`}
-              key={member.user_id}
-              onClick={() => void setPayer(member.user_id)}
+              type="button"
+              onClick={() => setLocale(locale === "th" ? "en" : "th")}
+              className="tp-btn tp-btn-paper"
+              style={paperBtn}
             >
-              <Avatar size="small" user={member.user} />
-              <span className="flex-1">{shortName(member.user)}</span>
-              {details.bill.paid_by === member.user_id && <Check size={18} />}
+              {locale === "th" ? "EN" : "ไทย"}
             </button>
-          ))}
+          </nav>
         </div>
-      )}
-      <div className="mb-3 min-w-0 overflow-hidden rounded-2xl border border-line bg-white px-4 py-3">
-        <span className="mb-2 block text-xs font-bold text-muted">{t("summary.assignedTo")}</span>
-        <div className="flex min-w-0 flex-wrap items-start justify-start gap-x-2 gap-y-1">
-          {orderedMembers.map((member) => {
-            const selected = selectedUserId === member.user_id;
-            return (
+      </header>
+
+      <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
+        <div
+          className="receipt-title mb-4 truncate"
+          style={{ fontWeight: 700, WebkitTextStroke: "0.35px currentColor" }}
+        >
+          {details.bill.name}
+        </div>
+
+        <button
+          type="button"
+          className="tp-slip tp-tear-bot mb-3 flex w-full cursor-pointer items-center gap-3 text-left"
+          data-testid="payer-toggle"
+          onClick={() => setPayerOpen(!payerOpen)}
+          style={{
+            padding: "12px 14px",
+            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+          }}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="label tp-faded block" style={{ fontSize: "11px" }}>
+              {t("summary.payer")}
+            </span>
+            <strong style={{ fontSize: "15px" }}>
+              {payer ? shortName(payer.user) : t("summary.selectPayer")}
+            </strong>
+          </span>
+          <span className="tp-faded">›</span>
+        </button>
+
+        {payerOpen && (
+          <div
+            className="tp-slip tp-tear-bot mb-3"
+            data-testid="payer-list"
+            style={{
+              padding: "14px",
+              filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+            }}
+          >
+            <strong className="mb-2 block" style={{ fontSize: "14px" }}>
+              {t("summary.whoPaid")}
+            </strong>
+            {orderedMembers.map((member) => (
               <button
                 type="button"
+                className="flex w-full cursor-pointer items-center gap-2.5 border-0 bg-transparent py-2 text-left"
+                data-testid={`payer-${member.user_id}`}
                 key={member.user_id}
-                data-testid={`assign-person-${member.user_id}`}
-                aria-pressed={selected}
-                onClick={() => setSelectedUserId(member.user_id)}
-                className={`grid w-14 flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs ${
-                  selected ? "font-bold text-blue" : "text-muted"
-                }`}
+                onClick={() => void setPayer(member.user_id)}
               >
-                <span className={`grid h-8 w-8 place-items-center rounded-full ${selected ? "ring-2 ring-blue ring-offset-1" : ""}`}>
-                  <Avatar size="tiny" className="h-6 w-6 text-xs" user={member.user} />
-                </span>
-                <span className="text-center text-[11px] leading-tight">{shortName(member.user)}</span>
+                <Avatar size="small" user={member.user} />
+                <span className="flex-1">{shortName(member.user)}</span>
+                {details.bill.paid_by === member.user_id && <Check size={18} />}
               </button>
-            );
-          })}
-          <button
-            type="button"
-            className="grid w-14 flex-none justify-items-center gap-1.5 border-0 bg-transparent p-0 text-xs text-blue"
-            data-testid="add-person"
-            onClick={() => setAddPersonOpen(true)}
-          >
-            <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-dashed border-blue">
-              <Plus size={17} />
-            </span>
-            <span className="text-center text-[11px] leading-tight">Add person</span>
-          </button>
-        </div>
-        {selectedMember && (
-          <p className="mt-3 text-sm text-muted">
-            Tap items below to assign them to <strong className="text-ink">{shortName(selectedMember.user)}</strong>.
-          </p>
+            ))}
+          </div>
         )}
+
+        <div
+          className="tp-slip tp-tear-bot mb-3"
+          style={{
+            padding: "12px 14px",
+            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+          }}
+        >
+          <span className="label tp-faded mb-2 block" style={{ fontSize: "11px" }}>
+            {t("summary.assignedTo")}
+          </span>
+          <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-2">
+            {orderedMembers.map((member) => {
+              const selected = selectedUserId === member.user_id;
+              return (
+                <button
+                  type="button"
+                  key={member.user_id}
+                  data-testid={`assign-person-${member.user_id}`}
+                  aria-pressed={selected}
+                  onClick={() => setSelectedUserId(member.user_id)}
+                  className="grid w-14 flex-none cursor-pointer justify-items-center gap-1 border-0 bg-transparent p-0 text-xs"
+                  style={{
+                    fontWeight: selected ? 700 : 400,
+                    color: selected ? "var(--accent)" : "var(--ink-faded)",
+                  }}
+                >
+                  <span
+                    className="grid h-8 w-8 place-items-center overflow-hidden"
+                    style={{
+                      border: selected ? "2px solid var(--accent)" : "2px solid var(--ink)",
+                      background: "var(--paper-shade)",
+                    }}
+                  >
+                    <Avatar size="tiny" className="h-6 w-6 rounded-none text-xs" user={member.user} />
+                  </span>
+                  <span className="text-center text-[11px] leading-tight">
+                    {shortName(member.user)}
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="grid w-14 flex-none cursor-pointer justify-items-center gap-1 border-0 bg-transparent p-0 text-xs"
+              style={{ color: "var(--accent)" }}
+              data-testid="add-person"
+              onClick={() => setAddPersonOpen(true)}
+            >
+              <span
+                className="grid h-8 w-8 place-items-center"
+                style={{ border: "2px dashed var(--accent)" }}
+              >
+                <Plus size={17} />
+              </span>
+              <span className="text-center text-[11px] leading-tight">+</span>
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <div className="tp-alert tp-alert-error mb-3" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div
+          className="tp-slip tp-tear-bot mb-3"
+          style={{
+            padding: "14px",
+            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+          }}
+        >
+          <div className="mb-3">
+            <div className="font-bold" style={{ fontSize: "15px" }}>
+              {selectedMember
+                ? t("assign.selectPeople", { name: shortName(selectedMember.user) })
+                : t("assign.assignToMembers")}
+            </div>
+            <div className="tp-faded" style={{ fontSize: "12px" }}>
+              {money(total)} · {details.items.length}
+            </div>
+          </div>
+
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {details.items.length === 0 ? (
+              <li className="tp-faded" style={{ fontSize: "13px" }}>
+                {t("items.noItemsYet")}
+              </li>
+            ) : (
+              details.items.map((item) => {
+                const assigned = assignedIdsForItem(item);
+                const selectedHasItem = Boolean(selectedUserId && assigned.has(selectedUserId));
+                const stackedUsers = details.members
+                  .filter((member) => assigned.has(member.user_id))
+                  .map((member) => member.user);
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="flex w-full min-w-0 cursor-pointer items-center gap-3 border-2 border-[var(--ink)] px-3 py-2.5 text-left"
+                      style={{
+                        background: selectedHasItem ? "var(--paper-shade)" : "var(--paper)",
+                        borderColor: selectedHasItem ? "var(--accent)" : "var(--ink)",
+                      }}
+                      data-testid={`assign-item-${item.id}`}
+                      data-assigned={selectedHasItem ? "true" : "false"}
+                      onClick={() =>
+                        item.quantity === 1 ? void toggleItem(item) : openSplit(item)
+                      }
+                    >
+                      <span className="min-w-0 flex-1">
+                        <strong className="block truncate" style={{ fontSize: "14px" }}>
+                          {item.name}
+                        </strong>
+                        <span className="tp-faded block" style={{ fontSize: "12px" }}>
+                          x{item.quantity} · {money(item.unit_price)}
+                        </span>
+                      </span>
+                      <AvatarStack users={stackedUsers} />
+                      {item.quantity > 1 && <span className="tp-faded">›</span>}
+                    </button>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        </div>
       </div>
+
+      <div className="fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2">
+        <button
+          type="button"
+          className="tp-btn"
+          onClick={() => void continueToSummary()}
+          disabled={savingBill}
+          style={{
+            width: "100%",
+            minHeight: "48px",
+            justifyContent: "center",
+            fontSize: "14px",
+          }}
+        >
+          {savingBill ? t("common.saving") : t("assign.proceedToSummary")}
+        </button>
+      </div>
+
       {addPersonOpen && (
-        <div className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-5" role="dialog" aria-modal="true">
-          <form className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl" onSubmit={addPerson}>
-            <div className="mb-5 flex items-center justify-between">
+        <div
+          className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-5"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            className="tp-slip tp-tear-top w-full max-w-md"
+            onSubmit={addPerson}
+            style={{ padding: "20px 18px" }}
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <h2>Add person</h2>
-                <p className="mt-1 text-sm text-muted">Add someone locally without sending an invite.</p>
+                <div className="font-bold" style={{ fontSize: "16px" }}>
+                  +
+                </div>
+                <p className="tp-faded" style={{ fontSize: "13px", margin: "4px 0 0" }}>
+                  {t("assign.selectPeople")}
+                </p>
               </div>
               <button
                 type="button"
-                className="grid h-10 w-10 place-items-center rounded-full border-0 bg-soft text-muted"
-                aria-label="Close add person"
+                className="grid h-9 w-9 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                aria-label="Close"
                 onClick={() => setAddPersonOpen(false)}
               >
-                <X size={19} />
+                <X size={18} />
               </button>
             </div>
-            <label className="grid gap-1.5 text-xs font-bold text-muted" htmlFor="person-name">
-              Person name <span className="font-normal">(optional)</span>
-              <Input
-                id="person-name"
-                autoFocus
-                value={personName}
-                onChange={(event) => setPersonName(event.target.value)}
-                placeholder="e.g. Alice"
-                maxLength={255}
-              />
+            <label className="label tp-faded mb-1.5 block" style={{ fontSize: "12px" }} htmlFor="person-name">
+              {t("profile.displayName")}
             </label>
-            <p className="mt-3 text-xs text-muted">
-              Leave blank to create the next profile automatically, such as A, B, or C.
-            </p>
-            <div className="mt-5 grid grid-cols-2 gap-3">
+            <input
+              id="person-name"
+              className="tp-input"
+              autoFocus
+              value={personName}
+              onChange={(event) => setPersonName(event.target.value)}
+              maxLength={255}
+              style={{ minHeight: "44px" }}
+            />
+            <div className="mt-4 grid grid-cols-2 gap-2">
               <button
                 type="button"
-                className="min-h-12 rounded-2xl border border-line bg-white px-4 font-bold text-muted"
+                className="tp-btn tp-btn-paper"
                 onClick={() => setAddPersonOpen(false)}
+                style={{
+                  minHeight: "48px",
+                  justifyContent: "center",
+                  border: "2px solid var(--ink)",
+                  boxShadow: "none",
+                }}
               >
-                Cancel
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
-                className="min-h-12 rounded-2xl border-0 bg-blue px-4 font-bold text-white disabled:opacity-50"
+                className="tp-btn"
                 disabled={addingPerson}
+                style={{ minHeight: "48px", justifyContent: "center" }}
               >
-                {addingPerson ? "Adding..." : "Add person"}
+                {addingPerson ? t("common.saving") : t("common.ok")}
               </button>
             </div>
           </form>
         </div>
       )}
-      {error && <ErrorMessage>{error}</ErrorMessage>}
+
       {splitItem && (
-        <div className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-5" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h2>How many did {shortName(selectedMember?.user)} have?</h2>
-                <p className="mt-1 text-sm text-muted">{splitItem.name} · {splitItem.quantity} units total</p>
+        <div
+          className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-5"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="tp-slip tp-tear-top w-full max-w-md" style={{ padding: "20px 18px" }}>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-bold" style={{ fontSize: "16px" }}>
+                  {shortName(selectedMember?.user)}
+                </div>
+                <p className="tp-faded" style={{ fontSize: "13px", margin: "4px 0 0" }}>
+                  {splitItem.name} · x{splitItem.quantity}
+                </p>
               </div>
               <button
                 type="button"
-                className="grid h-10 w-10 place-items-center rounded-full border-0 bg-soft text-muted"
-                aria-label="Close assignment"
+                className="grid h-9 w-9 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                aria-label="Close"
                 onClick={closeSplit}
               >
-                <X size={19} />
+                <X size={18} />
               </button>
             </div>
-            <div className="mb-4 grid gap-2">
-              {selectedMember && (
-                <div className="flex items-center gap-3 rounded-2xl border border-line px-3 py-2">
-                  <Avatar size="small" user={selectedMember.user} />
-                  <span className="min-w-0 flex-1 truncate font-bold">{shortName(selectedMember.user)}</span>
-                  <span className="text-xs text-muted">units</span>
-                  <button
-                    type="button"
-                    className="grid h-9 w-9 place-items-center rounded-xl bg-soft text-blue disabled:opacity-40"
-                    aria-label={`Remove one unit from ${shortName(selectedMember.user)}`}
-                    onClick={() => changeAllocation(selectedMember.user_id, -1)}
-                    disabled={(allocation[selectedMember.user_id] || 0) === 0}
-                  >
-                    −
-                  </button>
-                  <strong className="w-5 text-center">{allocation[selectedMember.user_id] || 0}</strong>
-                  <button
-                    type="button"
-                    className="grid h-9 w-9 place-items-center rounded-xl bg-soft text-blue disabled:opacity-40"
-                    aria-label={`Add one unit to ${shortName(selectedMember.user)}`}
-                    onClick={() => changeAllocation(selectedMember.user_id, 1)}
-                    disabled={allocation[selectedMember.user_id] >= splitItem.quantity}
-                  >
-                    <Plus size={17} />
-                  </button>
-                </div>
-              )}
-              <p className="text-sm text-muted">
-                กด Done แล้วเลือกคนอื่น เพื่อแบ่งจำนวนที่เหลือ จากนั้นกด View Summary เพื่อบันทึก
-              </p>
+
+            {selectedMember && (
+              <div className="mb-3 flex items-center gap-2 border-2 border-[var(--ink)] px-3 py-2">
+                <Avatar size="small" user={selectedMember.user} />
+                <span className="min-w-0 flex-1 truncate font-bold">
+                  {shortName(selectedMember.user)}
+                </span>
+                <button
+                  type="button"
+                  className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer disabled:opacity-40"
+                  onClick={() => changeAllocation(selectedMember.user_id, -1)}
+                  disabled={(allocation[selectedMember.user_id] || 0) === 0}
+                >
+                  −
+                </button>
+                <strong className="tp-num w-5 text-center">
+                  {allocation[selectedMember.user_id] || 0}
+                </strong>
+                <button
+                  type="button"
+                  className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer disabled:opacity-40"
+                  onClick={() => changeAllocation(selectedMember.user_id, 1)}
+                  disabled={(allocation[selectedMember.user_id] || 0) >= splitItem.quantity}
+                >
+                  <Plus size={15} />
+                </button>
+              </div>
+            )}
+
+            <div
+              className="mb-3 border-2 border-[var(--ink)] px-3 py-2 text-center text-sm font-bold"
+              style={{
+                background: remainingUnits === 0 ? "var(--paper-shade)" : "var(--paper)",
+                color: remainingUnits === 0 ? "var(--accent)" : "var(--ink)",
+              }}
+            >
+              {remainingUnits === 0
+                ? t("assign.allAssigned")
+                : `${remainingUnits} / ${splitItem.quantity}`}
             </div>
-            <div className={`mb-4 rounded-2xl px-4 py-3 text-center text-sm font-bold ${
-              remainingUnits === 0 ? "bg-emerald-50 text-success" : "bg-amber-50 text-amber-800"
-            }`}>
-              {allocatedUnits > splitItem.quantity
-                ? `Shared: ${allocatedUnits} servings`
-                : remainingUnits === 0
-                  ? "All units assigned"
-                  : `${remainingUnits} unit${remainingUnits === 1 ? "" : "s"} left to assign`}
-            </div>
-            <div className="grid">
-              <button
-                type="button"
-                className="min-h-12 rounded-2xl border-0 bg-blue px-4 font-bold text-white disabled:opacity-50"
-                onClick={saveAllocation}
-              >
-                Done
-              </button>
-            </div>
+
+            <button
+              type="button"
+              className="tp-btn w-full"
+              onClick={saveAllocation}
+              style={{ minHeight: "48px", justifyContent: "center" }}
+            >
+              {t("common.done")}
+            </button>
           </div>
         </div>
       )}
-      <Card>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2>Who had what?</h2>
-            <p className="text-muted">{money(total)} across {details.items.length} items.</p>
-          </div>
-          <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/invite`}>
-            <Link2 size={16} /> Invite
-          </Link>
-        </div>
-        {orderedMembers.length === 1 && unassignedCount > 0 && (
-          <div className="mb-4 flex items-center gap-3 rounded-2xl border border-blue/20 bg-blue/5 px-4 py-3">
-            <Avatar size="small" user={orderedMembers[0].user} />
-            <p className="flex-1 text-sm text-muted">
-              Calculating for <strong className="text-ink">{shortName(orderedMembers[0].user)}</strong>? Assign all items to yourself.
-            </p>
-            <button
-              type="button"
-              className="rounded-xl border border-blue bg-transparent px-3 py-2 text-xs font-bold text-blue disabled:opacity-50"
-              onClick={() => void assignAllToOwner()}
-              disabled={assigningAll}
-            >
-              {assigningAll ? "..." : "Assign all"}
-            </button>
-          </div>
-        )}
-        <div className="grid gap-3">
-          {details.items.length === 0 ? (
-            <p className="text-sm text-muted">Add items first, then assign them person by person.</p>
-          ) : details.items.map((item) => {
-            const assigned = assignedIdsForItem(item);
-            const selectedHasItem = Boolean(selectedUserId && assigned.has(selectedUserId));
-            const stackedUsers = details.members
-              .filter((member) => assigned.has(member.user_id))
-              .map((member) => member.user);
-            return (
-              <button
-                type="button"
-                className={`flex w-full min-w-0 items-center gap-3 rounded-2xl border p-4 text-left text-ink ${
-                  selectedHasItem ? "border-green/40 bg-emerald-50" : "border-line bg-white"
-                }`}
-                data-testid={`assign-item-${item.id}`}
-                data-assigned={selectedHasItem ? "true" : "false"}
-                key={item.id}
-                onClick={() => item.quantity === 1 ? void toggleItem(item) : openSplit(item)}
-              >
-                <span className="min-w-0 flex-1">
-                  <strong className="block break-words">{item.name}</strong>
-                  <span className="block text-muted">x{item.quantity} · {money(item.unit_price)}</span>
-                </span>
-                <AvatarStack users={stackedUsers} />
-                {item.quantity > 1 && <span className="text-muted">›</span>}
-              </button>
-            );
-          })}
-        </div>
-      </Card>
-      <div className="fixed inset-x-0 bottom-0 z-10 mx-auto grid w-full max-w-md grid-cols-2 gap-3 bg-white px-5 pb-6 pt-4 shadow-md">
-        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/invite`}>
-          <Link2 size={17} /> {t("invite.title")}
-        </Link>
-        <button
-          type="button"
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue px-4 font-bold text-white disabled:opacity-50"
-          onClick={() => void continueToSummary()}
-          disabled={savingBill}
-        >
-          {savingBill ? t("common.saving") : t("assign.proceedToSummary")}
-        </button>
-      </div>
-    </main>
+    </div>
   );
 }
 

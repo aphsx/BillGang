@@ -139,12 +139,11 @@ export const th: TranslationDictionary = {
   },
   assign: {
     title: "ระบุคนหาร",
-    splitEqually: "หารเท่ากันทุกคน",
-    assignToMembers: "เลือกสมาชิกที่หารรายการนี้",
+    assignToMembers: "เลือกรายการ",
     allAssigned: "ระบุคนหารครบทุกรายการแล้ว!",
-    selectPeople: "เลือกคนที่กินรายการนี้",
+    selectPeople: "เลือกรายการที่ {name} หาร",
     done: "เสร็จสิ้นการระบุคน",
-    proceedToSummary: "ดูหน้าสรุปบิล",
+    proceedToSummary: "ไปสรุปบิล",
     customQuantity: "ระบุจำนวนจาน/ชิ้น",
   },
   invite: {

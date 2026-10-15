@@ -139,12 +139,11 @@ export const en: TranslationDictionary = {
   },
   assign: {
     title: "Assign People",
-    splitEqually: "Split equally among all",
-    assignToMembers: "Assign to members",
+    assignToMembers: "Pick items",
     allAssigned: "All items assigned!",
-    selectPeople: "Select people who shared this item",
+    selectPeople: "Pick items for {name}",
     done: "Done assigning",
-    proceedToSummary: "View Summary",
+    proceedToSummary: "Go to Summary",
     customQuantity: "Custom quantity",
   },
   invite: {

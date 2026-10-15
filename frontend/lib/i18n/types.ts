@@ -139,7 +139,6 @@ export interface TranslationDictionary {
   };
   assign: {
     title: string;
-    splitEqually: string;
     assignToMembers: string;
     allAssigned: string;
     selectPeople: string;
