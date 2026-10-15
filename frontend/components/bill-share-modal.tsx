@@ -509,6 +509,33 @@ export function BillShareModal({
                     </div>
                   )}
                 </div>
+
+                {/* Mascot & Barcode Footer */}
+                <div className="mt-3 text-center">
+                  <img
+                    crossOrigin="anonymous"
+                    src="/thermal/mascot-result-ready.png"
+                    alt="BillGang Mascot"
+                    className="tp-px mx-auto mb-1"
+                    width={48}
+                    height={48}
+                    style={{ width: "48px", height: "48px", imageRendering: "pixelated" }}
+                  />
+                  <img
+                    src="/_blob/5f05751c62c38089cf13c92d6e33257d"
+                    alt="Barcode"
+                    className="tp-px mx-auto"
+                    width={140}
+                    height={28}
+                    style={{ width: "140px", height: "28px", objectFit: "contain" }}
+                  />
+                  <div
+                    className="tp-faded mt-1.5 font-mono"
+                    style={{ fontSize: "9px", letterSpacing: "0.1em" }}
+                  >
+                    THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ
+                  </div>
+                </div>
               </div>
             ) : (
               <div
@@ -676,8 +703,17 @@ export function BillShareModal({
                   )}
                 </div>
 
-                {/* Footer Barcode & Tagline */}
+                {/* Footer Barcode & Tagline with Mascot */}
                 <div className="mt-3.5 text-center">
+                  <img
+                    crossOrigin="anonymous"
+                    src="/thermal/mascot-result-ready.png"
+                    alt="BillGang Mascot"
+                    className="tp-px mx-auto mb-1.5"
+                    width={56}
+                    height={56}
+                    style={{ width: "56px", height: "56px", imageRendering: "pixelated" }}
+                  />
                   <img
                     src="/_blob/5f05751c62c38089cf13c92d6e33257d"
                     alt="Barcode"
