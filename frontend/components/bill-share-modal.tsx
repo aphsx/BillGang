@@ -34,7 +34,6 @@ const PAPER_SHADE = "#efece4";
 const INK = "#23211e";
 const DESK = "#dedbd3";
 const DESK_DARK = "#1b1a18";
-const ACCENT = "#c45c26";
 
 const panelStyle = {
   background: PAPER,
@@ -407,47 +406,181 @@ export function BillShareModal({
         <div className="flex flex-1 flex-col items-center overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           <div className="my-auto flex w-full justify-center">
             {format === "slip" ? (
-              <div
+              /* Matches LineItem / Slip preview — thermal receipt bill */
+              <article
                 ref={slipRef}
-                className="w-full max-w-[310px] text-left sm:max-w-[330px]"
+                className="tp-slip tp-tear-bot tp-receipt w-full max-w-[320px] sm:max-w-[340px]"
                 style={{
-                  background: PAPER,
-                  color: INK,
-                  padding: "18px 16px",
-                  boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.12)",
+                  padding: "22px 22px 18px",
+                  filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
                 }}
               >
-                <div
-                  className="flex items-center justify-between pb-2.5"
-                  style={{ borderBottom: `2px solid ${INK}`, fontSize: "11px" }}
-                >
-                  <span style={{ fontWeight: 700, letterSpacing: "0.14em" }}>BILLGANG</span>
-                  <span style={{ opacity: 0.65 }}>{billDate}</span>
+                <div className="logo-word tp-center">BILLGANG</div>
+                <div className="tp-center tp-faded" style={{ fontSize: "13px" }}>
+                  {details.bill.name} · {billDate} · {debts.per_person.length} คน
                 </div>
 
-                <div
-                  className="flex items-center justify-between gap-3 py-3"
-                  style={{ borderBottom: `1px dashed ${INK}` }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <h3
-                      className="m-0 truncate font-bold"
-                      style={{ fontSize: "16px", lineHeight: 1.2 }}
-                    >
-                      {details.bill.name}
-                    </h3>
-                    <div
-                      className="mt-1 font-bold tabular-nums"
-                      style={{ fontSize: "22px", color: ACCENT }}
-                    >
-                      {money(total)}
+                {activeImage && !imageError && (
+                  <div
+                    className="mx-auto mt-2 overflow-hidden"
+                    style={{
+                      width: 72,
+                      height: 72,
+                      border: "2px solid var(--ink)",
+                      background: "var(--paper-shade)",
+                    }}
+                  >
+                    <img
+                      crossOrigin="anonymous"
+                      src={activeImage}
+                      alt="Receipt"
+                      className="h-full w-full object-cover"
+                      onError={() => setImageError(true)}
+                    />
+                  </div>
+                )}
+
+                <hr className="tp-dash" />
+
+                {details.items.length === 0 ? (
+                  <div className="tp-faded" style={{ fontSize: "13px" }}>
+                    {t("items.noItemsYet")}
+                  </div>
+                ) : (
+                  details.items.map((item) => (
+                    <div className="tp-line" key={item.id}>
+                      <span>
+                        {item.name}
+                        {item.quantity > 1 ? ` x${item.quantity}` : ""}
+                      </span>
+                      <span>{money(item.quantity * item.unit_price)}</span>
                     </div>
+                  ))
+                )}
+
+                <hr className="tp-dash" />
+
+                {(vat > 0 || service > 0) && (
+                  <>
+                    <div className="tp-line tp-soft">
+                      <span>{t("summary.subtotal")}</span>
+                      <span>{money(subtotal)}</span>
+                    </div>
+                    {service > 0 && (
+                      <div className="tp-line tp-soft">
+                        <span>
+                          {t("summary.serviceCharge")} ({details.bill.service_charge_pct}%)
+                        </span>
+                        <span>{money(service)}</span>
+                      </div>
+                    )}
+                    {vat > 0 && (
+                      <div className="tp-line tp-soft">
+                        <span>
+                          {t("summary.vat")} ({details.bill.vat_pct}%)
+                        </span>
+                        <span>{money(vat)}</span>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <div className="tp-line total">
+                  <span>TOTAL</span>
+                  <span>{money(total)}</span>
+                </div>
+
+                <div className="tp-band">แยกตามที่กินจริง</div>
+
+                {debts.per_person.map((person) => {
+                  const isPayer = person.user_id === payerId;
+                  const isConfirmed = payments.some(
+                    (p) =>
+                      p.from_user_id === person.user_id &&
+                      p.to_user_id === payerId &&
+                      p.status === "confirmed",
+                  );
+                  const name = person.user?.display_name || person.user?.email || "สมาชิก";
+                  const label = isPayer
+                    ? `${name} (เจ้าของบิล)`
+                    : isConfirmed
+                      ? `${name} · โอนแล้ว`
+                      : name;
+
+                  return (
+                    <div className="tp-line" key={person.user_id}>
+                      <span>{label}</span>
+                      <span className="tp-lead" />
+                      <b>{money(person.owed)}</b>
+                    </div>
+                  );
+                })}
+
+                <hr className="tp-dash" />
+
+                {payerPromptPay ? (
+                  <>
+                    <div className="tp-line">
+                      <span>พร้อมเพย์</span>
+                      <span className="tp-num">{payerPromptPay}</span>
+                    </div>
+                    <div className="tp-sub">โอนให้ {payerName}</div>
+                  </>
+                ) : (
+                  <div className="tp-line">
+                    <span>โอนเงินให้</span>
+                    <b>{payerName}</b>
+                  </div>
+                )}
+
+                <img
+                  className="tp-px"
+                  src="/_blob/5f05751c62c38089cf13c92d6e33257d"
+                  alt=""
+                  width={216}
+                  height={48}
+                  style={{ width: 216, height: 48, margin: "8px auto 0" }}
+                />
+                <div className="tp-center tp-faded" style={{ fontSize: "12px", letterSpacing: "0.1em" }}>
+                  THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ
+                </div>
+              </article>
+            ) : (
+              /* Story: desk frame with a compact thermal bill inside */
+              <div
+                ref={storyRef}
+                className="flex aspect-[9/16] w-[265px] items-center justify-center sm:w-[285px]"
+                style={{
+                  backgroundColor: theme === "dark" ? DESK_DARK : DESK,
+                  padding: "16px 14px",
+                }}
+              >
+                <article
+                  className="tp-slip tp-tear-top tp-tear-bot tp-receipt w-full"
+                  style={{
+                    padding: "18px 16px 14px",
+                    filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.16))",
+                  }}
+                >
+                  <div className="logo-word tp-center" style={{ fontSize: "20px" }}>
+                    BILLGANG
+                  </div>
+                  <div className="tp-center tp-faded" style={{ fontSize: "11px" }}>
+                    {details.bill.name}
+                  </div>
+                  <div className="tp-center tp-faded" style={{ fontSize: "11px" }}>
+                    {billDate} · {debts.per_person.length} คน
                   </div>
 
                   {activeImage && !imageError && (
                     <div
-                      className="h-14 w-14 shrink-0 overflow-hidden"
-                      style={{ border: `2px solid ${INK}`, background: PAPER_SHADE }}
+                      className="mx-auto overflow-hidden"
+                      style={{
+                        width: 56,
+                        height: 56,
+                        border: "2px solid var(--ink)",
+                        background: "var(--paper-shade)",
+                      }}
                     >
                       <img
                         crossOrigin="anonymous"
@@ -458,244 +591,54 @@ export function BillShareModal({
                       />
                     </div>
                   )}
-                </div>
 
-                <div className="py-2.5">
-                  <div
-                    className="flex items-center justify-between pb-1.5"
-                    style={{ fontSize: "10px", opacity: 0.65, fontWeight: 700 }}
-                  >
-                    <span>ใครจ่ายเท่าไหร่</span>
-                    <span>ยอดที่ต้องโอน</span>
+                  <hr className="tp-dash" />
+
+                  <div className="tp-line total" style={{ fontSize: "18px" }}>
+                    <span>TOTAL</span>
+                    <span>{money(total)}</span>
+                  </div>
+
+                  <div className="tp-band" style={{ fontSize: "11px" }}>
+                    แยกตามที่กินจริง
                   </div>
 
                   {debts.per_person.map((person) => {
                     const isPayer = person.user_id === payerId;
-                    const isConfirmed = payments.some(
-                      (p) =>
-                        p.from_user_id === person.user_id &&
-                        p.to_user_id === payerId &&
-                        p.status === "confirmed",
-                    );
                     const name = person.user?.display_name || person.user?.email || "สมาชิก";
-
                     return (
-                      <div
-                        key={person.user_id}
-                        className="flex items-center justify-between py-2"
-                        style={{
-                          fontSize: "13px",
-                          borderTop: `1px dashed rgba(35, 33, 30, 0.2)`,
-                        }}
-                      >
-                        <div className="flex min-w-0 items-center gap-1.5 pr-2">
-                          <span className="truncate font-medium">{name}</span>
-                          {isPayer && (
-                            <span
-                              className="shrink-0 px-1.5 py-0.5"
-                              style={{ fontSize: "9px", background: PAPER_SHADE }}
-                            >
-                              ผู้จ่าย
-                            </span>
-                          )}
-                          {isConfirmed && !isPayer && (
-                            <span className="shrink-0" style={{ fontSize: "9px", opacity: 0.7 }}>
-                              โอนแล้ว
-                            </span>
-                          )}
-                        </div>
-                        <span className="shrink-0 font-bold tabular-nums">{money(person.owed)}</span>
+                      <div className="tp-line" key={person.user_id} style={{ fontSize: "12px" }}>
+                        <span>{isPayer ? `${name} (เจ้าของบิล)` : name}</span>
+                        <span className="tp-lead" />
+                        <b>{money(person.owed)}</b>
                       </div>
                     );
                   })}
-                </div>
 
-                {(details.bill.vat_pct > 0 || details.bill.service_charge_pct > 0) && (
+                  <hr className="tp-dash" />
+
+                  {payerPromptPay ? (
+                    <>
+                      <div className="tp-line" style={{ fontSize: "12px" }}>
+                        <span>พร้อมเพย์</span>
+                        <span className="tp-num">{payerPromptPay}</span>
+                      </div>
+                      <div className="tp-sub">โอนให้ {payerName}</div>
+                    </>
+                  ) : (
+                    <div className="tp-line" style={{ fontSize: "12px" }}>
+                      <span>โอนเงินให้</span>
+                      <b>{payerName}</b>
+                    </div>
+                  )}
+
                   <div
-                    className="space-y-0.5 pb-1 pt-2"
-                    style={{
-                      fontSize: "10px",
-                      opacity: 0.75,
-                      borderTop: `1px dashed ${INK}`,
-                    }}
+                    className="tp-center tp-faded"
+                    style={{ fontSize: "10px", letterSpacing: "0.1em", marginTop: 4 }}
                   >
-                    <div className="flex justify-between">
-                      <span>ยอดอาหาร</span>
-                      <span className="font-medium tabular-nums" style={{ opacity: 1, color: INK }}>
-                        {money(subtotal)}
-                      </span>
-                    </div>
-                    {details.bill.service_charge_pct > 0 && (
-                      <div className="flex justify-between">
-                        <span>Service Charge ({details.bill.service_charge_pct}%)</span>
-                        <span className="font-medium tabular-nums" style={{ color: INK }}>
-                          {money(service)}
-                        </span>
-                      </div>
-                    )}
-                    {details.bill.vat_pct > 0 && (
-                      <div className="flex justify-between">
-                        <span>VAT ({details.bill.vat_pct}%)</span>
-                        <span className="font-medium tabular-nums" style={{ color: INK }}>
-                          {money(vat)}
-                        </span>
-                      </div>
-                    )}
+                    THANK YOU
                   </div>
-                )}
-
-                <div className="mt-3 pt-2.5" style={{ borderTop: `2px solid ${INK}` }}>
-                  {payerPromptPay ? (
-                    <div className="flex items-baseline justify-between" style={{ fontSize: "12px" }}>
-                      <span style={{ opacity: 0.65 }}>พร้อมเพย์ ({payerName})</span>
-                      <span className="font-mono font-bold tabular-nums">{payerPromptPay}</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-baseline justify-between" style={{ fontSize: "12px" }}>
-                      <span style={{ opacity: 0.65 }}>โอนเงินให้</span>
-                      <span className="font-semibold">{payerName}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div
-                  className="mt-3 text-center"
-                  style={{ fontSize: "9px", letterSpacing: "0.16em", opacity: 0.4 }}
-                >
-                  BILLGANG.APP
-                </div>
-              </div>
-            ) : (
-              <div
-                ref={storyRef}
-                className="flex aspect-[9/16] w-[265px] flex-col justify-between text-left sm:w-[285px]"
-                style={{
-                  backgroundColor: theme === "dark" ? DESK_DARK : DESK,
-                  color: theme === "dark" ? PAPER : INK,
-                  padding: "18px 16px",
-                  boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.16)",
-                }}
-              >
-                <div>
-                  <div className="mb-2 flex items-center justify-between" style={{ fontSize: "10px" }}>
-                    <span style={{ fontWeight: 800, letterSpacing: "0.16em", color: ACCENT }}>
-                      BILLGANG
-                    </span>
-                    <span className="tabular-nums" style={{ opacity: 0.7 }}>
-                      {billDate}
-                    </span>
-                  </div>
-
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <h2
-                        className="m-0 line-clamp-2 font-bold leading-tight"
-                        style={{ fontSize: "22px" }}
-                      >
-                        {details.bill.name}
-                      </h2>
-                      <div className="mt-1 font-bold tabular-nums" style={{ fontSize: "14px", color: ACCENT }}>
-                        ยอดรวม {money(total)}
-                      </div>
-                    </div>
-
-                    {activeImage && !imageError && (
-                      <div
-                        className="h-12 w-12 shrink-0 overflow-hidden sm:h-13 sm:w-13"
-                        style={{
-                          border: `2px solid ${theme === "dark" ? PAPER : INK}`,
-                          background: theme === "dark" ? "rgba(255,255,255,0.08)" : PAPER,
-                        }}
-                      >
-                        <img
-                          crossOrigin="anonymous"
-                          src={activeImage}
-                          alt="Receipt"
-                          className="h-full w-full object-cover"
-                          onError={() => setImageError(true)}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="my-auto space-y-2 py-3">
-                  {debts.per_person.map((person) => {
-                    const isPayer = person.user_id === payerId;
-                    const isConfirmed = payments.some(
-                      (p) =>
-                        p.from_user_id === person.user_id &&
-                        p.to_user_id === payerId &&
-                        p.status === "confirmed",
-                    );
-                    const name = person.user?.display_name || person.user?.email || "สมาชิก";
-
-                    return (
-                      <div
-                        key={person.user_id}
-                        className="flex items-center justify-between px-3 py-2"
-                        style={{
-                          background: theme === "dark" ? "rgba(251,250,246,0.08)" : PAPER,
-                          color: theme === "dark" ? PAPER : INK,
-                          boxShadow:
-                            theme === "dark" ? "none" : "3px 3px 0 rgba(35, 33, 30, 0.12)",
-                        }}
-                      >
-                        <div className="flex min-w-0 items-center gap-1.5 truncate pr-2">
-                          <span className="truncate text-xs font-bold">{name}</span>
-                          {isPayer && (
-                            <span
-                              className="shrink-0 px-1.5 py-0.5 font-bold"
-                              style={{
-                                fontSize: "9px",
-                                background: theme === "dark" ? "rgba(196,92,38,0.35)" : PAPER_SHADE,
-                              }}
-                            >
-                              คนจ่าย
-                            </span>
-                          )}
-                          {isConfirmed && !isPayer && (
-                            <span className="shrink-0 font-bold" style={{ fontSize: "9px", opacity: 0.75 }}>
-                              โอนแล้ว
-                            </span>
-                          )}
-                          {!isPayer && !isConfirmed && (
-                            <span className="shrink-0" style={{ fontSize: "9px", opacity: 0.6 }}>
-                              รอโอน
-                            </span>
-                          )}
-                        </div>
-                        <span className="shrink-0 text-sm font-bold tabular-nums">
-                          {money(person.owed)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div
-                  className="px-3 py-2.5"
-                  style={{
-                    background: theme === "dark" ? "rgba(251,250,246,0.08)" : PAPER,
-                    boxShadow: theme === "dark" ? "none" : "3px 3px 0 rgba(35, 33, 30, 0.12)",
-                  }}
-                >
-                  {payerPromptPay ? (
-                    <div className="flex items-baseline justify-between">
-                      <span style={{ fontSize: "11px", opacity: 0.7 }}>พร้อมเพย์ ({payerName})</span>
-                      <span
-                        className="font-mono text-xs font-bold tracking-wider tabular-nums sm:text-sm"
-                        style={{ color: ACCENT }}
-                      >
-                        {payerPromptPay}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="text-center text-xs" style={{ opacity: 0.75 }}>
-                      โอนเงินให้ {payerName}
-                    </div>
-                  )}
-                </div>
+                </article>
               </div>
             )}
           </div>
