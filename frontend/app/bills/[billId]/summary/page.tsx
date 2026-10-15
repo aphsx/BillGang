@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, ChevronDown, Share2, UserCheck, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, Share2, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Protected, useAuth } from "@/lib/auth";
 import { api, money } from "@/lib/api";
 import { billLineTotals } from "@/lib/billmath";
 import type { BillDetails, DebtSummary, Payment, Transfer } from "@/lib/types";
-import { BillNav } from "@/components/bill-nav";
 import { BillShareModal } from "@/components/bill-share-modal";
-import { Avatar, Button, Card, ErrorMessage } from "@/components/ui";
+import { Avatar, shortName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function transferPayment(payments: Payment[], transfer: Transfer) {
@@ -46,10 +45,19 @@ function allItemsAssigned(details: BillDetails) {
   return details.items.length > 0 && details.items.every((item) => assignedQuantity(item) >= item.quantity);
 }
 
+/** Plain paper panel — not a receipt slip. */
+const panelStyle = {
+  background: "var(--paper)",
+  color: "var(--ink)",
+  border: "none",
+  padding: "14px",
+  boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.12)",
+} as const;
+
 function SummaryContent() {
   const { billId } = useParams<{ billId: string }>();
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [debts, setDebts] = useState<DebtSummary | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -144,22 +152,32 @@ function SummaryContent() {
     }
   }
 
+  const paperBtn = {
+    minHeight: "32px",
+    padding: "0 10px",
+    fontSize: "12px",
+    boxShadow: "none",
+  } as const;
+
   if (!details || !debts) {
     return (
-      <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5">
+      <div className="tp-desk grid min-h-screen place-items-center px-4">
         {error ? (
-          <div className="grid min-h-screen place-items-center text-center">
-            <div>
-              <ErrorMessage>{error}</ErrorMessage>
-              <Button onClick={() => void load()}>Try Again</Button>
+          <div className="w-full max-w-md text-center" style={panelStyle}>
+            <div className="tp-alert tp-alert-error mb-3" role="alert">
+              {error}
             </div>
+            <button type="button" className="tp-btn" onClick={() => void load()}>
+              {locale === "th" ? "ลองอีกครั้ง" : "Try Again"}
+            </button>
           </div>
         ) : (
-          <div className="grid min-h-screen place-items-center">
-            <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
-          </div>
+          <div
+            className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--rule)] border-t-[var(--accent)]"
+            aria-label="loading"
+          />
         )}
-      </main>
+      </div>
     );
   }
 
@@ -176,7 +194,9 @@ function SummaryContent() {
   const unassignedCount = details.items.filter((item) => assignedQuantity(item) < item.quantity).length;
   const payerId = details.bill.paid_by || details.bill.created_by;
   const personName = (id: string) =>
-    details.members.find((member) => member.user_id === id)?.user.display_name || "Member";
+    details.members.find((member) => member.user_id === id)?.user.display_name ||
+    details.members.find((member) => member.user_id === id)?.user.email ||
+    t("common.member");
   const personUser = (id: string) => details.members.find((member) => member.user_id === id)?.user;
   const outgoingTransfer = (id: string) =>
     debts.transfers.find((transfer) => transfer.from_user_id === id);
@@ -187,195 +207,209 @@ function SummaryContent() {
         (assign) => assign.user_id === userId && (assign.bill_item_id || assign.item_id) === item.id,
       );
       if (!assignment && !legacyAssigned) return [];
-      const assignedQuantity = assignment?.assigned_quantity ?? (
-        item.item_assigns && item.item_assigns.length > 0
+      const qty =
+        assignment?.assigned_quantity ??
+        (item.item_assigns && item.item_assigns.length > 0
           ? item.quantity / item.item_assigns.length
-          : item.quantity
-      );
+          : item.quantity);
       return [
         {
           id: item.id,
           name: item.name,
-          quantity: assignedQuantity,
-          price: assignedQuantity * item.unit_price,
+          quantity: qty,
+          price: qty * item.unit_price,
         },
       ];
     });
+  const canMarkBillPaid =
+    details.bill.status !== "settled" &&
+    debts.transfers.length === 0 &&
+    allItemsAssigned(details) &&
+    user?.id === details.bill.created_by;
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
-      <BillNav
-        bill={details.bill}
-        title={t("summary.title")}
-        action={
-          <button
-            type="button"
-            onClick={() => setShareOpen(true)}
-            className="inline-flex items-center gap-1 text-sm font-bold text-blue hover:text-blue-dark transition-colors"
-            title={t("summary.shareBill")}
+    <div className="tp-desk min-h-screen">
+      <header className="tp-printer sticky top-0 z-40 w-full">
+        <div
+          className="tp-printer-in mx-auto w-full max-w-md"
+          style={{ padding: "12px 16px 14px" }}
+        >
+          <Link
+            href={`/bills/${billId}/assign`}
+            className="tp-brand"
+            style={{
+              color: "var(--on-slot)",
+              fontFamily: "var(--font-mono)",
+              fontSize: "14px",
+              textDecoration: "none",
+            }}
           >
-            <Share2 size={16} />
-            <span>{t("summary.shareBill")}</span>
-          </button>
-        }
-      />
-      {error && <ErrorMessage>{error}</ErrorMessage>}
-      {unassignedCount > 0 && (
-        <div className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          {unassignedCount} {t("summary.unassignedCount")}
+            ← {t("common.back")}
+          </Link>
+          <nav className="tp-nav" style={{ gap: "8px" }}>
+            <button
+              type="button"
+              onClick={() => setLocale(locale === "th" ? "en" : "th")}
+              className="tp-btn tp-btn-paper"
+              style={paperBtn}
+            >
+              {locale === "th" ? "EN" : "ไทย"}
+            </button>
+          </nav>
         </div>
-      )}
-      <div className="grid items-start gap-4">
-        {details.bill.status === "settled" && (
-          <div className="flex items-center gap-3 rounded-2xl border border-green/30 bg-emerald-50 px-4 py-4 text-sm font-bold text-success">
-            <CheckCircle2 size={22} /> {t("summary.allSettled")}
+      </header>
+
+      <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
+        <div
+          className="receipt-title mb-4 truncate"
+          style={{ fontWeight: 700, WebkitTextStroke: "0.35px currentColor" }}
+        >
+          {details.bill.name || t("summary.title")}
+        </div>
+
+        {error && (
+          <div className="tp-alert tp-alert-error mb-3" role="alert">
+            {error}
           </div>
         )}
 
-        <Card className="p-4 sm:p-5">
-          {/* Header */}
-          <div className="flex items-center justify-between gap-3 border-b border-line/50 pb-3">
-            <div className="min-w-0 flex-1 flex items-center gap-3">
-              {details.bill.receipt_image_url && (
-                <button
-                  type="button"
-                  onClick={() => setReceiptLightbox(true)}
-                  className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-line/60 bg-soft shadow-xs hover:ring-2 hover:ring-blue/40 active:scale-95 transition-all"
-                  title={t("summary.viewReceipt")}
-                >
-                  <img
-                    src={details.bill.receipt_image_url}
-                    alt="Receipt"
-                    className="h-full w-full object-cover"
-                  />
-                </button>
-              )}
-              <div className="min-w-0">
-                <h2 className="text-base font-bold text-ink truncate">
-                  {details.bill.name || t("summary.title")}
-                </h2>
-                <span className="text-xs text-muted">
-                  {details.items.length} {t("summary.items")}
-                </span>
-              </div>
-            </div>
-            <span
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-                details.bill.status === "settled"
-                  ? "bg-emerald-50 text-success font-semibold"
-                  : "bg-blue/10 text-blue"
-              }`}
-            >
-              {details.bill.status === "settled" ? (
-                <>
-                  <CheckCircle2 size={13} /> {t("home.settled")}
-                </>
-              ) : (
-                <>
-                  <span className="h-1.5 w-1.5 rounded-full bg-blue" /> {t("home.active")}
-                </>
-              )}
-            </span>
+        {unassignedCount > 0 && (
+          <div className="tp-alert mb-3" role="status">
+            {unassignedCount} {t("summary.unassignedCount")}
           </div>
+        )}
 
-          {/* Items */}
-          <div className="divide-y divide-line/30 py-1">
-            {details.items.length === 0 ? (
-              <p className="py-3 text-sm text-muted">{t("items.noItemsYet")}</p>
-            ) : (
-              details.items.map((item) => (
-                <div className="flex items-baseline justify-between gap-3 py-2 text-sm" key={item.id}>
-                  <div className="min-w-0 flex-1">
-                    <span className="font-medium text-ink">{item.name}</span>
-                    <span className="ml-1.5 text-xs text-muted">×{item.quantity}</span>
-                  </div>
-                  <span className="font-semibold text-ink shrink-0">
-                    {money(item.quantity * item.unit_price)}
-                  </span>
-                </div>
-              ))
-            )}
+        {details.bill.status === "settled" && (
+          <div className="mb-3 flex items-center gap-2" style={panelStyle}>
+            <CheckCircle2 size={18} />
+            <strong style={{ fontSize: "14px" }}>{t("summary.allSettled")}</strong>
           </div>
+        )}
 
-          {/* Breakdown & Total */}
-          {vat > 0 || service > 0 ? (
-            <div className="space-y-1.5 border-t border-line/50 pt-3 text-sm">
-              <div className="flex justify-between text-muted">
-                <span>{t("summary.subtotal")}</span>
-                <span className="font-medium text-ink">{money(subtotal)}</span>
-              </div>
-              {service > 0 && (
-                <div className="flex justify-between text-muted">
-                  <span>{t("summary.serviceCharge")} ({details.bill.service_charge_pct}%)</span>
-                  <span className="font-medium text-ink">{money(service)}</span>
-                </div>
-              )}
-              {vat > 0 && (
-                <div className="flex justify-between text-muted">
-                  <span>
-                    {t("summary.vat")} ({details.bill.vat_pct}%{details.bill.charges_included ? ", included" : ""})
-                  </span>
-                  <span className="font-medium text-ink">{money(vat)}</span>
-                </div>
-              )}
-              <div className="flex items-baseline justify-between border-t border-line/40 pt-2.5">
-                <span className="text-sm font-semibold text-muted">{t("summary.total")}</span>
-                <strong className="text-xl font-bold text-blue tracking-tight">{money(total)}</strong>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-baseline justify-between border-t border-line/50 pt-3">
-              <span className="text-sm font-semibold text-muted">{t("summary.total")}</span>
-              <strong className="text-xl font-bold text-blue tracking-tight">{money(total)}</strong>
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div className="mt-3.5 flex flex-col gap-2">
+        {/* Main bill — only this uses slip / receipt style */}
+        <div
+          className="tp-slip tp-tear-bot mb-8"
+          style={{
+            padding: "14px",
+            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+          }}
+        >
+          <div className="mb-3 flex items-center gap-3 border-b-2 border-[var(--ink)] pb-3">
             {details.bill.receipt_image_url && (
               <button
                 type="button"
                 onClick={() => setReceiptLightbox(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-line/70 bg-white py-2.5 text-xs font-semibold text-ink hover:bg-soft/40 transition-colors"
+                className="h-11 w-11 shrink-0 cursor-pointer overflow-hidden border-2 border-[var(--ink)] bg-[var(--paper-shade)] p-0"
+                title={t("summary.viewReceipt")}
               >
                 <img
                   src={details.bill.receipt_image_url}
                   alt=""
-                  className="h-4 w-4 rounded-full object-cover border border-line/50"
+                  className="h-full w-full object-cover"
                 />
-                <span>{t("summary.viewReceipt")}</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setShareOpen(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-soft/60 py-2.5 text-xs font-semibold text-blue hover:bg-soft transition-colors"
-            >
-              <Share2 size={14} />
-              <span>{t("summary.shareBill")}</span>
-            </button>
-          </div>
-        </Card>
-
-        <Card className="p-4 sm:p-5">
-          {/* Header: Title & Payer Pill */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line/50 pb-3">
-            <div>
-              <h2 className="text-base font-bold text-ink">{t("summary.breakdownByPerson")}</h2>
-              <span className="text-xs text-muted">
-                {debts.per_person.length} {t("common.members")}
-              </span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-bold" style={{ fontSize: "15px" }}>
+                {details.bill.name || t("summary.title")}
+              </div>
+              <div className="tp-faded" style={{ fontSize: "12px" }}>
+                {details.items.length} {t("summary.items")} ·{" "}
+                {details.bill.status === "settled" ? t("home.settled") : t("home.active")}
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue/10 px-2.5 py-1 text-xs font-semibold text-blue">
-                <UserCheck size={13} />
-                <span>{t("summary.payer")}: {personName(payerId)}</span>
+          </div>
+
+          <ul className="m-0 grid list-none gap-0 p-0">
+            {details.items.length === 0 ? (
+              <li className="tp-faded py-2" style={{ fontSize: "13px" }}>
+                {t("items.noItemsYet")}
+              </li>
+            ) : (
+              details.items.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-baseline justify-between gap-3 py-1.5"
+                  style={{ fontSize: "13px" }}
+                >
+                  <span className="min-w-0 truncate">
+                    {item.name}
+                    <span className="tp-faded ml-1">×{item.quantity}</span>
+                  </span>
+                  <strong className="shrink-0">{money(item.quantity * item.unit_price)}</strong>
+                </li>
+              ))
+            )}
+          </ul>
+
+          <div
+            className="mt-2 grid gap-1 border-t-2 border-dashed border-[var(--ink)] pt-2"
+            style={{ fontSize: "13px" }}
+          >
+            {(vat > 0 || service > 0) && (
+              <>
+                <div className="tp-soft flex justify-between gap-3">
+                  <span>{t("summary.subtotal")}</span>
+                  <span>{money(subtotal)}</span>
+                </div>
+                {service > 0 && (
+                  <div className="tp-soft flex justify-between gap-3">
+                    <span>
+                      {t("summary.serviceCharge")} ({details.bill.service_charge_pct}%)
+                    </span>
+                    <span>{money(service)}</span>
+                  </div>
+                )}
+                {vat > 0 && (
+                  <div className="tp-soft flex justify-between gap-3">
+                    <span>
+                      {t("summary.vat")} ({details.bill.vat_pct}%
+                      {details.bill.charges_included ? ", included" : ""})
+                    </span>
+                    <span>{money(vat)}</span>
+                  </div>
+                )}
+              </>
+            )}
+            <div className="flex items-baseline justify-between gap-3 pt-1">
+              <span className="font-bold">{t("summary.total")}</span>
+              <strong style={{ fontSize: "20px", color: "var(--accent)" }}>{money(total)}</strong>
+            </div>
+          </div>
+        </div>
+
+        {/* Person breakdown — plain box, not slip */}
+        <div className="mb-3" style={panelStyle}>
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2 pb-3" style={{ borderBottom: "1px dashed var(--rule)" }}>
+            <div>
+              <div className="font-bold" style={{ fontSize: "15px" }}>
+                {t("summary.breakdownByPerson")}
+              </div>
+              <div className="tp-faded" style={{ fontSize: "12px" }}>
+                {debts.per_person.length} {t("common.members")}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="inline-flex items-center gap-1 px-2 py-1"
+                style={{
+                  fontSize: "11px",
+                  background: "var(--paper-shade)",
+                }}
+              >
+                {t("summary.payer")}: {shortName(personUser(payerId)) || personName(payerId)}
               </span>
               {!details.bill.paid_by && (
                 <button
                   type="button"
+                  className="tp-btn tp-btn-paper cursor-pointer"
                   onClick={() => void choosePayer()}
-                  className="rounded-full border border-blue/30 bg-white px-2.5 py-1 text-xs font-semibold text-blue hover:bg-soft/40 transition-colors"
+                  style={{
+                    minHeight: "28px",
+                    padding: "0 10px",
+                    fontSize: "11px",
+                    boxShadow: "none",
+                  }}
                 >
                   {t("summary.iPaid")}
                 </button>
@@ -383,45 +417,54 @@ function SummaryContent() {
             </div>
           </div>
 
-          {details.bill.status !== "settled" &&
-            debts.transfers.length === 0 &&
-            allItemsAssigned(details) &&
-            user?.id === details.bill.created_by && (
-              <Button className="mt-3.5 w-full" loading={markingPaid} onClick={() => void markBillPaid()}>
-                <CheckCircle2 size={16} /> {t("summary.markPaid")}
-              </Button>
-            )}
+          {canMarkBillPaid && (
+            <button
+              type="button"
+              className="tp-btn mb-3 w-full cursor-pointer"
+              disabled={markingPaid}
+              onClick={() => void markBillPaid()}
+              style={{ minHeight: "40px", justifyContent: "center", fontSize: "13px" }}
+            >
+              <CheckCircle2 size={16} />
+              {markingPaid ? t("summary.markingPaid") : t("summary.markPaid")}
+            </button>
+          )}
 
-          {/* Members List */}
-          <div className="mt-3 space-y-2.5">
+          <ul className="m-0 grid list-none gap-2 p-0">
             {debts.per_person.map((person) => {
               const transfer = outgoingTransfer(person.user_id);
               const payment = transfer ? transferPayment(payments, transfer) : undefined;
               const isPayer = person.user_id === payerId;
-              const status = isPayer || payment?.status === "confirmed"
-                ? "Paid"
-                : payment
-                  ? "Payment pending"
-                  : "Pending";
+              const status =
+                isPayer || payment?.status === "confirmed"
+                  ? "Paid"
+                  : payment
+                    ? "Payment pending"
+                    : "Pending";
               const items = personAssignedDetails(person.user_id);
               const isExpanded = Boolean(expandedPersons[person.user_id]);
 
               return (
-                <div
-                  className="rounded-2xl border border-line/60 bg-white p-3.5 transition-all hover:border-line"
+                <li
                   key={person.user_id}
+                  className="px-3 py-2.5"
+                  style={{ background: "var(--paper-shade)" }}
                 >
                   <div className="flex items-center justify-between gap-3">
-                    {/* Member Info */}
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <Avatar size="normal" user={person.user || personUser(person.user_id)} />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <strong className="text-sm font-semibold text-ink truncate">
-                            {person.user?.display_name || person.user?.email || personName(person.user_id)}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <strong className="truncate" style={{ fontSize: "14px" }}>
+                            {person.user?.display_name ||
+                              person.user?.email ||
+                              personName(person.user_id)}
                           </strong>
                           {isPayer && (
-                            <span className="rounded-md bg-blue/10 px-1.5 py-0.5 text-[10px] font-bold text-blue">
+                            <span
+                              className="tp-faded px-1.5 py-0.5"
+                              style={{ fontSize: "10px", background: "var(--paper)" }}
+                            >
                               {t("summary.payer")}
                             </span>
                           )}
@@ -430,33 +473,29 @@ function SummaryContent() {
                           <button
                             type="button"
                             onClick={() => togglePerson(person.user_id)}
-                            className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted hover:text-blue transition-colors"
+                            className="tp-soft mt-0.5 inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0"
+                            style={{ fontSize: "12px" }}
                           >
-                            <span>{items.length} {t("summary.items")}</span>
+                            <span>
+                              {items.length} {t("summary.items")}
+                            </span>
                             <ChevronDown
                               size={12}
                               className={`transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
                             />
                           </button>
                         ) : (
-                          <span className="text-xs text-muted">{t("items.noItemsYet")}</span>
+                          <span className="tp-faded" style={{ fontSize: "12px" }}>
+                            {t("items.noItemsYet")}
+                          </span>
                         )}
                       </div>
                     </div>
-
-                    {/* Amount & Status Badge */}
-                    <div className="text-right shrink-0">
-                      <div className="text-base font-bold text-ink">{money(person.owed)}</div>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          status === "Paid"
-                            ? "bg-emerald-50 text-success"
-                            : status === "Payment pending"
-                              ? "bg-blue/10 text-blue"
-                              : "bg-amber-50 text-amber-700"
-                        }`}
-                      >
-                        {status === "Paid" && <CheckCircle2 size={11} />}
+                    <div className="shrink-0 text-right">
+                      <div className="font-bold" style={{ fontSize: "15px" }}>
+                        {money(person.owed)}
+                      </div>
+                      <span className="tp-faded" style={{ fontSize: "11px" }}>
                         {status === "Paid"
                           ? t("summary.paidBadge")
                           : status === "Payment pending"
@@ -466,42 +505,60 @@ function SummaryContent() {
                     </div>
                   </div>
 
-                  {/* Expanded Item Breakdown */}
                   {isExpanded && items.length > 0 && (
-                    <div className="mt-3 divide-y divide-line/30 border-t border-line/40 pt-2 text-xs">
+                    <ul
+                      className="m-0 mt-2 grid list-none gap-1 border-t border-[var(--rule)] p-0 pt-2"
+                      style={{ fontSize: "12px" }}
+                    >
                       {items.map((item, idx) => (
-                        <div key={`${item.id}-${idx}`} className="flex items-center justify-between py-1 text-muted">
-                          <span className="truncate pr-2">
-                            {item.name} <span className="text-muted/70">×{Number(item.quantity.toFixed(2))}</span>
+                        <li
+                          key={`${item.id}-${idx}`}
+                          className="tp-soft flex items-center justify-between gap-2"
+                        >
+                          <span className="min-w-0 truncate">
+                            {item.name}{" "}
+                            <span className="tp-faded">×{Number(item.quantity.toFixed(2))}</span>
                           </span>
-                          <span className="font-medium text-ink shrink-0">{money(item.price)}</span>
-                        </div>
+                          <span className="shrink-0 font-medium" style={{ color: "var(--ink)" }}>
+                            {money(item.price)}
+                          </span>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   )}
-                </div>
+                </li>
               );
             })}
-          </div>
-        </Card>
+          </ul>
+        </div>
 
-        <Card className="p-4 sm:p-5">
-          <div className="mb-3 flex items-center justify-between border-b border-line/50 pb-3">
-            <div>
-              <h2 className="text-base font-bold text-ink">{t("summary.pendingPayments")}</h2>
-              <span className="text-xs text-muted">{t("paid.title")}</span>
+        {/* Pending payments — plain box, not slip */}
+        <div className="mb-3" style={panelStyle}>
+          <div className="mb-3 pb-3" style={{ borderBottom: "1px dashed var(--rule)" }}>
+            <div className="font-bold" style={{ fontSize: "15px" }}>
+              {t("summary.pendingPayments")}
+            </div>
+            <div className="tp-faded" style={{ fontSize: "12px" }}>
+              {t("paid.title")}
             </div>
           </div>
+
           {debts.transfers.length === 0 ? (
-            <div className="rounded-xl bg-soft/70 px-4 py-3 text-sm text-slate-500">
+            <p
+              className="tp-soft m-0 px-3 py-2.5"
+              style={{
+                fontSize: "13px",
+                background: "var(--paper-shade)",
+              }}
+            >
               {details.bill.status === "settled"
                 ? t("summary.allSettled")
                 : markingPaid
                   ? t("summary.markingPaid")
                   : t("summary.allSettled")}
-            </div>
+            </p>
           ) : (
-            <div className="divide-y divide-line/30">
+            <ul className="m-0 grid list-none gap-2 p-0">
               {debts.transfers.map((transfer, index) => {
                 const payment = transferPayment(payments, transfer);
                 const isMine = transfer.from_user_id === user?.id;
@@ -511,57 +568,103 @@ function SummaryContent() {
                 const isLocalTransfer =
                   user?.id === details.bill.created_by &&
                   (fromMember?.role === "guest" ||
-                    details.members.find((member) => member.user_id === transfer.to_user_id)?.role === "guest");
+                    details.members.find((member) => member.user_id === transfer.to_user_id)?.role ===
+                      "guest");
                 const transferKey = `${transfer.from_user_id}-${transfer.to_user_id}`;
+
                 return (
-                  <div
-                    className="flex items-center justify-between gap-3 py-3"
+                  <li
                     key={`${transfer.from_user_id}-${transfer.to_user_id}-${index}`}
+                    className="flex items-center justify-between gap-3 px-3 py-2.5"
+                    style={{ background: "var(--paper-shade)" }}
                   >
-                    <span className="flex min-w-0 items-center gap-3">
+                    <span className="flex min-w-0 items-center gap-2.5">
                       <Avatar user={personUser(transfer.from_user_id)} />
                       <span className="min-w-0">
-                        <strong className="block truncate text-sm text-ink">{personName(transfer.from_user_id)}</strong>
-                        <small className="block text-xs text-muted">
+                        <strong className="block truncate" style={{ fontSize: "13px" }}>
+                          {personName(transfer.from_user_id)}
+                        </strong>
+                        <small className="tp-soft block" style={{ fontSize: "11px" }}>
                           {t("summary.transferPrompt")} {personName(transfer.to_user_id)}
                         </small>
                       </span>
                     </span>
                     {payment?.status === "confirmed" ? (
-                      <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-success">
+                      <span
+                        className="inline-flex items-center gap-1 font-bold"
+                        style={{ fontSize: "11px" }}
+                      >
+                        <CheckCircle2 size={12} />
                         {t("summary.paidBadge")}
                       </span>
                     ) : isLocalTransfer ? (
-                      <Button
-                        className="min-h-9 px-3 text-xs"
-                        loading={confirmingTransfer === transferKey}
+                      <button
+                        type="button"
+                        className="tp-btn cursor-pointer"
+                        disabled={confirmingTransfer === transferKey}
                         onClick={() => setTransferToConfirm(transfer)}
+                        style={{
+                          minHeight: "36px",
+                          padding: "0 12px",
+                          fontSize: "12px",
+                        }}
                       >
-                        {t("summary.markPaid")}
-                      </Button>
+                        {confirmingTransfer === transferKey
+                          ? t("common.saving")
+                          : t("summary.markPaid")}
+                      </button>
                     ) : isMine ? (
                       <Link
-                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-blue px-3.5 text-xs font-bold text-white hover:bg-blue-dark transition-colors"
+                        className="tp-btn inline-flex no-underline"
                         href={paymentHref(billId, transfer, payment)}
+                        style={{
+                          minHeight: "36px",
+                          padding: "0 12px",
+                          fontSize: "12px",
+                          gap: "4px",
+                        }}
                       >
-                        {payment ? t("summary.confirmPayment") : money(transfer.amount)} <ArrowRight size={14} />
+                        {payment ? t("summary.confirmPayment") : money(transfer.amount)}
+                        <ArrowRight size={14} />
                       </Link>
                     ) : payment ? (
-                      <span className="text-xs font-bold text-muted">{t("paid.waitingPayerConfirm")}</span>
+                      <span className="tp-faded font-bold" style={{ fontSize: "11px" }}>
+                        {t("paid.waitingPayerConfirm")}
+                      </span>
                     ) : (
-                      <span className="text-sm font-bold text-muted">{money(transfer.amount)}</span>
+                      <span className="font-bold" style={{ fontSize: "13px" }}>
+                        {money(transfer.amount)}
+                      </span>
                     )}
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
-        </Card>
+        </div>
       </div>
-      {/* Receipt Lightbox */}
+
+      <div className="fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2">
+        <button
+          type="button"
+          className="tp-btn"
+          onClick={() => setShareOpen(true)}
+          style={{
+            width: "100%",
+            minHeight: "48px",
+            justifyContent: "center",
+            fontSize: "14px",
+            gap: "8px",
+          }}
+        >
+          <Share2 size={16} />
+          {t("summary.shareBill")}
+        </button>
+      </div>
+
       {receiptLightbox && details.bill.receipt_image_url && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4"
           onClick={() => setReceiptLightbox(false)}
           role="dialog"
           aria-modal="true"
@@ -569,68 +672,103 @@ function SummaryContent() {
         >
           <button
             type="button"
-            className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-sm hover:bg-white/25 transition-colors"
+            className="tp-btn tp-btn-paper absolute right-4 top-4 cursor-pointer"
             onClick={() => setReceiptLightbox(false)}
             aria-label={t("common.close")}
+            style={{
+              minHeight: "40px",
+              minWidth: "40px",
+              padding: 0,
+              justifyContent: "center",
+              border: "2px solid var(--ink)",
+              boxShadow: "none",
+            }}
           >
             <X size={18} />
           </button>
           <img
             src={details.bill.receipt_image_url}
             alt="Receipt"
-            className="max-h-[85vh] max-w-full rounded-2xl shadow-2xl object-contain"
+            className="max-h-[85vh] max-w-full border-2 border-[var(--ink)] object-contain"
             onClick={(e) => e.stopPropagation()}
           />
         </div>
       )}
 
       {transferToConfirm && (
-        <div className="fixed inset-0 z-50 grid place-items-end bg-black/45 px-4 pb-5" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
-            <div className="mb-5 flex items-start justify-between gap-4">
+        <div
+          className="fixed inset-0 z-50 grid place-items-end bg-black/45 px-4 pb-5"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md" style={{ ...panelStyle, padding: "18px 16px" }}>
+            <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-blue">{t("summary.confirmPayment")}</p>
-                <h2>{t("summary.markPaid")}?</h2>
+                <p className="label tp-faded mb-1" style={{ fontSize: "11px", margin: 0 }}>
+                  {t("summary.confirmPayment")}
+                </p>
+                <h2 className="m-0" style={{ fontSize: "18px" }}>
+                  {t("summary.markPaid")}?
+                </h2>
               </div>
               <button
                 type="button"
-                className="grid h-10 w-10 place-items-center rounded-full border-0 bg-soft text-muted"
+                className="tp-btn tp-btn-paper cursor-pointer"
                 aria-label={t("common.close")}
                 onClick={() => setTransferToConfirm(null)}
+                style={{
+                  minHeight: "36px",
+                  minWidth: "36px",
+                  padding: 0,
+                  justifyContent: "center",
+                  border: "2px solid var(--ink)",
+                  boxShadow: "none",
+                }}
               >
-                <X size={19} />
+                <X size={18} />
               </button>
             </div>
-            <div className="mb-5 rounded-2xl bg-soft px-4 py-4">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <span className="text-sm text-muted">{t("paid.amountToPay")}</span>
-                <strong className="text-2xl text-blue">{money(transferToConfirm.amount)}</strong>
+            <div className="mb-4 px-3 py-3" style={{ background: "var(--paper-shade)" }}>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="tp-soft" style={{ fontSize: "13px" }}>
+                  {t("paid.amountToPay")}
+                </span>
+                <strong style={{ fontSize: "22px", color: "var(--accent)" }}>
+                  {money(transferToConfirm.amount)}
+                </strong>
               </div>
-              <div className="grid gap-1 text-sm">
+              <div className="grid gap-1" style={{ fontSize: "13px" }}>
                 <div className="flex justify-between gap-3">
-                  <span className="text-muted">{t("paid.transferTo")}</span>
+                  <span className="tp-soft">{t("paid.transferTo")}</span>
                   <strong>{personName(transferToConfirm.from_user_id)}</strong>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-muted">➔</span>
+                  <span className="tp-soft">→</span>
                   <strong>{personName(transferToConfirm.to_user_id)}</strong>
                 </div>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                className="min-h-12 rounded-2xl border border-line bg-white px-4 font-bold text-muted"
+                className="tp-btn tp-btn-paper cursor-pointer"
                 disabled={Boolean(confirmingTransfer)}
                 onClick={() => setTransferToConfirm(null)}
+                style={{
+                  minHeight: "44px",
+                  justifyContent: "center",
+                  border: "2px solid var(--ink)",
+                  boxShadow: "none",
+                }}
               >
                 {t("common.cancel")}
               </button>
               <button
                 type="button"
-                className="min-h-12 rounded-2xl border-0 bg-blue px-4 font-bold text-white disabled:opacity-50"
+                className="tp-btn cursor-pointer"
                 disabled={Boolean(confirmingTransfer)}
                 onClick={() => void confirmLocalTransfer(transferToConfirm)}
+                style={{ minHeight: "44px", justifyContent: "center" }}
               >
                 {confirmingTransfer ? t("common.saving") : t("summary.markPaid")}
               </button>
@@ -638,6 +776,7 @@ function SummaryContent() {
           </div>
         </div>
       )}
+
       <BillShareModal
         isOpen={shareOpen}
         onClose={() => setShareOpen(false)}
@@ -649,7 +788,7 @@ function SummaryContent() {
         service={service}
         total={total}
       />
-    </main>
+    </div>
   );
 }
 
