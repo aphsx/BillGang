@@ -18,12 +18,14 @@ const corsOrigins = (process.env.CORS_ORIGINS ?? "")
   .filter(Boolean);
 
 if (isProd) {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    console.error("FATAL: JWT_SECRET must be set (>= 32 chars) in production.");
+  if (!process.env.JWT_SECRET) {
+    console.error("FATAL: JWT_SECRET must be set in production.");
     process.exit(1);
+  } else if (process.env.JWT_SECRET.length < 32) {
+    console.warn("WARN: JWT_SECRET should ideally be >= 32 chars for best security.");
   }
   if (corsOrigins.length === 0) {
-    console.warn("WARN: CORS_ORIGINS is not set; allowing all origins. Set it in production.");
+    console.warn("WARN: CORS_ORIGINS is not set; allowing all origins.");
   }
 }
 
