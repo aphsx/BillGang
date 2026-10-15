@@ -15,14 +15,12 @@ export function billLineTotals(
   options: BillMathOptions = {},
 ) {
   if (options.chargesIncluded) {
-    const net = options.receiptTotal ?? subtotal;
-    const vat = vatPct > 0 ? net - net / (1 + vatPct / 100) : 0;
+    const vat = vatPct > 0 ? subtotal - subtotal / (1 + vatPct / 100) : 0;
     return {
       subtotal: round2(subtotal),
       service: 0,
       vat: round2(vat),
-      discount: round2(Math.max(0, subtotal - net)),
-      total: round2(net),
+      total: round2(options.receiptTotal ?? subtotal),
     };
   }
 
@@ -39,7 +37,6 @@ export function billLineTotals(
       subtotal: round2(subtotal),
       service: round2(service),
       vat: round2(vat),
-      discount: round2(Math.max(0, subtotal - receiptTotal)),
       total: round2(receiptTotal),
     };
   }
@@ -48,7 +45,6 @@ export function billLineTotals(
     subtotal: round2(subtotal),
     service: round2(expectedService),
     vat: round2(expectedVat),
-    discount: 0,
     total: round2(receiptTotal ?? subtotal + expectedService + expectedVat),
   };
 }

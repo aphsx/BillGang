@@ -28,7 +28,6 @@ type BillShareModalProps = {
   subtotal: number;
   vat: number;
   service: number;
-  discount?: number;
   total: number;
 };
 
@@ -67,7 +66,6 @@ export function BillShareModal({
   subtotal,
   vat,
   service,
-  discount = 0,
   total,
 }: BillShareModalProps) {
   const { t, formatDate, locale } = useI18n();
@@ -469,7 +467,7 @@ export function BillShareModal({
                   </div>
                 </div>
 
-                {(vat > 0 || service > 0 || discount > 0) && (
+                {(vat > 0 || service > 0) && (
                   <div className="tp-soft space-y-0.5 pb-1 pt-2" style={{ fontSize: "10px", borderTop: "1px dashed var(--rule)" }}>
                     <div className="flex justify-between">
                       <span>ยอดอาหาร</span>
@@ -479,12 +477,6 @@ export function BillShareModal({
                       <div className="flex justify-between">
                         <span>Service Charge ({details.bill.service_charge_pct}%)</span>
                         <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(service)}</span>
-                      </div>
-                    )}
-                    {discount > 0 && (
-                      <div className="flex justify-between">
-                        <span>ส่วนลด</span>
-                        <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>−{money(discount)}</span>
                       </div>
                     )}
                     {vat > 0 && (
@@ -644,7 +636,7 @@ export function BillShareModal({
                 </div>
 
                 {/* Extra line items (subtotal, service, discount, vat) if any */}
-                {(vat > 0 || service > 0 || discount > 0) && (
+                {(vat > 0 || service > 0) && (
                   <>
                     <hr className="tp-dash" style={{ margin: "10px 0 8px" }} />
                     <div className="tp-soft space-y-1" style={{ fontSize: "11px" }}>
@@ -656,12 +648,6 @@ export function BillShareModal({
                         <div className="flex justify-between">
                           <span>Service Charge ({details.bill.service_charge_pct}%)</span>
                           <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(service)}</span>
-                        </div>
-                      )}
-                      {discount > 0 && (
-                        <div className="flex justify-between" style={{ color: ACCENT }}>
-                          <span>ส่วนลด</span>
-                          <span className="font-bold tabular-nums">−{money(discount)}</span>
                         </div>
                       )}
                       {vat > 0 && (

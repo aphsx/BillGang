@@ -97,4 +97,29 @@ describe("bill math", () => {
     });
     expect(totalOwed).toBe(685);
   });
+
+  test("splits negative discount item equally among all assigned people", () => {
+    const subtotal = computePersonSubtotals(["a", "b", "c", "d"], [
+      { unit_price: 200, quantity: 1, assignees: ["a"] },
+      { unit_price: 200, quantity: 1, assignees: ["b"] },
+      { unit_price: 200, quantity: 1, assignees: ["c"] },
+      { unit_price: 200, quantity: 1, assignees: ["d"] },
+      // 40 baht discount shared among all 4 people -> -10 each
+      { unit_price: -40, quantity: 1, assignees: ["a", "b", "c", "d"] },
+    ]);
+    expect(subtotal).toEqual({ a: 190, b: 190, c: 190, d: 190 });
+
+    const { owed } = computeOwedAndBalances(subtotal, 0, 0, "a");
+    expect(owed).toEqual({ a: 190, b: 190, c: 190, d: 190 });
+  });
+
+  test("applies negative discount coupon to a single specific person", () => {
+    const subtotal = computePersonSubtotals(["a", "b"], [
+      { unit_price: 200, quantity: 1, assignees: ["a"] },
+      { unit_price: 200, quantity: 1, assignees: ["b"] },
+      // 40 baht personal coupon for person a
+      { unit_price: -40, quantity: 1, assignees: ["a"] },
+    ]);
+    expect(subtotal).toEqual({ a: 160, b: 200 });
+  });
 });

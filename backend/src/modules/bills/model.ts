@@ -34,7 +34,7 @@ export type BillMemberCreateRequest = Static<typeof BillMemberCreatePayload>;
 const ItemInput = t.Object({
   name: t.String(),
   quantity: t.Integer({ minimum: 1 }),
-  unit_price: t.Number({ minimum: 0 }),
+  unit_price: t.Number(),
 });
 
 export const BillItemsPayload = t.Union([
@@ -67,7 +67,7 @@ export type BillItemAssignmentsRequest = Static<typeof BillItemAssignmentsPayloa
 export const BillItemUpdatePayload = t.Object({
   name: t.Optional(t.String()),
   quantity: t.Optional(t.Integer({ minimum: 1 })),
-  unit_price: t.Optional(t.Number({ minimum: 0 })),
+  unit_price: t.Optional(t.Number()),
 });
 export type BillItemUpdateRequest = Static<typeof BillItemUpdatePayload>;
 

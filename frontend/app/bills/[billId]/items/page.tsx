@@ -475,7 +475,6 @@ function ItemsPageContent() {
               data-testid="item-price"
               className="tp-input"
               type="number"
-              min="0"
               step=".01"
               value={form.price}
               onChange={(e) => setForm({ ...form, price: e.target.value })}

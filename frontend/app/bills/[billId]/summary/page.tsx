@@ -196,7 +196,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
   }
 
   const subtotal = details.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
-  const { vat, service, discount, total } = billLineTotals(
+  const { vat, service, total } = billLineTotals(
     subtotal,
     details.bill.vat_pct,
     details.bill.service_charge_pct,
@@ -363,7 +363,12 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
                     {item.name}
                     <span className="tp-faded ml-1">×{item.quantity}</span>
                   </span>
-                  <strong className="shrink-0">{money(item.quantity * item.unit_price)}</strong>
+                  <strong
+                    className="shrink-0 tabular-nums"
+                    style={{ color: item.unit_price < 0 ? "var(--accent)" : undefined }}
+                  >
+                    {money(item.quantity * item.unit_price)}
+                  </strong>
                 </li>
               ))
             )}
@@ -373,7 +378,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
             className="mt-2 grid gap-1 border-t-2 border-dashed border-[var(--ink)] pt-2"
             style={{ fontSize: "13px" }}
           >
-            {(vat > 0 || service > 0 || discount > 0) && (
+            {(vat > 0 || service > 0) && (
               <>
                 <div className="tp-soft flex justify-between gap-3">
                   <span>{t("summary.subtotal")}</span>
@@ -385,12 +390,6 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
                       {t("summary.serviceCharge")} ({details.bill.service_charge_pct}%)
                     </span>
                     <span>{money(service)}</span>
-                  </div>
-                )}
-                {discount > 0 && (
-                  <div className="tp-soft flex justify-between gap-3">
-                    <span>{locale === "th" ? "ส่วนลด" : "Discount"}</span>
-                    <span>−{money(discount)}</span>
                   </div>
                 )}
                 {vat > 0 && (
@@ -823,7 +822,6 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
         subtotal={subtotal}
         vat={vat}
         service={service}
-        discount={discount}
         total={total}
       />
     </div>

@@ -481,10 +481,31 @@ function AssignContent() {
                       }
                     >
                       <span className="min-w-0 flex-1">
-                        <strong className="block truncate" style={{ fontSize: "14px" }}>
-                          {item.name}
-                        </strong>
-                        <span className="tp-faded block" style={{ fontSize: "12px" }}>
+                        <div className="flex items-center gap-1.5 truncate">
+                          <strong className="truncate" style={{ fontSize: "14px" }}>
+                            {item.name}
+                          </strong>
+                          {item.unit_price < 0 && (
+                            <span
+                              className="shrink-0 px-1.5 py-0.5 font-bold"
+                              style={{
+                                fontSize: "9px",
+                                background: "var(--accent)",
+                                color: "var(--paper)",
+                                letterSpacing: "0.05em",
+                              }}
+                            >
+                              ส่วนลด
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className="block font-medium"
+                          style={{
+                            fontSize: "12px",
+                            color: item.unit_price < 0 ? "var(--accent)" : "var(--ink-faded)",
+                          }}
+                        >
                           x{item.quantity} · {money(item.unit_price)}
                         </span>
                       </span>

@@ -113,8 +113,9 @@ CRITICAL RULES:
 - If quantity is greater than 1, preserve the quantity and keep line_total as the total for the whole row.
 - "quantity" is the number from the QTY column. Preserve quantities greater than 1.
 - Include every food/drink row before the summary section.
+- If there is a discount, promotion, voucher, or coupon row (e.g. "ส่วนลด", "Discount", "Voucher", "-40", "-50"), include it as an item in "items" with a negative line_total (e.g. -40).
 - Verify that the sum of all line_total values equals the printed subtotal or total.
-- Only include food/drink line items. Skip SUBTOTAL, VAT, SERVICE CHARGE, TOTAL rows.
+- Only include food/drink and discount line items. Skip SUBTOTAL, VAT, SERVICE CHARGE, TOTAL rows.
 ${rawText.trim() ? `- An auxiliary OCR transcript is provided below. Use it only as a cross-check; the image is authoritative.
 OCR transcript:
 """
@@ -139,6 +140,7 @@ Return only JSON:
 Rules:
 - name: copy the item name exactly from the OCR text. Never translate, autocorrect, normalize, guess, or invent a name.
 - Preserve unusual Thai spellings, spaces, punctuation, Latin characters, and digits exactly as provided.
+- If there is a discount, voucher, or coupon line (e.g. "ส่วนลด", "Discount", "-40"), include it as an item with a negative line_total (e.g. -40).
 - date: use YYYY-MM-DD when present, otherwise null.
 - vat_pct and service_charge_pct: percentages printed on the receipt, otherwise null.
 - Pair each amount with the item on the same row; never shift amounts between rows.
@@ -180,37 +182,57 @@ const normalizeItem = (item: RawParsedItem): ParsedItem => {
       toNumber(item.quantity ?? item.qty ?? item.count ?? item["จำนวน"]) || 1,
     ),
   );
-  const reportedUnitPrice = toNumber(
+  const reportedUnitPrice =
     item.unit_price ??
-      item.unitPrice ??
-      item.price ??
-      item["ราคา"] ??
-      item["ราคาต่อหน่วย"],
-  );
-  const lineTotal = toNumber(
+    item.unitPrice ??
+    item.price ??
+    item["ราคา"] ??
+    item["ราคาต่อหน่วย"];
+  const reportedLineTotal =
     item.line_total ??
-      item.lineTotal ??
-      item.amount ??
-      item.total ??
-      item["ยอดรวม"],
-  );
-  const unitPrice = reportedUnitPrice || (lineTotal > 0 ? lineTotal / quantity : 0);
+    item.lineTotal ??
+    item.amount ??
+    item.total ??
+    item["ยอดรวม"];
+
+  const numUnitPrice =
+    reportedUnitPrice !== undefined &&
+    reportedUnitPrice !== null &&
+    String(reportedUnitPrice).trim() !== ""
+      ? toNumber(reportedUnitPrice)
+      : null;
+  const numLineTotal =
+    reportedLineTotal !== undefined &&
+    reportedLineTotal !== null &&
+    String(reportedLineTotal).trim() !== ""
+      ? toNumber(reportedLineTotal)
+      : null;
+
+  let unitPrice =
+    numUnitPrice ?? (numLineTotal !== null ? numLineTotal / quantity : 0);
+
+  const rawName = String(
+    item.name ??
+      item.item ??
+      item.item_name ??
+      item.menu ??
+      item.description ??
+      item["ชื่อ"] ??
+      item["ชื่อสินค้า"] ??
+      item["รายการ"] ??
+      item["เมนู"] ??
+      "",
+  ).trim();
+
+  // If the item name clearly denotes a discount and price was returned positive, convert to negative
+  if (/(ส่วนลด|discount|voucher|coupon|คูปอง)/i.test(rawName) && unitPrice > 0) {
+    unitPrice = -unitPrice;
+  }
 
   return {
-    name: String(
-      item.name ??
-        item.item ??
-        item.item_name ??
-        item.menu ??
-        item.description ??
-        item["ชื่อ"] ??
-        item["ชื่อสินค้า"] ??
-        item["รายการ"] ??
-        item["เมนู"] ??
-        "",
-    ).trim(),
+    name: rawName,
     quantity,
-    unit_price: Math.max(0, unitPrice),
+    unit_price: Math.round(unitPrice * 100) / 100,
   };
 };
 
@@ -306,7 +328,7 @@ const parseItems = (content: string): ParsedReceipt => {
     : [];
   const normalizedItems = items
     .map(normalizeItem)
-    .filter((i) => i.name && i.unit_price > 0);
+    .filter((i) => i.name && i.unit_price !== 0);
   const vatPct = optionalPercentage(firstDefined(sources, ["vat_pct", "vat_percentage", "vat"]));
   const serviceChargePct = optionalPercentage(
     firstDefined(sources, ["service_charge_pct", "service_charge_percentage", "service_charge", "service"]),
@@ -512,7 +534,7 @@ const regexFallback = (
     const cleanName = normalizeWhitespace(name);
     if (!cleanName || isReceiptNoise(cleanName)) return;
     if (!options.allowUnnamedRows && !hasReadableName(cleanName)) return;
-    if (!isFinite(unitPrice) || unitPrice <= 0) return;
+    if (!isFinite(unitPrice) || unitPrice === 0) return;
     items.push({
       name: cleanName,
       quantity: Math.max(1, Math.floor(quantity) || 1),
@@ -628,7 +650,7 @@ const makeParsedItem = (
   if (!cleanName && !options.allowUnnamedRows) return null;
   if (cleanName && isReceiptNoise(cleanName)) return null;
   if (!options.allowUnnamedRows && !hasReadableName(cleanName)) return null;
-  if (!isFinite(unitPrice) || unitPrice <= 0) return null;
+  if (!isFinite(unitPrice) || unitPrice === 0) return null;
 
   return {
     name: cleanName,
