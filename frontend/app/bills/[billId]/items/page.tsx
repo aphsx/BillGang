@@ -9,11 +9,7 @@ import type { BillDetails, BillItem } from "@/lib/types";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 
-const OCR_LOADING_STEPS = [
-  "Uploading receipt image",
-  "Reading Thai text",
-  "Organizing items and prices",
-];
+import { OcrLoading } from "@/components/ocr-loading";
 const OCR_MAX_WAIT_MS = 90_000;
 const OCR_DRAFT_KEY = (billId: string) => `billgang:ocr-draft:${billId}`;
 
@@ -42,7 +38,6 @@ function ItemsPageContent() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(ocrState === "processing");
-  const [ocrStep, setOcrStep] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -115,15 +110,6 @@ function ItemsPageContent() {
       setError("OCR draft could not be loaded. You can add items manually.");
     }
   }, [billId, ocrState]);
-
-  useEffect(() => {
-    if (ocrState !== "processing" || !ocrLoading) return;
-    setOcrStep(0);
-    const timers = OCR_LOADING_STEPS.slice(1).map((_, index) =>
-      window.setTimeout(() => setOcrStep(index + 1), (index + 1) * 2200),
-    );
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [ocrLoading, ocrState]);
 
   function addItem(event: React.FormEvent) {
     event.preventDefault();
@@ -237,36 +223,7 @@ function ItemsPageContent() {
   const waitingForOcr = ocrState === "processing" && ocrLoading;
   const canFinish = !waitingForOcr && (!reviewingOcr || draftBill);
 
-  if (waitingForOcr) {
-    return (
-      <div className="tp-desk flex min-h-[100dvh] flex-col items-center justify-center gap-4 px-4">
-        <div
-          className="tp-sprite tp-clip-scanning-items"
-          role="img"
-          aria-label="Reading receipt"
-        />
-        <p className="label tp-faded tp-wait-text" style={{ fontSize: "15px", margin: 0 }}>
-          {t("auth.pleaseWait")}
-        </p>
-        <div className="mt-2 grid w-full max-w-xs gap-1">
-          {OCR_LOADING_STEPS.map((step, index) => (
-            <div
-              key={step}
-              className="tp-faded"
-              style={{
-                fontSize: "13px",
-                fontWeight: index === ocrStep ? 700 : 400,
-                color: index === ocrStep ? "var(--accent)" : undefined,
-              }}
-            >
-              {index === ocrStep ? "● " : "○ "}
-              {step}
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (waitingForOcr) return <OcrLoading />;
 
   return (
     <div className="tp-desk min-h-screen">

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ScanLine } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { Protected } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { ReceiptCapture } from "@/components/receipt-capture";
 import { ErrorMessage } from "@/components/ui";
+import { OcrLoading } from "@/components/ocr-loading";
 
 function OcrContent() {
   const { billId } = useParams<{ billId: string }>();
@@ -30,24 +30,7 @@ function OcrContent() {
     }
   }
 
-  if (working) {
-    return (
-      <main className="fixed inset-0 z-50 grid min-h-screen place-items-center bg-bg px-5">
-        <section
-          className="w-full max-w-sm rounded-3xl border border-line bg-white p-6 text-center shadow-xl"
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="ocr-loading-title"
-        >
-          <span className="mx-auto mb-5 grid h-16 w-16 animate-pulse place-items-center rounded-full bg-soft text-blue">
-            <ScanLine size={30} />
-          </span>
-          <h2 id="ocr-loading-title">Reading receipt...</h2>
-          <p className="mt-2 text-sm text-muted">Please wait while we process your image.</p>
-        </section>
-      </main>
-    );
-  }
+  if (working) return <OcrLoading />;
 
   return (
     <main className="min-h-screen bg-bg">
