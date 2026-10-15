@@ -29,6 +29,20 @@ type BillShareModalProps = {
   total: number;
 };
 
+const PAPER = "#fbfaf6";
+const PAPER_SHADE = "#efece4";
+const INK = "#23211e";
+const DESK = "#dedbd3";
+const DESK_DARK = "#1b1a18";
+const ACCENT = "#c45c26";
+
+const panelStyle = {
+  background: PAPER,
+  color: INK,
+  padding: "14px",
+  boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.12)",
+} as const;
+
 export function BillShareModal({
   isOpen,
   onClose,
@@ -41,7 +55,6 @@ export function BillShareModal({
   total,
 }: BillShareModalProps) {
   const { t, formatDate } = useI18n();
-  // Default to "slip" (สลิปแชท) as requested
   const [format, setFormat] = useState<"slip" | "story">("slip");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [generating, setGenerating] = useState(false);
@@ -53,7 +66,6 @@ export function BillShareModal({
   const slipRef = useRef<HTMLDivElement>(null);
   const storyRef = useRef<HTMLDivElement>(null);
 
-  // 100% Mobile body scroll lock: prevents background scrolling on iOS Safari and Android
   useEffect(() => {
     if (!isOpen) return;
 
@@ -76,7 +88,6 @@ export function BillShareModal({
     };
   }, [isOpen]);
 
-  // Load receipt image as Data URL so html-to-image renders it without CORS taint
   const imageUrl = details?.bill?.receipt_image_url;
   useEffect(() => {
     let isMounted = true;
@@ -126,9 +137,9 @@ export function BillShareModal({
 
   const buildShareText = () => {
     const lines = [
-      `🧾 สรุปยอดบิล: ${details.bill.name}`,
-      `📅 วันที่: ${billDate}`,
-      `💰 ยอดรวม: ${money(total)}`,
+      `สรุปยอดบิล: ${details.bill.name}`,
+      `วันที่: ${billDate}`,
+      `ยอดรวม: ${money(total)}`,
       "",
       "รายชื่อและยอดที่ต้องชำระ:",
     ];
@@ -163,10 +174,10 @@ export function BillShareModal({
       const text = buildShareText();
       await navigator.clipboard.writeText(text);
       setCopiedText(true);
-      showToast("คัดลอกข้อความสรุปแล้ว");
+      showToast(t("share.copySummarySuccess"));
       setTimeout(() => setCopiedText(false), 2500);
     } catch {
-      showToast("ไม่สามารถคัดลอกข้อความได้");
+      showToast(t("common.error"));
     }
   };
 
@@ -184,13 +195,8 @@ export function BillShareModal({
 
     try {
       const isSlip = format === "slip";
-      const bgColor = isSlip
-        ? "#fbfaf6"
-        : theme === "dark"
-          ? "#1b1a18"
-          : "#dedbd3";
+      const bgColor = isSlip ? PAPER : theme === "dark" ? DESK_DARK : DESK;
 
-      // 2x Retina pixel ratio gives razor-sharp text and pixel-aligned borders
       const canvas = await toCanvas(node, {
         pixelRatio: 2,
         cacheBust: true,
@@ -283,88 +289,114 @@ export function BillShareModal({
     }
   };
 
+  const tabBtn = (active: boolean) =>
+    ({
+      minHeight: "34px",
+      padding: "0 12px",
+      fontSize: "12px",
+      gap: "6px",
+      border: "none",
+      boxShadow: "none",
+      background: active ? INK : "transparent",
+      color: active ? PAPER : INK,
+      cursor: "pointer",
+      fontWeight: 700,
+      display: "inline-flex",
+      alignItems: "center",
+    }) as const;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4 backdrop-blur-xs overscroll-contain transition-opacity"
+      className="tp-desk fixed inset-0 z-50 flex items-end justify-center overscroll-contain sm:items-center sm:p-4"
+      style={{ background: "rgba(27, 26, 24, 0.55)" }}
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex h-[92dvh] max-h-[92dvh] sm:h-auto sm:max-h-[88vh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-3xl bg-white shadow-2xl border border-line overflow-hidden animate-in fade-in slide-in-from-bottom duration-200">
-        {/* Mobile Pull Handle */}
-        <div className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-slate-300 sm:hidden shrink-0" />
+      <div
+        className="flex h-[92dvh] max-h-[92dvh] w-full max-w-md flex-col overflow-hidden sm:h-auto sm:max-h-[88vh]"
+        style={{
+          background: DESK,
+          boxShadow: "6px 8px 0 rgba(35, 33, 30, 0.2)",
+        }}
+      >
+        <div
+          className="mx-auto mt-2.5 h-1 w-9 shrink-0 sm:hidden"
+          style={{ background: "rgba(35, 33, 30, 0.25)" }}
+        />
 
-        {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5 sm:py-3.5 bg-white shrink-0">
-          <div>
-            <h2 className="text-sm font-bold text-ink tracking-tight">{t("share.modalTitle")}</h2>
-          </div>
+        <div
+          className="flex shrink-0 items-center justify-between px-4 py-3 sm:px-5"
+          style={{ background: PAPER, boxShadow: "0 2px 0 rgba(35, 33, 30, 0.08)" }}
+        >
+          <h2 className="m-0 font-bold" style={{ fontSize: "15px", color: INK }}>
+            {t("share.modalTitle")}
+          </h2>
           <button
             type="button"
-            className="grid h-8 w-8 place-items-center rounded-full bg-soft text-blue hover:bg-soft/70 transition-colors"
+            className="tp-btn tp-btn-paper cursor-pointer"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("common.close")}
+            style={{
+              minHeight: "36px",
+              minWidth: "36px",
+              padding: 0,
+              justifyContent: "center",
+              boxShadow: "none",
+            }}
           >
             <X size={16} />
           </button>
         </div>
 
-        {/* Controls: Format & Theme Switcher */}
-        <div className="flex items-center justify-between px-4 pt-2.5 pb-2 sm:px-5 gap-2 bg-white shrink-0">
-          {/* Format Tabs (Default: แชร์เข้าแชท) */}
-          <div className="flex items-center rounded-xl bg-input border border-line/60 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setFormat("slip")}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-bold transition-all ${
-                format === "slip"
-                  ? "bg-white text-blue shadow-sm"
-                  : "text-muted hover:text-ink font-medium"
-              }`}
-            >
+        <div
+          className="flex shrink-0 items-center justify-between gap-2 px-4 py-2.5 sm:px-5"
+          style={{ background: PAPER }}
+        >
+          <div
+            className="inline-flex items-center p-0.5"
+            style={{ background: PAPER_SHADE }}
+          >
+            <button type="button" onClick={() => setFormat("slip")} style={tabBtn(format === "slip")}>
               <Receipt size={13} />
               แชร์เข้าแชท
             </button>
-            <button
-              type="button"
-              onClick={() => setFormat("story")}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-bold transition-all ${
-                format === "story"
-                  ? "bg-white text-blue shadow-sm"
-                  : "text-muted hover:text-ink font-medium"
-              }`}
-            >
+            <button type="button" onClick={() => setFormat("story")} style={tabBtn(format === "story")}>
               <Smartphone size={13} />
               สตอรี่ IG
             </button>
           </div>
 
-          {/* Theme Toggle (Light / Dark) for Story */}
           {format === "story" && (
-            <div className="flex items-center rounded-xl bg-input border border-line/60 p-0.5 text-xs">
+            <div
+              className="inline-flex items-center p-0.5"
+              style={{ background: PAPER_SHADE }}
+            >
               <button
                 type="button"
                 onClick={() => setTheme("light")}
-                className={`grid h-7 w-7 place-items-center rounded-lg transition-all ${
-                  theme === "light"
-                    ? "bg-white text-blue shadow-sm"
-                    : "text-muted hover:text-ink"
-                }`}
-                title="ธีมสว่าง (BillGang Light)"
+                title="Light"
+                style={{
+                  ...tabBtn(theme === "light"),
+                  minWidth: "34px",
+                  padding: 0,
+                  justifyContent: "center",
+                }}
               >
                 <Sun size={13} />
               </button>
               <button
                 type="button"
                 onClick={() => setTheme("dark")}
-                className={`grid h-7 w-7 place-items-center rounded-lg transition-all ${
-                  theme === "dark"
-                    ? "bg-ink text-white shadow-sm"
-                    : "text-muted hover:text-ink"
-                }`}
-                title="ธีมมืด (BillGang Dark)"
+                title="Dark"
+                style={{
+                  ...tabBtn(theme === "dark"),
+                  minWidth: "34px",
+                  padding: 0,
+                  justifyContent: "center",
+                }}
               >
                 <Moon size={13} />
               </button>
@@ -372,38 +404,51 @@ export function BillShareModal({
           )}
         </div>
 
-        {/* Scrollable Preview Area (Scaled for mobile viewport) */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-4 text-center bg-bg flex flex-col items-center justify-start sm:justify-center">
-          <div className="flex justify-center w-full my-auto">
+        <div className="flex flex-1 flex-col items-center overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          <div className="my-auto flex w-full justify-center">
             {format === "slip" ? (
-              /* MINIMALIST CHAT SLIP: Clean, quiet, modern receipt aesthetic */
               <div
                 ref={slipRef}
-                className="w-full max-w-[310px] sm:max-w-[330px] text-left rounded-2xl bg-white border border-line shadow-xs font-sans p-4 sm:p-5 text-ink"
+                className="w-full max-w-[310px] text-left sm:max-w-[330px]"
+                style={{
+                  background: PAPER,
+                  color: INK,
+                  padding: "18px 16px",
+                  boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.12)",
+                }}
               >
-                {/* 1. Header: Brand & Date */}
-                <div className="flex items-center justify-between pb-2.5 border-b border-line/60 text-xs">
-                  <span className="font-bold tracking-wider text-ink uppercase text-[11px]">
-                    BILLGANG
-                  </span>
-                  <span className="text-[11px] text-muted tabular-nums">
-                    {billDate}
-                  </span>
+                <div
+                  className="flex items-center justify-between pb-2.5"
+                  style={{ borderBottom: `2px solid ${INK}`, fontSize: "11px" }}
+                >
+                  <span style={{ fontWeight: 700, letterSpacing: "0.14em" }}>BILLGANG</span>
+                  <span style={{ opacity: 0.65 }}>{billDate}</span>
                 </div>
 
-                {/* 2. Bill Name, Total & Clean Receipt Photo */}
-                <div className="py-3 border-b border-line/60 flex items-center justify-between gap-3">
+                <div
+                  className="flex items-center justify-between gap-3 py-3"
+                  style={{ borderBottom: `1px dashed ${INK}` }}
+                >
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-base font-bold text-ink truncate">
+                    <h3
+                      className="m-0 truncate font-bold"
+                      style={{ fontSize: "16px", lineHeight: 1.2 }}
+                    >
                       {details.bill.name}
                     </h3>
-                    <div className="text-2xl font-black tracking-tight text-ink tabular-nums mt-0.5">
+                    <div
+                      className="mt-1 font-bold tabular-nums"
+                      style={{ fontSize: "22px", color: ACCENT }}
+                    >
                       {money(total)}
                     </div>
                   </div>
 
                   {activeImage && !imageError && (
-                    <div className="h-13 w-13 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-xl border border-line/80 bg-slate-50">
+                    <div
+                      className="h-14 w-14 shrink-0 overflow-hidden"
+                      style={{ border: `2px solid ${INK}`, background: PAPER_SHADE }}
+                    >
                       <img
                         crossOrigin="anonymous"
                         src={activeImage}
@@ -415,171 +460,15 @@ export function BillShareModal({
                   )}
                 </div>
 
-                {/* 3. Who Owes What: Minimalist Clean List */}
                 <div className="py-2.5">
-                  <div className="flex items-center justify-between text-[10px] font-semibold text-muted uppercase tracking-wider pb-1.5">
+                  <div
+                    className="flex items-center justify-between pb-1.5"
+                    style={{ fontSize: "10px", opacity: 0.65, fontWeight: 700 }}
+                  >
                     <span>ใครจ่ายเท่าไหร่</span>
                     <span>ยอดที่ต้องโอน</span>
                   </div>
 
-                  <div className="divide-y divide-slate-100">
-                    {debts.per_person.map((person) => {
-                      const isPayer = person.user_id === payerId;
-                      const isConfirmed = payments.some(
-                        (p) =>
-                          p.from_user_id === person.user_id &&
-                          p.to_user_id === payerId &&
-                          p.status === "confirmed",
-                      );
-                      const name = person.user?.display_name || person.user?.email || "สมาชิก";
-
-                      return (
-                        <div
-                          key={person.user_id}
-                          className="flex items-center justify-between py-2 text-xs sm:text-sm"
-                        >
-                          <div className="flex items-center gap-1.5 min-w-0 pr-2">
-                            <span className="truncate font-medium text-ink">
-                              {name}
-                            </span>
-                            {isPayer && (
-                              <span className="text-[9px] text-muted bg-slate-100 px-1.5 py-0.5 rounded font-medium shrink-0">
-                                ผู้จ่าย
-                              </span>
-                            )}
-                            {isConfirmed && !isPayer && (
-                              <span className="text-[9px] text-emerald-600 font-medium shrink-0">
-                                โอนแล้ว
-                              </span>
-                            )}
-                          </div>
-
-                          <span className="font-bold text-ink tabular-nums shrink-0 text-sm sm:text-base">
-                            {money(person.owed)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 4. Charges breakdown (if VAT/Service exists) */}
-                {(details.bill.vat_pct > 0 || details.bill.service_charge_pct > 0) && (
-                  <div className="text-[10px] text-muted border-t border-line/60 pt-2 pb-1 space-y-0.5">
-                    <div className="flex justify-between">
-                      <span>ยอดอาหาร</span>
-                      <span className="tabular-nums font-medium text-ink">{money(subtotal)}</span>
-                    </div>
-                    {details.bill.service_charge_pct > 0 && (
-                      <div className="flex justify-between">
-                        <span>Service Charge ({details.bill.service_charge_pct}%)</span>
-                        <span className="tabular-nums font-medium text-ink">{money(service)}</span>
-                      </div>
-                    )}
-                    {details.bill.vat_pct > 0 && (
-                      <div className="flex justify-between">
-                        <span>VAT ({details.bill.vat_pct}%)</span>
-                        <span className="tabular-nums font-medium text-ink">{money(vat)}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 5. Minimalist Payment / PromptPay Footer */}
-                <div className="mt-3 pt-2.5 border-t border-line/60">
-                  {payerPromptPay ? (
-                    <div className="flex items-baseline justify-between text-xs">
-                      <span className="text-[11px] text-muted">พร้อมเพย์ ({payerName})</span>
-                      <span className="font-mono font-bold text-ink text-xs sm:text-sm tabular-nums">
-                        {payerPromptPay}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex items-baseline justify-between text-xs">
-                      <span className="text-[11px] text-muted">โอนเงินให้</span>
-                      <span className="font-semibold text-ink">{payerName}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Footer Brand */}
-                <div className="mt-3 text-center text-[9px] text-slate-300 font-medium tracking-widest uppercase">
-                  billgang.app
-                </div>
-              </div>
-            ) : (
-              /* SOLID STORY 9:16 */
-              <div
-                ref={storyRef}
-                style={{
-                  backgroundColor: theme === "dark" ? "#090d16" : "#f4f6fb",
-                }}
-                className={`w-[265px] sm:w-[285px] aspect-[9/16] text-left p-4 sm:p-5 flex flex-col justify-between font-sans rounded-2xl shadow-sm border ${
-                  theme === "dark" ? "border-white/10" : "border-line/80"
-                }`}
-              >
-                {/* 1. Header: Pure text, NO background box */}
-                <div className="px-0.5">
-                  <div className="flex items-center justify-between text-[10px] mb-2">
-                    <span
-                      className={`font-black tracking-widest uppercase ${
-                        theme === "dark" ? "text-[#7e85ff]" : "text-blue"
-                      }`}
-                    >
-                      BILLGANG
-                    </span>
-                    <span
-                      className={`tabular-nums font-medium ${
-                        theme === "dark" ? "text-slate-400" : "text-muted"
-                      }`}
-                    >
-                      {billDate}
-                    </span>
-                  </div>
-
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex-1 min-w-0">
-                      <h2
-                        className={`text-xl sm:text-2xl font-black tracking-tight line-clamp-2 leading-tight ${
-                          theme === "dark" ? "text-white" : "text-ink"
-                        }`}
-                      >
-                        {details.bill.name}
-                      </h2>
-
-                      <div
-                        className={`text-sm sm:text-base mt-1 tabular-nums font-bold ${
-                          theme === "dark" ? "text-[#9ca3ff]" : "text-blue"
-                        }`}
-                      >
-                        ยอดรวม {money(total)}
-                      </div>
-                    </div>
-
-                    {activeImage && !imageError && (
-                      <div className="relative shrink-0">
-                        <div
-                          className={`h-12 w-12 sm:h-13 sm:w-13 overflow-hidden rounded-2xl border shadow-xs ${
-                            theme === "dark"
-                              ? "border-white/20 bg-white/10"
-                              : "border-line bg-white"
-                          }`}
-                        >
-                          <img
-                            crossOrigin="anonymous"
-                            src={activeImage}
-                            alt="Receipt"
-                            className="h-full w-full object-cover"
-                            onError={() => setImageError(true)}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 2. Middle: Floating blocks for each person */}
-                <div className="my-auto py-3 space-y-2">
                   {debts.per_person.map((person) => {
                     const isPayer = person.user_id === payerId;
                     const isConfirmed = payments.some(
@@ -593,55 +482,190 @@ export function BillShareModal({
                     return (
                       <div
                         key={person.user_id}
-                        className={`flex items-center justify-between rounded-xl px-3 py-2 shadow-xs border ${
-                          theme === "dark"
-                            ? isPayer
-                              ? "bg-[#252b42] text-white border-white/10"
-                              : "bg-[#1c2033] text-white border-white/10"
-                            : isPayer
-                              ? "bg-white text-ink border-blue/20 ring-1 ring-blue/15"
-                              : "bg-white text-ink border-slate-200/80"
-                        }`}
+                        className="flex items-center justify-between py-2"
+                        style={{
+                          fontSize: "13px",
+                          borderTop: `1px dashed rgba(35, 33, 30, 0.2)`,
+                        }}
                       >
-                        <div className="flex items-center gap-1.5 min-w-0 pr-2 truncate">
-                          <span
-                            className={`truncate text-xs font-bold ${
-                              theme === "dark" ? "text-slate-100" : "text-ink"
-                            }`}
-                          >
-                            {name}
-                          </span>
+                        <div className="flex min-w-0 items-center gap-1.5 pr-2">
+                          <span className="truncate font-medium">{name}</span>
                           {isPayer && (
                             <span
-                              className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
-                                theme === "dark"
-                                  ? "bg-blue/30 text-[#c7d2fe]"
-                                  : "bg-soft text-blue"
-                              }`}
+                              className="shrink-0 px-1.5 py-0.5"
+                              style={{ fontSize: "9px", background: PAPER_SHADE }}
+                            >
+                              ผู้จ่าย
+                            </span>
+                          )}
+                          {isConfirmed && !isPayer && (
+                            <span className="shrink-0" style={{ fontSize: "9px", opacity: 0.7 }}>
+                              โอนแล้ว
+                            </span>
+                          )}
+                        </div>
+                        <span className="shrink-0 font-bold tabular-nums">{money(person.owed)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {(details.bill.vat_pct > 0 || details.bill.service_charge_pct > 0) && (
+                  <div
+                    className="space-y-0.5 pb-1 pt-2"
+                    style={{
+                      fontSize: "10px",
+                      opacity: 0.75,
+                      borderTop: `1px dashed ${INK}`,
+                    }}
+                  >
+                    <div className="flex justify-between">
+                      <span>ยอดอาหาร</span>
+                      <span className="font-medium tabular-nums" style={{ opacity: 1, color: INK }}>
+                        {money(subtotal)}
+                      </span>
+                    </div>
+                    {details.bill.service_charge_pct > 0 && (
+                      <div className="flex justify-between">
+                        <span>Service Charge ({details.bill.service_charge_pct}%)</span>
+                        <span className="font-medium tabular-nums" style={{ color: INK }}>
+                          {money(service)}
+                        </span>
+                      </div>
+                    )}
+                    {details.bill.vat_pct > 0 && (
+                      <div className="flex justify-between">
+                        <span>VAT ({details.bill.vat_pct}%)</span>
+                        <span className="font-medium tabular-nums" style={{ color: INK }}>
+                          {money(vat)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="mt-3 pt-2.5" style={{ borderTop: `2px solid ${INK}` }}>
+                  {payerPromptPay ? (
+                    <div className="flex items-baseline justify-between" style={{ fontSize: "12px" }}>
+                      <span style={{ opacity: 0.65 }}>พร้อมเพย์ ({payerName})</span>
+                      <span className="font-mono font-bold tabular-nums">{payerPromptPay}</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-baseline justify-between" style={{ fontSize: "12px" }}>
+                      <span style={{ opacity: 0.65 }}>โอนเงินให้</span>
+                      <span className="font-semibold">{payerName}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className="mt-3 text-center"
+                  style={{ fontSize: "9px", letterSpacing: "0.16em", opacity: 0.4 }}
+                >
+                  BILLGANG.APP
+                </div>
+              </div>
+            ) : (
+              <div
+                ref={storyRef}
+                className="flex aspect-[9/16] w-[265px] flex-col justify-between text-left sm:w-[285px]"
+                style={{
+                  backgroundColor: theme === "dark" ? DESK_DARK : DESK,
+                  color: theme === "dark" ? PAPER : INK,
+                  padding: "18px 16px",
+                  boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.16)",
+                }}
+              >
+                <div>
+                  <div className="mb-2 flex items-center justify-between" style={{ fontSize: "10px" }}>
+                    <span style={{ fontWeight: 800, letterSpacing: "0.16em", color: ACCENT }}>
+                      BILLGANG
+                    </span>
+                    <span className="tabular-nums" style={{ opacity: 0.7 }}>
+                      {billDate}
+                    </span>
+                  </div>
+
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <h2
+                        className="m-0 line-clamp-2 font-bold leading-tight"
+                        style={{ fontSize: "22px" }}
+                      >
+                        {details.bill.name}
+                      </h2>
+                      <div className="mt-1 font-bold tabular-nums" style={{ fontSize: "14px", color: ACCENT }}>
+                        ยอดรวม {money(total)}
+                      </div>
+                    </div>
+
+                    {activeImage && !imageError && (
+                      <div
+                        className="h-12 w-12 shrink-0 overflow-hidden sm:h-13 sm:w-13"
+                        style={{
+                          border: `2px solid ${theme === "dark" ? PAPER : INK}`,
+                          background: theme === "dark" ? "rgba(255,255,255,0.08)" : PAPER,
+                        }}
+                      >
+                        <img
+                          crossOrigin="anonymous"
+                          src={activeImage}
+                          alt="Receipt"
+                          className="h-full w-full object-cover"
+                          onError={() => setImageError(true)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="my-auto space-y-2 py-3">
+                  {debts.per_person.map((person) => {
+                    const isPayer = person.user_id === payerId;
+                    const isConfirmed = payments.some(
+                      (p) =>
+                        p.from_user_id === person.user_id &&
+                        p.to_user_id === payerId &&
+                        p.status === "confirmed",
+                    );
+                    const name = person.user?.display_name || person.user?.email || "สมาชิก";
+
+                    return (
+                      <div
+                        key={person.user_id}
+                        className="flex items-center justify-between px-3 py-2"
+                        style={{
+                          background: theme === "dark" ? "rgba(251,250,246,0.08)" : PAPER,
+                          color: theme === "dark" ? PAPER : INK,
+                          boxShadow:
+                            theme === "dark" ? "none" : "3px 3px 0 rgba(35, 33, 30, 0.12)",
+                        }}
+                      >
+                        <div className="flex min-w-0 items-center gap-1.5 truncate pr-2">
+                          <span className="truncate text-xs font-bold">{name}</span>
+                          {isPayer && (
+                            <span
+                              className="shrink-0 px-1.5 py-0.5 font-bold"
+                              style={{
+                                fontSize: "9px",
+                                background: theme === "dark" ? "rgba(196,92,38,0.35)" : PAPER_SHADE,
+                              }}
                             >
                               คนจ่าย
                             </span>
                           )}
                           {isConfirmed && !isPayer && (
-                            <span className="text-[9px] text-success font-bold">
+                            <span className="shrink-0 font-bold" style={{ fontSize: "9px", opacity: 0.75 }}>
                               โอนแล้ว
                             </span>
                           )}
                           {!isPayer && !isConfirmed && (
-                            <span
-                              className={`text-[9px] font-medium ${
-                                theme === "dark" ? "text-slate-400" : "text-muted"
-                              }`}
-                            >
+                            <span className="shrink-0" style={{ fontSize: "9px", opacity: 0.6 }}>
                               รอโอน
                             </span>
                           )}
                         </div>
-                        <span
-                          className={`font-black tabular-nums shrink-0 text-sm ${
-                            theme === "dark" ? "text-white" : "text-ink"
-                          }`}
-                        >
+                        <span className="shrink-0 text-sm font-bold tabular-nums">
                           {money(person.owed)}
                         </span>
                       </div>
@@ -649,37 +673,25 @@ export function BillShareModal({
                   })}
                 </div>
 
-                {/* 3. Footer: Floating PromptPay block */}
                 <div
-                  className={`rounded-xl px-3 py-2.5 shadow-xs border ${
-                    theme === "dark"
-                      ? "bg-[#1c2033] border-white/10 text-white"
-                      : "bg-white border-slate-200/80 text-ink"
-                  }`}
+                  className="px-3 py-2.5"
+                  style={{
+                    background: theme === "dark" ? "rgba(251,250,246,0.08)" : PAPER,
+                    boxShadow: theme === "dark" ? "none" : "3px 3px 0 rgba(35, 33, 30, 0.12)",
+                  }}
                 >
                   {payerPromptPay ? (
                     <div className="flex items-baseline justify-between">
+                      <span style={{ fontSize: "11px", opacity: 0.7 }}>พร้อมเพย์ ({payerName})</span>
                       <span
-                        className={`text-[11px] font-medium ${
-                          theme === "dark" ? "text-slate-400" : "text-muted"
-                        }`}
-                      >
-                        พร้อมเพย์ ({payerName})
-                      </span>
-                      <span
-                        className={`text-xs sm:text-sm font-mono font-black tracking-wider tabular-nums ${
-                          theme === "dark" ? "text-[#7e85ff]" : "text-blue"
-                        }`}
+                        className="font-mono text-xs font-bold tracking-wider tabular-nums sm:text-sm"
+                        style={{ color: ACCENT }}
                       >
                         {payerPromptPay}
                       </span>
                     </div>
                   ) : (
-                    <div
-                      className={`text-xs font-medium text-center ${
-                        theme === "dark" ? "text-slate-400" : "text-muted"
-                      }`}
-                    >
+                    <div className="text-center text-xs" style={{ opacity: 0.75 }}>
                       โอนเงินให้ {payerName}
                     </div>
                   )}
@@ -688,54 +700,78 @@ export function BillShareModal({
             )}
           </div>
 
-          {/* Toast feedback */}
           {toastMessage && (
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1 text-xs font-bold text-white shadow-md animate-in fade-in my-1 shrink-0">
-              <Check size={13} className="text-success" />
+            <div
+              className="my-2 inline-flex shrink-0 items-center gap-1.5 px-3.5 py-1 text-xs font-bold"
+              style={{ background: INK, color: PAPER }}
+            >
+              <Check size={13} />
               {toastMessage}
             </div>
           )}
         </div>
 
-        {/* Compact 1-Row Action Bar with Safe Area padding */}
-        <div className="border-t border-line bg-white px-4 py-3 sm:px-5 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div
+          className="shrink-0 px-4 py-3 sm:px-5"
+          style={{
+            ...panelStyle,
+            paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+            boxShadow: "0 -3px 0 rgba(35, 33, 30, 0.08)",
+          }}
+        >
           <div className="flex items-center gap-2">
-            {/* Primary Action Button (BillGang Blue) */}
             <button
               type="button"
               disabled={generating}
               onClick={() => void handleNativeShare()}
-              className="flex-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue hover:bg-blue-dark text-white text-xs font-bold shadow-sm disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="tp-btn flex-1 cursor-pointer"
+              style={{
+                minHeight: "44px",
+                justifyContent: "center",
+                fontSize: "13px",
+                gap: "8px",
+                opacity: generating ? 0.5 : 1,
+              }}
             >
-              <Share2 size={15} className="shrink-0" />
-              <span>{t("summary.shareBill")}</span>
+              <Share2 size={15} />
+              <span>{generating ? t("share.downloading") : t("summary.shareBill")}</span>
             </button>
 
-            {/* Save Image Tool */}
             <button
               type="button"
               disabled={generating}
               onClick={() => void handleDownloadImage()}
               title={t("paid.saveQr")}
-              className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 sm:px-3.5 text-xs font-bold text-ink hover:bg-soft/40 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="tp-btn tp-btn-paper cursor-pointer"
+              style={{
+                minHeight: "44px",
+                padding: "0 12px",
+                fontSize: "12px",
+                gap: "6px",
+                boxShadow: "none",
+                opacity: generating ? 0.5 : 1,
+              }}
             >
-              <Download size={15} className="shrink-0 text-blue" />
+              <Download size={15} />
               <span>{t("common.save")}</span>
             </button>
 
-            {/* Copy Text Tool */}
             <button
               type="button"
               disabled={generating}
               onClick={() => void handleCopyText()}
               title={t("share.copySummaryText")}
-              className="shrink-0 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 sm:px-3.5 text-xs font-bold text-ink hover:bg-soft/40 disabled:opacity-50 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="tp-btn tp-btn-paper cursor-pointer"
+              style={{
+                minHeight: "44px",
+                padding: "0 12px",
+                fontSize: "12px",
+                gap: "6px",
+                boxShadow: "none",
+                opacity: generating ? 0.5 : 1,
+              }}
             >
-              {copiedText ? (
-                <Check size={15} className="shrink-0 text-success" />
-              ) : (
-                <Copy size={15} className="shrink-0 text-blue" />
-              )}
+              {copiedText ? <Check size={15} /> : <Copy size={15} />}
               <span>{copiedText ? t("common.copied") : t("common.copy")}</span>
             </button>
           </div>
