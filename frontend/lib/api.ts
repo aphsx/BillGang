@@ -106,6 +106,10 @@ export const api = {
     }),
   bills: () => request<{ bills: import("@/lib/types").Bill[] }>("/bills"),
   bill: (id: string) => request<BillDetails>(`/bills/${id}`),
+  publicBill: (id: string) =>
+    request<{ details: BillDetails; debts: DebtSummary; payments: Payment[] }>(
+      `/bills/${id}/public`,
+    ),
   createBill: (data: {
     name: string;
     date: string;

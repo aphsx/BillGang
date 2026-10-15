@@ -111,6 +111,18 @@ export const BillModule = new Elysia({ prefix: "/bills" })
     { params: BillIdParams },
   )
 
+  .get(
+    "/:id/public",
+    async ({ params, set }) => {
+      try {
+        return await BillService.getPublicView(params.id);
+      } catch (err: any) {
+        return handleError(err, set);
+      }
+    },
+    { params: BillIdParams },
+  )
+
   .patch(
     "/:id",
     async ({ params, body, userid, set }) => {

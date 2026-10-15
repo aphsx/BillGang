@@ -163,7 +163,7 @@ export function BillShareModal({
       lines.push(`พร้อมเพย์: ${payerPromptPay}`);
     }
     if (typeof window !== "undefined") {
-      lines.push(`ลิงก์บิล: ${window.location.href}`);
+      lines.push(`ลิงก์บิล: ${window.location.origin}/bills/${details.bill.id}/summary`);
     }
 
     return lines.join("\n");

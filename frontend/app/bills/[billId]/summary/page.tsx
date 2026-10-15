@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, ChevronDown, Share2, X } from "lucide-react";
 import { useParams } from "next/navigation";
-import { Protected, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { api, money } from "@/lib/api";
 import { billLineTotals } from "@/lib/billmath";
 import type { BillDetails, DebtSummary, Payment, Transfer } from "@/lib/types";
@@ -54,9 +54,12 @@ const panelStyle = {
   boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.12)",
 } as const;
 
-function SummaryContent() {
+function SummaryContent({ publicView }: { publicView: boolean }) {
   const { billId } = useParams<{ billId: string }>();
-  const { user } = useAuth();
+  const { user: authUser } = useAuth();
+  const [forcedViewOnly, setForcedViewOnly] = useState(false);
+  const viewOnly = publicView || forcedViewOnly;
+  const user = viewOnly ? null : authUser;
   const { t, locale, setLocale } = useI18n();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [debts, setDebts] = useState<DebtSummary | null>(null);
@@ -75,20 +78,40 @@ function SummaryContent() {
   };
 
   const load = useCallback(async () => {
+    const loadPublic = async () => {
+      const result = await api.publicBill(billId);
+      setDetails(result.details);
+      setDebts(result.debts);
+      setPayments(result.payments);
+    };
     try {
       setError("");
-      const [bill, debt, paymentResult] = await Promise.all([
-        api.bill(billId),
-        api.debts(billId),
-        api.payments(billId),
-      ]);
-      setDetails(bill);
-      setDebts(debt);
-      setPayments(paymentResult.payments);
+      if (publicView || forcedViewOnly) {
+        await loadPublic();
+        return;
+      }
+      try {
+        const [bill, debt, paymentResult] = await Promise.all([
+          api.bill(billId),
+          api.debts(billId),
+          api.payments(billId),
+        ]);
+        setDetails(bill);
+        setDebts(debt);
+        setPayments(paymentResult.payments);
+      } catch (err) {
+        // Logged in but not a member of this bill: fall back to read-only view.
+        if (err instanceof Error && err.message === "Forbidden") {
+          setForcedViewOnly(true);
+          await loadPublic();
+          return;
+        }
+        throw err;
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load summary");
     }
-  }, [billId]);
+  }, [billId, publicView, forcedViewOnly]);
 
   useEffect(() => {
     void load();
@@ -119,6 +142,7 @@ function SummaryContent() {
 
   useEffect(() => {
     if (
+      viewOnly ||
       !details ||
       !debts ||
       details.bill.status === "settled" ||
@@ -131,7 +155,7 @@ function SummaryContent() {
     }
     setAutoSettleAttempted(true);
     void markBillPaid();
-  }, [autoSettleAttempted, debts, details, markBillPaid]);
+  }, [autoSettleAttempted, debts, details, markBillPaid, viewOnly]);
 
   async function confirmLocalTransfer(transfer: Transfer) {
     const transferKey = `${transfer.from_user_id}-${transfer.to_user_id}`;
@@ -234,18 +258,31 @@ function SummaryContent() {
           className="tp-printer-in mx-auto w-full max-w-md"
           style={{ padding: "12px 16px 14px" }}
         >
-          <Link
-            href={`/bills/${billId}/assign`}
-            className="tp-brand"
-            style={{
-              color: "var(--on-slot)",
-              fontFamily: "var(--font-mono)",
-              fontSize: "14px",
-              textDecoration: "none",
-            }}
-          >
-            ← {t("common.back")}
-          </Link>
+          {viewOnly ? (
+            <span
+              className="tp-brand"
+              style={{
+                color: "var(--on-slot)",
+                fontFamily: "var(--font-mono)",
+                fontSize: "14px",
+              }}
+            >
+              BILLGANG · {locale === "th" ? "ดูอย่างเดียว" : "View only"}
+            </span>
+          ) : (
+            <Link
+              href={`/bills/${billId}/assign`}
+              className="tp-brand"
+              style={{
+                color: "var(--on-slot)",
+                fontFamily: "var(--font-mono)",
+                fontSize: "14px",
+                textDecoration: "none",
+              }}
+            >
+              ← {t("common.back")}
+            </Link>
+          )}
           <nav className="tp-nav" style={{ gap: "8px" }}>
             <button
               type="button"
@@ -399,7 +436,7 @@ function SummaryContent() {
               >
                 {t("summary.payer")}: {shortName(personUser(payerId)) || personName(payerId)}
               </span>
-              {!details.bill.paid_by && (
+              {!viewOnly && !details.bill.paid_by && (
                 <button
                   type="button"
                   className="tp-btn tp-btn-paper cursor-pointer"
@@ -597,6 +634,10 @@ function SummaryContent() {
                         <CheckCircle2 size={12} />
                         {t("summary.paidBadge")}
                       </span>
+                    ) : viewOnly ? (
+                      <span className="font-bold" style={{ fontSize: "13px" }}>
+                        {money(transfer.amount)}
+                      </span>
                     ) : isLocalTransfer ? (
                       <button
                         type="button"
@@ -793,9 +834,13 @@ function SummaryContent() {
 }
 
 export default function SummaryPage() {
-  return (
-    <Protected>
-      <SummaryContent />
-    </Protected>
-  );
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" />
+      </div>
+    );
+  }
+  return <SummaryContent publicView={!user} />;
 }

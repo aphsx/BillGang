@@ -92,7 +92,40 @@ export class BillService {
 
   static async getBill(userid: string, billId: string) {
     await this.assertMember(userid, billId);
+    return this.loadBill(billId);
+  }
 
+  /** Read-only snapshot for anyone holding the share link (no login). */
+  static async getPublicView(billId: string) {
+    const [details, debts, payments] = await Promise.all([
+      this.loadBill(billId),
+      this.loadDebts(billId),
+      prisma.payments.findMany({
+        where: { bill_id: billId },
+        orderBy: { created_at: "desc" },
+        select: {
+          id: true,
+          bill_id: true,
+          from_user_id: true,
+          to_user_id: true,
+          amount: true,
+          status: true,
+          created_at: true,
+        },
+      }),
+    ]);
+    const stripEmail = (u: any) => (u ? { ...u, email: "" } : u);
+    return {
+      details: {
+        ...details,
+        members: details.members.map((m) => ({ ...m, user: stripEmail(m.user) })),
+      },
+      debts,
+      payments: payments.map((p) => ({ ...p, amount: decimalToNumber(p.amount) })),
+    };
+  }
+
+  private static async loadBill(billId: string) {
     const bill = await prisma.bills.findUnique({
       where: { id: billId },
       include: {
@@ -430,7 +463,10 @@ export class BillService {
 
   static async getDebts(userid: string, billId: string) {
     await this.assertMember(userid, billId);
+    return this.loadDebts(billId);
+  }
 
+  private static async loadDebts(billId: string) {
     const bill = await prisma.bills.findUnique({
       where: { id: billId },
       include: {
