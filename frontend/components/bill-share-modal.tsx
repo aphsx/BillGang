@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Check,
   Copy,
   Download,
+  Home,
   Receipt,
   Share2,
   Smartphone,
@@ -68,7 +70,8 @@ export function BillShareModal({
   discount = 0,
   total,
 }: BillShareModalProps) {
-  const { t, formatDate } = useI18n();
+  const { t, formatDate, locale } = useI18n();
+  const router = useRouter();
   const [format, setFormat] = useState<"slip" | "story">("slip");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [generating, setGenerating] = useState(false);
@@ -767,6 +770,26 @@ export function BillShareModal({
             >
               {copiedText ? <Check size={15} /> : <Copy size={15} />}
               <span>{copiedText ? t("common.copied") : t("common.copy")}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                router.push("/");
+              }}
+              title={locale === "th" ? "เสร็จสิ้น" : "Done"}
+              className="tp-btn tp-btn-paper cursor-pointer"
+              style={{
+                minHeight: "44px",
+                padding: "0 14px",
+                fontSize: "13px",
+                gap: "6px",
+                boxShadow: "none",
+              }}
+            >
+              <Check size={15} />
+              <span>{locale === "th" ? "เสร็จสิ้น" : "Done"}</span>
             </button>
           </div>
         </div>

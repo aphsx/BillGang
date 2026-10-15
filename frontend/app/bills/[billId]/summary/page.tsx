@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, ChevronDown, Share2, X } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, ChevronDown, Share2, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { api, money } from "@/lib/api";
@@ -667,21 +667,36 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
       </div>
 
       <div className="fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2">
-        <button
-          type="button"
-          className="tp-btn"
-          onClick={() => setShareOpen(true)}
-          style={{
-            width: "100%",
-            minHeight: "48px",
-            justifyContent: "center",
-            fontSize: "14px",
-            gap: "8px",
-          }}
-        >
-          <Share2 size={16} />
-          {t("summary.shareBill")}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="tp-btn flex-1 cursor-pointer"
+            onClick={() => setShareOpen(true)}
+            style={{
+              minHeight: "48px",
+              justifyContent: "center",
+              fontSize: "14px",
+              gap: "8px",
+            }}
+          >
+            <Share2 size={16} />
+            {t("summary.shareBill")}
+          </button>
+          <Link
+            href="/"
+            className="tp-btn tp-btn-paper inline-flex items-center justify-center no-underline cursor-pointer"
+            style={{
+              minHeight: "48px",
+              padding: "0 18px",
+              fontSize: "14px",
+              gap: "6px",
+              boxShadow: "none",
+            }}
+          >
+            <Check size={16} />
+            <span>{locale === "th" ? "เสร็จสิ้น" : "Done"}</span>
+          </Link>
+        </div>
       </div>
 
       {receiptLightbox && details.bill.receipt_image_url && (
