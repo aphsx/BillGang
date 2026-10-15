@@ -117,16 +117,6 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
     void load();
   }, [load]);
 
-  async function choosePayer() {
-    if (!user) return;
-    try {
-      await api.payer(billId, user.id);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not set payer");
-    }
-  }
-
   const markBillPaid = useCallback(async () => {
     setMarkingPaid(true);
     setError("");
@@ -442,21 +432,6 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
               >
                 {t("summary.payer")}: {personName(payerId)}
               </span>
-              {!viewOnly && !details.bill.paid_by && (
-                <button
-                  type="button"
-                  className="tp-btn tp-btn-paper cursor-pointer"
-                  onClick={() => void choosePayer()}
-                  style={{
-                    minHeight: "28px",
-                    padding: "0 10px",
-                    fontSize: "11px",
-                    boxShadow: "none",
-                  }}
-                >
-                  {t("summary.iPaid")}
-                </button>
-              )}
             </div>
           </div>
 

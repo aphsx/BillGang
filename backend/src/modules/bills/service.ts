@@ -152,7 +152,7 @@ export class BillService {
     if (!bill) throw new Error("NOT_FOUND");
 
     const memberIds = new Set(bill.bill_members.map((member) => member.user_id));
-    const paidBy = bill.paid_by && memberIds.has(bill.paid_by) ? bill.paid_by : null;
+    const paidBy = bill.paid_by && memberIds.has(bill.paid_by) ? bill.paid_by : bill.created_by;
     const serialized = serializeBill({
       ...bill,
       paid_by: paidBy,
@@ -181,7 +181,7 @@ export class BillService {
     const bill = await prisma.bills.create({
       data: {
         created_by: userid,
-        // paid_by starts as null — set later via PATCH /bills/:id/payer
+        paid_by: userid,
         name: data.name,
         date: new Date(data.date),
         vat_pct: data.vat_pct ?? 0,

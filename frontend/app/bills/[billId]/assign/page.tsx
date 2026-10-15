@@ -242,7 +242,9 @@ function AssignContent() {
     [details],
   );
   const selectedMember = details?.members.find((member) => member.user_id === selectedUserId);
-  const payer = details?.members.find((member) => member.user_id === details.bill.paid_by);
+  const payer = details?.members.find(
+    (member) => member.user_id === (details.bill.paid_by || details.bill.created_by),
+  );
   const orderedMembers = details
     ? [...details.members].sort((a, b) => {
         if (a.user_id === details.bill.created_by) return -1;
