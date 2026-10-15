@@ -396,7 +396,7 @@ export function BillShareModal({
                   filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
                 }}
               >
-                <div className="flex items-center justify-between pb-2" style={{ borderBottom: "1px solid var(--ink)", fontSize: "11px" }}>
+                <div className="flex items-center justify-between pb-2" style={{ borderBottom: "1px dashed var(--rule)", fontSize: "11px" }}>
                   <span style={{ fontWeight: 700, letterSpacing: "0.14em" }}>BILLGANG</span>
                   <span className="tp-faded">{billDate}</span>
                 </div>

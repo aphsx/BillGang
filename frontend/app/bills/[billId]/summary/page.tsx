@@ -321,7 +321,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
             filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
           }}
         >
-          <div className="mb-3 flex items-center gap-3 border-b-2 border-[var(--ink)] pb-3">
+          <div className="mb-3 flex items-center gap-3 border-b border-dashed border-[var(--rule)] pb-3">
             {details.bill.receipt_image_url && (
               <button
                 type="button"
