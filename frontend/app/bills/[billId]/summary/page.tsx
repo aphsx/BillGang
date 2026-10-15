@@ -206,7 +206,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
   }
 
   const subtotal = details.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
-  const { vat, service, total } = billLineTotals(
+  const { vat, service, discount, total } = billLineTotals(
     subtotal,
     details.bill.vat_pct,
     details.bill.service_charge_pct,
@@ -383,7 +383,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
             className="mt-2 grid gap-1 border-t-2 border-dashed border-[var(--ink)] pt-2"
             style={{ fontSize: "13px" }}
           >
-            {(vat > 0 || service > 0) && (
+            {(vat > 0 || service > 0 || discount > 0) && (
               <>
                 <div className="tp-soft flex justify-between gap-3">
                   <span>{t("summary.subtotal")}</span>
@@ -395,6 +395,12 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
                       {t("summary.serviceCharge")} ({details.bill.service_charge_pct}%)
                     </span>
                     <span>{money(service)}</span>
+                  </div>
+                )}
+                {discount > 0 && (
+                  <div className="tp-soft flex justify-between gap-3">
+                    <span>{locale === "th" ? "ส่วนลด" : "Discount"}</span>
+                    <span>−{money(discount)}</span>
                   </div>
                 )}
                 {vat > 0 && (
@@ -827,6 +833,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
         subtotal={subtotal}
         vat={vat}
         service={service}
+        discount={discount}
         total={total}
       />
     </div>

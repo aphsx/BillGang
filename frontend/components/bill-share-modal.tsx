@@ -26,6 +26,7 @@ type BillShareModalProps = {
   subtotal: number;
   vat: number;
   service: number;
+  discount?: number;
   total: number;
 };
 
@@ -52,6 +53,7 @@ export function BillShareModal({
   subtotal,
   vat,
   service,
+  discount = 0,
   total,
 }: BillShareModalProps) {
   const { t, formatDate } = useI18n();
@@ -484,7 +486,7 @@ export function BillShareModal({
                   })}
                 </div>
 
-                {(vat > 0 || service > 0) && (
+                {(vat > 0 || service > 0 || discount > 0) && (
                   <div className="tp-soft space-y-0.5 pb-1 pt-2" style={{ fontSize: "10px", borderTop: "1px dashed var(--ink)" }}>
                     <div className="flex justify-between">
                       <span>ยอดอาหาร</span>
@@ -494,6 +496,12 @@ export function BillShareModal({
                       <div className="flex justify-between">
                         <span>Service Charge ({details.bill.service_charge_pct}%)</span>
                         <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(service)}</span>
+                      </div>
+                    )}
+                    {discount > 0 && (
+                      <div className="flex justify-between">
+                        <span>ส่วนลด</span>
+                        <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>−{money(discount)}</span>
                       </div>
                     )}
                     {vat > 0 && (
