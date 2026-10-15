@@ -1,64 +1,134 @@
 "use client";
 
 import Link from "next/link";
-import { Camera, Plus, Receipt, Users } from "lucide-react";
+import { Camera, PenLine } from "lucide-react";
 import { Protected } from "@/lib/auth";
-import { ScreenAppBar } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function NewBillPageContent() {
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
-      <ScreenAppBar title={t("newBill.title")} showLanguageSwitcher={true} />
-      <section className="pt-8 text-center">
-        <div className="mx-auto grid h-28 w-28 place-items-center rounded-full bg-soft text-blue">
-          <Receipt size={52} />
+    <div className="tp-desk min-h-screen">
+      <header className="tp-printer sticky top-0 z-40 w-full">
+        <div
+          className="tp-printer-in mx-auto w-full max-w-md"
+          style={{ padding: "12px 16px 14px" }}
+        >
+          <Link
+            href="/"
+            className="tp-brand"
+            style={{
+              color: "var(--on-slot)",
+              fontFamily: "var(--font-mono)",
+              fontSize: "14px",
+              textDecoration: "none",
+            }}
+          >
+            ← {t("common.back")}
+          </Link>
+          <nav className="tp-nav" style={{ gap: "8px" }}>
+            <button
+              type="button"
+              onClick={() => setLocale(locale === "th" ? "en" : "th")}
+              className="tp-btn tp-btn-paper"
+              style={{
+                minHeight: "32px",
+                padding: "0 10px",
+                fontSize: "12px",
+                boxShadow: "none",
+              }}
+            >
+              {locale === "th" ? "EN" : "ไทย"}
+            </button>
+          </nav>
         </div>
-        <h1 className="mt-6 text-3xl font-bold">{t("newBill.header")}</h1>
-        <p className="mt-2 text-muted">{t("newBill.subtitle")}</p>
-      </section>
+      </header>
 
-      <section className="mt-8 grid gap-3">
-        <Link
-          className="flex items-center gap-4 rounded-2xl border border-blue bg-blue p-5 text-white shadow-sm transition-colors hover:bg-blue-dark"
-          href="/bills/new/scan"
+      <div className="mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-md flex-col items-center justify-center px-4 py-8">
+        <section
+          className="tp-slip tp-tear-top tp-tear-bot tp-receipt w-full"
+          style={{
+            padding: "28px 22px 22px",
+            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+          }}
         >
-          <span className="grid h-14 w-14 flex-none place-items-center rounded-2xl bg-white/15">
-            <Camera size={28} />
-          </span>
-          <span className="flex-1">
-            <strong className="block text-lg">{t("newBill.scanReceipt")}</strong>
-            <span className="mt-1 block text-sm text-white/80">
-              {t("newBill.scanReceiptDesc")}
-            </span>
-          </span>
-          <span className="text-2xl">›</span>
-        </Link>
+          <div className="flex justify-center mb-3">
+            <div
+              className="tp-sprite tp-clip-calculating"
+              style={{ ["--s" as string]: 1.5 }}
+              role="img"
+              aria-label={t("newBill.header")}
+            />
+          </div>
+          <div className="receipt-title tp-center" style={{ fontSize: "20px" }}>
+            {t("newBill.header")}
+          </div>
 
-        <Link
-          className="flex items-center gap-4 rounded-2xl border border-line bg-white p-5 text-ink shadow-sm transition-colors hover:border-blue"
-          href="/bills/new/manual"
-        >
-          <span className="grid h-14 w-14 flex-none place-items-center rounded-2xl bg-soft text-blue">
-            <Plus size={28} />
-          </span>
-          <span className="flex-1">
-            <strong className="block text-lg">{t("newBill.createManually")}</strong>
-            <span className="mt-1 block text-sm text-muted">
-              {t("newBill.createManuallyDesc")}
-            </span>
-          </span>
-          <span className="text-2xl text-blue">›</span>
-        </Link>
-      </section>
+          <hr className="tp-dash" style={{ margin: "16px 0 18px" }} />
 
-      <div className="mt-8 flex items-start gap-3 rounded-2xl bg-white px-4 py-4 text-sm text-muted">
-        <Users className="mt-0.5 flex-none text-blue" size={18} />
-        <p>{t("newBill.helperTip")}</p>
+          <Link
+            href="/bills/new/scan"
+            className="tp-btn w-full no-underline"
+            style={{
+              minHeight: "auto",
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: "14px",
+              padding: "16px 18px",
+              fontSize: "16px",
+              boxShadow: "var(--shadow-btn-sm)",
+              textAlign: "left",
+            }}
+          >
+            <Camera size={28} strokeWidth={2.25} className="shrink-0" aria-hidden />
+            <span className="flex min-w-0 flex-col gap-1">
+              <span style={{ fontWeight: 700 }}>{t("newBill.scanReceipt")}</span>
+              <span
+                style={{
+                  fontSize: "13px",
+                  fontWeight: 400,
+                  opacity: 0.85,
+                  lineHeight: 1.4,
+                }}
+              >
+                {t("newBill.scanReceiptDesc")}
+              </span>
+            </span>
+          </Link>
+
+          <Link
+            href="/bills/new/manual"
+            className="tp-btn tp-btn-paper w-full no-underline"
+            style={{
+              minHeight: "auto",
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: "14px",
+              padding: "16px 18px",
+              marginTop: "12px",
+              fontSize: "16px",
+              border: "2px solid var(--ink)",
+              boxShadow: "none",
+              textAlign: "left",
+            }}
+          >
+            <PenLine size={28} strokeWidth={2.25} className="shrink-0" aria-hidden />
+            <span className="flex min-w-0 flex-col gap-1">
+              <span style={{ fontWeight: 700 }}>{t("newBill.createManually")}</span>
+              <span
+                className="tp-faded"
+                style={{ fontSize: "13px", fontWeight: 400, lineHeight: 1.4 }}
+              >
+                {t("newBill.createManuallyDesc")}
+              </span>
+            </span>
+          </Link>
+        </section>
       </div>
-    </main>
+    </div>
   );
 }
 
