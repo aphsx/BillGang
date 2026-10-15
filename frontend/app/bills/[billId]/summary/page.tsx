@@ -440,7 +440,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
                   background: "var(--paper-shade)",
                 }}
               >
-                {t("summary.payer")}: {shortName(personUser(payerId)) || personName(payerId)}
+                {t("summary.payer")}: {personName(payerId)}
               </span>
               {!viewOnly && !details.bill.paid_by && (
                 <button

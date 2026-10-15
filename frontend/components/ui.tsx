@@ -55,6 +55,11 @@ export function shortName(user?: { display_name?: string | null; email?: string 
   return (raw.split(/\s+/)[0] || raw).slice(0, 3);
 }
 
+/** Complete display name (shortName truncates to 3 chars, meant for avatars/tight chips). */
+export function fullName(user?: { display_name?: string | null; email?: string | null }) {
+  return (user?.display_name || user?.email?.split("@")[0] || "Member").trim();
+}
+
 export function Avatar({
   user,
   size = "normal",

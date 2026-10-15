@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Protected } from "@/lib/auth";
 import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
-import { Avatar, AvatarStack, shortName } from "@/components/ui";
+import { Avatar, AvatarStack, fullName, shortName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 /** People added on this page live only in the browser until the user continues. */
@@ -334,7 +334,7 @@ function AssignContent() {
               {t("summary.payer")}
             </span>
             <strong style={{ fontSize: "15px" }}>
-              {payer ? shortName(payer.user) : t("summary.selectPayer")}
+              {payer ? fullName(payer.user) : t("summary.selectPayer")}
             </strong>
           </span>
           <span className="tp-faded">›</span>
@@ -361,7 +361,7 @@ function AssignContent() {
                 onClick={() => void setPayer(member.user_id)}
               >
                 <Avatar size="small" user={member.user} />
-                <span className="flex-1">{shortName(member.user)}</span>
+                <span className="flex-1">{fullName(member.user)}</span>
                 {details.bill.paid_by === member.user_id && <Check size={18} />}
               </button>
             ))}
