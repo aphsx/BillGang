@@ -2,12 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Minus, Plus, Receipt, ScanLine, Trash2 } from "lucide-react";
+import { Minus, Plus, ScanLine, Trash2 } from "lucide-react";
 import { Protected } from "@/lib/auth";
 import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
-import { BillNav } from "@/components/bill-nav";
-import { Button, ErrorMessage, Input } from "@/components/ui";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 
@@ -35,7 +33,7 @@ function ItemsPageContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const ocrState = searchParams.get("ocr");
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [form, setForm] = useState({ name: "", quantity: "1", price: "" });
@@ -45,6 +43,7 @@ function ItemsPageContent() {
   const [saving, setSaving] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(ocrState === "processing");
   const [ocrStep, setOcrStep] = useState(0);
+
   const load = useCallback(async () => {
     try {
       const nextDetails = await api.bill(billId);
@@ -57,6 +56,7 @@ function ItemsPageContent() {
       return false;
     }
   }, [billId]);
+
   useEffect(() => {
     setOcrLoading(ocrState === "processing");
     if (ocrState === "failed") {
@@ -93,6 +93,7 @@ function ItemsPageContent() {
     poll();
     return () => stopPolling(interval);
   }, [billId, load, ocrState, router]);
+
   useEffect(() => {
     if (ocrState !== "review") return;
     const rawDraft = window.sessionStorage.getItem(OCR_DRAFT_KEY(billId));
@@ -114,6 +115,7 @@ function ItemsPageContent() {
       setError("OCR draft could not be loaded. You can add items manually.");
     }
   }, [billId, ocrState]);
+
   useEffect(() => {
     if (ocrState !== "processing" || !ocrLoading) return;
     setOcrStep(0);
@@ -122,33 +124,50 @@ function ItemsPageContent() {
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [ocrLoading, ocrState]);
+
   function addItem(event: React.FormEvent) {
     event.preventDefault();
     if (!form.name.trim() || !form.price) {
       setError("Enter an item name and price");
       return;
     }
-    const optimistic: BillItem = { id: `pending-${Date.now()}`, bill_id: billId, name: form.name, quantity: Number(form.quantity), unit_price: Number(form.price) };
+    const optimistic: BillItem = {
+      id: `pending-${Date.now()}`,
+      bill_id: billId,
+      name: form.name,
+      quantity: Number(form.quantity),
+      unit_price: Number(form.price),
+    };
     setDraftItems((current) => [...current, optimistic]);
     setForm({ name: "", quantity: "1", price: "" });
   }
+
   async function finishItems() {
     if (draftItems.length === 0 && ocrState !== "review") {
       router.push(`/bills/${billId}/assign`);
       return;
     }
-    setSaving(true); setError("");
+    setSaving(true);
+    setError("");
     try {
       if (ocrState === "review") {
         if (!draftBill) throw new Error("OCR draft is still loading. Please try again.");
         await api.finalizeBill(billId, {
           ...draftBill,
-          items: draftItems.map(({ name, quantity, unit_price }) => ({ name, quantity, unit_price })),
+          items: draftItems.map(({ name, quantity, unit_price }) => ({
+            name,
+            quantity,
+            unit_price,
+          })),
         });
         window.sessionStorage.removeItem(OCR_DRAFT_KEY(billId));
       } else {
         await api.addItem(billId, {
-          items: draftItems.map(({ name, quantity, unit_price }) => ({ name, quantity, unit_price })),
+          items: draftItems.map(({ name, quantity, unit_price }) => ({
+            name,
+            quantity,
+            unit_price,
+          })),
         });
       }
       router.push(`/bills/${billId}/assign`);
@@ -157,77 +176,381 @@ function ItemsPageContent() {
       setSaving(false);
     }
   }
+
   async function remove(item: BillItem) {
-    setDetails((current) => current && { ...current, items: current.items.filter((row) => row.id !== item.id) });
+    setDetails(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.filter((row) => row.id !== item.id),
+        },
+    );
     if (item.id.startsWith("pending-")) {
       setDraftItems((current) => current.filter((row) => row.id !== item.id));
       return;
     }
-    try { await api.deleteItem(billId, item.id); } catch (err) { await load(); setError(err instanceof Error ? err.message : "Could not remove item"); }
+    try {
+      await api.deleteItem(billId, item.id);
+    } catch (err) {
+      await load();
+      setError(err instanceof Error ? err.message : "Could not remove item");
+    }
   }
+
   function changeQuantity(item: BillItem, quantity: number) {
-    setDetails((current) => current && { ...current, items: current.items.map((row) => row.id === item.id ? { ...row, quantity } : row) });
+    setDetails(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((row) =>
+            row.id === item.id ? { ...row, quantity } : row,
+          ),
+        },
+    );
     if (item.id.startsWith("pending-")) {
-      setDraftItems((current) => current.map((row) => row.id === item.id ? { ...row, quantity } : row));
+      setDraftItems((current) =>
+        current.map((row) => (row.id === item.id ? { ...row, quantity } : row)),
+      );
       return;
     }
-    void api.updateItem(billId, item.id, { quantity }).then(load).catch((err) => setError(err instanceof Error ? err.message : "Could not update item"));
+    void api
+      .updateItem(billId, item.id, { quantity })
+      .then(load)
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : "Could not update item"),
+      );
   }
-  if (!details) return <div className="grid min-h-screen place-items-center"><span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" /></div>;
+
+  if (!details) {
+    return (
+      <div className="tp-desk grid min-h-screen place-items-center">
+        <div
+          className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--rule)] border-t-[var(--accent)]"
+          aria-label="loading"
+        />
+      </div>
+    );
+  }
+
   const displayedItems = [...details.items, ...draftItems];
   const reviewingOcr = ocrState === "review";
   const waitingForOcr = ocrState === "processing" && ocrLoading;
+  const canFinish = !waitingForOcr && (!reviewingOcr || draftBill);
 
-  return <main className={`mx-auto min-h-screen w-full max-w-md bg-bg px-5 ${waitingForOcr ? "pb-8" : "pb-80"}`}>
-    <BillNav
-      bill={details.bill}
-      title={t("items.title")}
-      action={!waitingForOcr && (!reviewingOcr || draftBill) && <button type="button" className="border-0 bg-transparent font-bold text-blue disabled:opacity-50" onClick={() => void finishItems()} disabled={saving}>{saving ? t("common.saving") : t("common.done")}</button>}
-    />
-    <section className="px-0 py-4">
-      {!waitingForOcr && <div className="mb-4 flex justify-start">
-        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue bg-transparent px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> {ocrState === "failed" ? t("newBill.scanReceipt") : t("newBill.scanReceipt")}</Link>
-      </div>}
-      {error && <ErrorMessage>{error}</ErrorMessage>}
-      {waitingForOcr ? <div className="grid gap-3 opacity-30" aria-hidden="true">
-        <div className="h-24 rounded-2xl border border-line bg-white" />
-        <div className="h-24 rounded-2xl border border-line bg-white" />
-      </div> : (
-        <div className="grid gap-3">
-          {displayedItems.length === 0 ? <div className="p-12 px-5 text-center"><ReceiptIcon /><h3>{t("items.noItemsYet")}</h3><p className="mb-6 text-muted">{t("newBill.subtitle")}</p><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-blue px-4 font-bold text-blue" href={`/bills/${billId}/ocr`}><ScanLine size={17} /> {t("newBill.scanReceipt")}</Link></div> : displayedItems.map((item) => <div className="grid min-w-0 grid-cols-2 items-center gap-3 rounded-2xl border border-line bg-white p-4" key={item.id}><div className="min-w-0 break-words"><strong>{item.name}</strong><div className="text-muted">x{item.quantity} · {money(item.unit_price)}</div></div><div className="text-right font-bold">{money(item.quantity * item.unit_price)}</div><div className="col-span-2 flex items-center justify-end gap-1.5"><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, Math.max(1, item.quantity - 1))}><Minus size={15} /></button><span>{item.quantity}</span><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => changeQuantity(item, item.quantity + 1)}><Plus size={15} /></button><button type="button" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-muted" onClick={() => void remove(item)}><Trash2 size={15} /></button></div></div>)}
-        </div>
-      )}
-    </section>
-    {!waitingForOcr && <section className="fixed inset-x-0 bottom-0 z-10 mx-auto w-full max-w-md rounded-t-2xl bg-white px-5 pb-6 pt-4 shadow-md">
-      <h3 className="mb-3">{t("items.addItem")}</h3>
-      <form onSubmit={addItem} className="grid gap-3">
-        <Input id="item" data-testid="item-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("items.itemNamePlaceholder")} />
-        <div className="grid grid-cols-2 gap-3">
-          <div className="flex min-w-0 items-center rounded-lg border border-line bg-input">
-            <button type="button" className="m-1 grid h-9 w-9 flex-none place-items-center rounded-lg border-0 bg-soft text-blue" onClick={() => setForm({ ...form, quantity: String(Math.max(1, Number(form.quantity) - 1)) })}><Minus size={17} /></button>
-            <Input className="min-w-0 border-0 bg-transparent text-center shadow-none" id="quantity" data-testid="item-quantity" type="number" min="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
-            <button type="button" className="m-1 grid h-9 w-9 flex-none place-items-center rounded-lg border-0 bg-soft text-blue" onClick={() => setForm({ ...form, quantity: String(Number(form.quantity) + 1) })}><Plus size={17} /></button>
-          </div>
-          <Input id="price" data-testid="item-price" type="number" min="0" step=".01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder={t("items.price")} />
-        </div>
-        <Button type="submit" className="min-h-14 w-full" data-testid="add-item" loading={saving}><Plus size={17} /> {t("items.addItem")}</Button>
-      </form>
-    </section>}
-    {waitingForOcr && <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 px-5" role="alertdialog" aria-modal="true" aria-labelledby="ocr-loading-title">
-      <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
-        <span className="mx-auto mb-5 grid h-16 w-16 animate-pulse place-items-center rounded-full bg-soft text-blue"><ScanLine size={30} /></span>
-        <h2 id="ocr-loading-title">Reading receipt...</h2>
-        <p className="mt-2 text-sm text-muted">Items will appear here automatically.</p>
-        <div className="mt-6 grid gap-2 text-left">
+  if (waitingForOcr) {
+    return (
+      <div className="tp-desk flex min-h-[100dvh] flex-col items-center justify-center gap-4 px-4">
+        <div
+          className="tp-sprite tp-clip-scanning-items"
+          role="img"
+          aria-label="Reading receipt"
+        />
+        <p className="label tp-faded tp-wait-text" style={{ fontSize: "15px", margin: 0 }}>
+          {t("auth.pleaseWait")}
+        </p>
+        <div className="mt-2 grid w-full max-w-xs gap-1">
           {OCR_LOADING_STEPS.map((step, index) => (
-            <div className={`rounded-xl px-3 py-2 text-sm transition-colors ${index === ocrStep ? "bg-indigo-50 font-bold text-blue" : "text-muted"}`} key={step}>
-              <span className="mr-2 inline-block w-4 text-center">{index === ocrStep ? "•" : "○"}</span>{step}
+            <div
+              key={step}
+              className="tp-faded"
+              style={{
+                fontSize: "13px",
+                fontWeight: index === ocrStep ? 700 : 400,
+                color: index === ocrStep ? "var(--accent)" : undefined,
+              }}
+            >
+              {index === ocrStep ? "● " : "○ "}
+              {step}
             </div>
           ))}
         </div>
       </div>
-    </div>}
-  </main>;
+    );
+  }
+
+  return (
+    <div className="tp-desk min-h-screen">
+      <header className="tp-printer sticky top-0 z-40 w-full">
+        <div
+          className="tp-printer-in mx-auto w-full max-w-md"
+          style={{ padding: "12px 16px 14px" }}
+        >
+          <Link
+            href="/"
+            className="tp-brand"
+            style={{
+              color: "var(--on-slot)",
+              fontFamily: "var(--font-mono)",
+              fontSize: "14px",
+              textDecoration: "none",
+            }}
+          >
+            ← {t("common.back")}
+          </Link>
+          <nav className="tp-nav" style={{ gap: "8px" }} aria-label="main">
+            <button
+              type="button"
+              onClick={() => setLocale(locale === "th" ? "en" : "th")}
+              className="tp-btn tp-btn-paper"
+              style={{
+                minHeight: "32px",
+                padding: "0 10px",
+                fontSize: "12px",
+                boxShadow: "none",
+              }}
+            >
+              {locale === "th" ? "EN" : "ไทย"}
+            </button>
+            {canFinish && (
+              <button
+                type="button"
+                className="tp-btn tp-btn-paper"
+                disabled={saving}
+                onClick={() => void finishItems()}
+                style={{
+                  minHeight: "32px",
+                  padding: "0 12px",
+                  fontSize: "12px",
+                  boxShadow: "none",
+                }}
+              >
+                {saving ? t("common.saving") : t("common.done")}
+              </button>
+            )}
+          </nav>
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-md px-4 pb-72 pt-4">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+            <div
+              className="receipt-title truncate"
+              style={{ fontWeight: 700, WebkitTextStroke: "0.35px currentColor" }}
+            >
+              {details.bill.name}
+            </div>
+            <Link
+              href={`/bills/${billId}/ocr`}
+              className="tp-btn tp-btn-paper inline-flex w-fit no-underline"
+              style={{
+                minHeight: "40px",
+                padding: "0 14px",
+                fontSize: "14px",
+                border: "2px solid var(--ink)",
+                boxShadow: "none",
+                gap: "8px",
+              }}
+            >
+              <ScanLine size={16} />
+              {t("newBill.scanReceipt")}
+            </Link>
+          </div>
+          <div
+            className="tp-sprite tp-clip-adding-up shrink-0"
+            style={{ ["--s" as string]: 1.1 }}
+            role="img"
+            aria-hidden="true"
+          />
+        </div>
+
+        {error && (
+          <div className="tp-alert tp-alert-error mb-3" role="alert">
+            {error}
+          </div>
+        )}
+
+        {displayedItems.length === 0 ? (
+          <div
+            className="tp-slip tp-tear-bot tp-center"
+            style={{
+              padding: "28px 20px",
+              filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+            }}
+          >
+            <p className="body" style={{ margin: "0 0 12px" }}>
+              {t("items.noItemsYet")}
+            </p>
+            <Link
+              href={`/bills/${billId}/ocr`}
+              className="tp-btn inline-flex no-underline"
+              style={{
+                minHeight: "44px",
+                padding: "0 18px",
+                fontSize: "14px",
+                gap: "8px",
+              }}
+            >
+              <ScanLine size={16} />
+              {t("newBill.scanReceipt")}
+            </Link>
+          </div>
+        ) : (
+          <ul className="m-0 grid list-none gap-3 p-0">
+            {displayedItems.map((item) => (
+              <li key={item.id}>
+                <article
+                  className="tp-slip tp-tear-bot w-full"
+                  style={{
+                    padding: "12px 14px",
+                    filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+                  }}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className="truncate font-bold"
+                        style={{ fontSize: "15px", lineHeight: 1.3 }}
+                      >
+                        {item.name}
+                      </div>
+                      <div className="tp-soft" style={{ fontSize: "12px" }}>
+                        {money(item.unit_price)} ·{" "}
+                        <span className="tp-num font-bold text-[var(--ink)]">
+                          {money(item.quantity * item.unit_price)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                        onClick={() =>
+                          changeQuantity(item, Math.max(1, item.quantity - 1))
+                        }
+                        aria-label="decrease"
+                      >
+                        <Minus size={15} />
+                      </button>
+                      <span
+                        className="tp-num min-w-6 text-center"
+                        style={{ fontSize: "14px" }}
+                      >
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                        onClick={() => changeQuantity(item, item.quantity + 1)}
+                        aria-label="increase"
+                      >
+                        <Plus size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer text-red-600"
+                        onClick={() => void remove(item)}
+                        aria-label={t("items.deleteItem")}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <form
+        onSubmit={addItem}
+        className="fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2"
+      >
+        <div
+          className="tp-slip tp-tear-bot"
+          style={{
+            padding: "12px 12px 10px",
+            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+          }}
+        >
+          <input
+            id="item"
+            data-testid="item-name"
+            className="tp-input mb-2"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            placeholder={t("items.itemNamePlaceholder")}
+            style={{ minHeight: "44px" }}
+          />
+          <div className="mb-2 grid grid-cols-2 gap-2">
+            <div className="flex min-w-0 items-center border-2 border-[var(--ink)] bg-[var(--paper)]">
+              <button
+                type="button"
+                className="m-1 grid h-8 w-8 flex-none place-items-center border-0 bg-[var(--paper-shade)] cursor-pointer"
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    quantity: String(Math.max(1, Number(form.quantity) - 1)),
+                  })
+                }
+              >
+                <Minus size={15} />
+              </button>
+              <input
+                className="tp-input min-w-0 border-0 text-center shadow-none"
+                id="quantity"
+                data-testid="item-quantity"
+                type="number"
+                min="1"
+                value={form.quantity}
+                onChange={(e) =>
+                  setForm({ ...form, quantity: e.target.value })
+                }
+                style={{ minHeight: "40px", padding: "0 4px" }}
+              />
+              <button
+                type="button"
+                className="m-1 grid h-8 w-8 flex-none place-items-center border-0 bg-[var(--paper-shade)] cursor-pointer"
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    quantity: String(Number(form.quantity) + 1),
+                  })
+                }
+              >
+                <Plus size={15} />
+              </button>
+            </div>
+            <input
+              id="price"
+              data-testid="item-price"
+              className="tp-input"
+              type="number"
+              min="0"
+              step=".01"
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+              placeholder={t("items.price")}
+              style={{ minHeight: "44px" }}
+            />
+          </div>
+          <button
+            type="submit"
+            data-testid="add-item"
+            className="tp-btn w-full"
+            disabled={saving}
+            style={{
+              minHeight: "48px",
+              justifyContent: "center",
+              fontSize: "15px",
+              gap: "8px",
+            }}
+          >
+            <Plus size={17} />
+            {t("items.addItem")}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
 }
-function ReceiptIcon() { return <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue"><Receipt size={26} /></div>; }
-export default function ItemsPage() { return <Protected><ItemsPageContent /></Protected>; }
+
+export default function ItemsPage() {
+  return (
+    <Protected>
+      <ItemsPageContent />
+    </Protected>
+  );
+}
