@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Protected } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { ReceiptCapture } from "@/components/receipt-capture";
 import { ErrorMessage } from "@/components/ui";
@@ -45,4 +44,4 @@ function OcrContent() {
   );
 }
 
-export default function OcrPage() { return <Protected><OcrContent /></Protected>; }
+export default function OcrPage() { return <OcrContent />; }

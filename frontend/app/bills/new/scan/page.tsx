@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Protected } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { ReceiptCapture } from "@/components/receipt-capture";
-import { ErrorMessage, ScreenAppBar } from "@/components/ui";
+import { ErrorMessage } from "@/components/ui";
 import { OcrLoading } from "@/components/ocr-loading";
 
 function ScanReceiptForm() {
@@ -53,8 +52,7 @@ function ScanReceiptForm() {
   if (scanning) return <OcrLoading />;
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
-      <ScreenAppBar title="Scan Receipt" />
+    <main className="mx-auto w-full max-w-md px-5 pb-8 pt-4">
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <ReceiptCapture
         onFile={(file) => void scanAndCreate(file)}
@@ -67,9 +65,5 @@ function ScanReceiptForm() {
 }
 
 export default function ScanReceiptPage() {
-  return (
-    <Protected>
-      <ScanReceiptForm />
-    </Protected>
-  );
+  return <ScanReceiptForm />;
 }

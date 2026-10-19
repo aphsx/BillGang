@@ -1,12 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { CalendarDays, ChevronLeft, Receipt } from "lucide-react";
+import { CalendarDays, Receipt } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Protected } from "@/lib/auth";
 import { api } from "@/lib/api";
-import { Button, ErrorMessage, Input, ScreenAppBar } from "@/components/ui";
+import { Button, ErrorMessage, Input } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function ManualBillForm() {
@@ -47,16 +45,7 @@ function ManualBillForm() {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
-      <ScreenAppBar title={t("manualBill.title")} showLanguageSwitcher={true} />
-      <div className="mb-5">
-        <Link
-          className="inline-flex items-center gap-1 text-sm font-bold text-blue"
-          href="/bills/new"
-        >
-          <ChevronLeft size={17} /> {t("manualBill.backToOptions")}
-        </Link>
-      </div>
+    <main className="mx-auto w-full max-w-md px-5 pb-8 pt-4">
       <section className="rounded-2xl border border-line bg-white p-5 shadow-sm">
         <div className="mb-6 flex items-center gap-3">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-soft text-blue">
@@ -174,9 +163,5 @@ function ManualBillForm() {
 }
 
 export default function ManualBillPage() {
-  return (
-    <Protected>
-      <ManualBillForm />
-    </Protected>
-  );
+  return <ManualBillForm />;
 }

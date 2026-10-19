@@ -4,10 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import { QrCode, ScanLine, UsersRound } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Protected } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { Button, ErrorMessage, Input, ScreenAppBar } from "@/components/ui";
+import { Button, ErrorMessage, Input } from "@/components/ui";
 
 function extractCode(value: string) {
   const match = value.trim().match(/[A-Z]{3}\d{5}/i);
@@ -78,8 +77,7 @@ function JoinContent() {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
-      <ScreenAppBar title={t("join.title")} showLanguageSwitcher={true} />
+    <main className="mx-auto w-full max-w-md px-5 pb-8">
       <section className="pt-4 text-center">
         <div className="relative mx-auto grid h-40 w-40 place-items-center rounded-full bg-soft text-blue">
           <QrCode size={72} />
@@ -138,9 +136,5 @@ function JoinContent() {
 }
 
 export default function JoinPage() {
-  return (
-    <Protected>
-      <JoinContent />
-    </Protected>
-  );
+  return <JoinContent />;
 }

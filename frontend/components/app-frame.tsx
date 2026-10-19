@@ -18,6 +18,17 @@ import { MascotLoading } from "@/components/mascot-loading";
 
 const HeaderActionsContext = createContext<Dispatch<SetStateAction<ReactNode>> | null>(null);
 
+type HomeTab = "active" | "settled";
+
+const HomeTabContext = createContext<{
+  tab: HomeTab;
+  setTab: (tab: HomeTab) => void;
+}>({ tab: "active", setTab: () => {} });
+
+export function useHomeTab() {
+  return useContext(HomeTabContext);
+}
+
 /** Mount page-specific printer-bar actions (e.g. Items "Done") without replacing the bar. */
 export function HeaderActions({ children }: { children: ReactNode }) {
   const setActions = useContext(HeaderActionsContext);
@@ -49,13 +60,17 @@ type Shell =
 
 function resolveShell(pathname: string): Shell | null {
   if (pathname === "/") return { kind: "home", protect: true };
-  if (pathname === "/profile" || pathname === "/bills/new") {
+  if (pathname === "/profile" || pathname === "/bills/new" || pathname === "/join") {
     return { kind: "back", href: "/", protect: true };
   }
-  const billMatch = pathname.match(/^\/bills\/([^/]+)\/(items|assign|summary|invite|paid)$/);
+  if (pathname === "/bills/new/scan" || pathname === "/bills/new/manual") {
+    return { kind: "back", href: "/bills/new", protect: true };
+  }
+  const billMatch = pathname.match(/^\/bills\/([^/]+)\/(items|assign|summary|invite|paid|ocr)$/);
   if (!billMatch) return null;
   const billId = billMatch[1];
   const page = billMatch[2];
+  if (page === "ocr") return { kind: "back", href: `/bills/${billId}/items`, protect: true };
   if (page === "items") return { kind: "back", href: "/", protect: true };
   if (page === "assign") return { kind: "back", href: `/bills/${billId}/items`, protect: true };
   if (page === "invite" || page === "paid") {
@@ -178,10 +193,75 @@ function ShellLeft({ shell }: { shell: Shell }) {
   );
 }
 
+function HomeBillTabs() {
+  const { t } = useI18n();
+  const { tab, setTab } = useHomeTab();
+  const tabStyle = {
+    padding: "12px 10px",
+    fontWeight: 700,
+    fontSize: "14px",
+    lineHeight: 1.2,
+    filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
+  } as const;
+
+  return (
+    <div className="sticky z-30" style={{ top: 58 }}>
+      <div className="tp-desk px-4 pb-3 pt-4">
+        <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-3">
+          <button
+            type="button"
+            className={`tp-slip tp-tear-bot w-full cursor-pointer text-center ${
+              tab === "active" ? "" : "opacity-55"
+            }`}
+            style={{
+              ...tabStyle,
+              color: tab === "active" ? "var(--accent)" : "var(--ink-faded)",
+            }}
+            onClick={() => setTab("active")}
+          >
+            {t("home.active")}
+          </button>
+          <button
+            type="button"
+            className={`tp-slip tp-tear-bot w-full cursor-pointer text-center ${
+              tab === "settled" ? "" : "opacity-55"
+            }`}
+            style={{
+              ...tabStyle,
+              color: tab === "settled" ? "var(--accent)" : "var(--ink-faded)",
+            }}
+            onClick={() => setTab("settled")}
+          >
+            {t("home.settled")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CreateBillFab() {
+  const { t } = useI18n();
+  return (
+    <Link
+      href="/bills/new"
+      className="tp-btn fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2"
+      style={{
+        minHeight: "48px",
+        justifyContent: "center",
+        fontSize: "15px",
+      }}
+    >
+      {t("home.createNewBill")}
+    </Link>
+  );
+}
+
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const shell = resolveShell(pathname);
   const [actions, setActions] = useState<ReactNode>(null);
+  const [homeTab, setHomeTab] = useState<HomeTab>("active");
 
   const framed = shell ? (
     <div className="tp-desk min-h-screen">
@@ -194,17 +274,23 @@ export function AppFrame({ children }: { children: ReactNode }) {
           </>
         }
       />
+      {shell.kind === "home" ? <HomeBillTabs /> : null}
       {shell.protect ? (
         <Protected fallback={<MascotLoading fullScreen={false} />}>{children}</Protected>
       ) : (
         children
       )}
+      {shell.kind === "home" ? <CreateBillFab /> : null}
     </div>
   ) : (
     children
   );
 
   return (
-    <HeaderActionsContext.Provider value={setActions}>{framed}</HeaderActionsContext.Provider>
+    <HeaderActionsContext.Provider value={setActions}>
+      <HomeTabContext.Provider value={{ tab: homeTab, setTab: setHomeTab }}>
+        {framed}
+      </HomeTabContext.Provider>
+    </HeaderActionsContext.Provider>
   );
 }
