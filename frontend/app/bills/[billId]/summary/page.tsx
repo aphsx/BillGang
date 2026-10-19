@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Check, CheckCircle2, ChevronDown, Share2, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { api, money } from "@/lib/api";
@@ -12,6 +12,7 @@ import { BillShareModal } from "@/components/bill-share-modal";
 import { Avatar, shortName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
+import { SummaryExitBar } from "@/components/static-chrome";
 
 function transferPayment(payments: Payment[], transfer: Transfer) {
   return payments.find(
@@ -169,20 +170,23 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
 
   if (!details || !debts) {
     return (
-      <div className="mx-auto w-full max-w-md px-4 py-8">
-        {error ? (
-          <div className="w-full text-center" style={panelStyle}>
-            <div className="tp-alert tp-alert-error mb-3" role="alert">
-              {error}
+      <>
+        <div className="mx-auto w-full max-w-md px-4 py-8 pb-28">
+          {error ? (
+            <div className="w-full text-center" style={panelStyle}>
+              <div className="tp-alert tp-alert-error mb-3" role="alert">
+                {error}
+              </div>
+              <button type="button" className="tp-btn" onClick={() => void load()}>
+                {locale === "th" ? "ลองอีกครั้ง" : "Try Again"}
+              </button>
             </div>
-            <button type="button" className="tp-btn" onClick={() => void load()}>
-              {locale === "th" ? "ลองอีกครั้ง" : "Try Again"}
-            </button>
-          </div>
-        ) : (
-          <MascotLoading fullScreen={false} />
-        )}
-      </div>
+          ) : (
+            <MascotLoading fullScreen={false} />
+          )}
+        </div>
+        <SummaryExitBar shareDisabled />
+      </>
     );
   }
 
@@ -613,38 +617,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
         </div>
       </div>
 
-      <div className="fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="tp-btn flex-1 cursor-pointer"
-            onClick={() => setShareOpen(true)}
-            style={{
-              minHeight: "48px",
-              justifyContent: "center",
-              fontSize: "14px",
-              gap: "8px",
-            }}
-          >
-            <Share2 size={16} />
-            {t("summary.shareBill")}
-          </button>
-          <Link
-            href="/"
-            className="tp-btn tp-btn-paper inline-flex items-center justify-center no-underline cursor-pointer"
-            style={{
-              minHeight: "48px",
-              padding: "0 18px",
-              fontSize: "14px",
-              gap: "6px",
-              boxShadow: "none",
-            }}
-          >
-            <Check size={16} />
-            <span>{locale === "th" ? "เสร็จสิ้น" : "Done"}</span>
-          </Link>
-        </div>
-      </div>
+      <SummaryExitBar onShare={() => setShareOpen(true)} />
 
       {receiptLightbox && details.bill.receipt_image_url && (
         <div

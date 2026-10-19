@@ -65,14 +65,6 @@ function InviteContent() {
     await copy(deepLink);
   }
 
-  if (!details) {
-    return (
-      <div className="mx-auto w-full max-w-md px-5 pb-8 pt-4">
-        {error ? <ErrorMessage>{error}</ErrorMessage> : <MascotLoading fullScreen={false} />}
-      </div>
-    );
-  }
-
   return (
     <main className="mx-auto w-full max-w-md px-5 pb-8">
       <section className="pt-4 text-center">
@@ -86,6 +78,9 @@ function InviteContent() {
         <p className="mb-7 text-base text-muted">{t("invite.shareDescription")}</p>
       </section>
       {error && <ErrorMessage>{error}</ErrorMessage>}
+      {!details ? (
+        <MascotLoading fullScreen={false} />
+      ) : (
       <section className="mx-auto my-4 w-full rounded-2xl border border-line bg-white p-5 shadow-sm">
         {code ? (
           <div className="grid gap-4">
@@ -148,6 +143,7 @@ function InviteContent() {
           </Button>
         )}
       </section>
+      )}
     </main>
   );
 }

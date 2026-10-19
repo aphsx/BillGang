@@ -9,6 +9,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
 import { HeaderActions } from "@/components/app-frame";
+import { AddItemBar, ScanReceiptButton } from "@/components/static-chrome";
 
 import { OcrLoading } from "@/components/ocr-loading";
 const OCR_MAX_WAIT_MS = 90_000;
@@ -218,22 +219,20 @@ function ItemsPageContent() {
   return (
     <>
       <HeaderActions>
-        {canFinish ? (
-          <button
-            type="button"
-            className="tp-btn tp-btn-paper"
-            disabled={saving}
-            onClick={() => void finishItems()}
-            style={{
-              minHeight: "32px",
-              padding: "0 12px",
-              fontSize: "12px",
-              boxShadow: "none",
-            }}
-          >
-            {saving ? t("common.saving") : t("common.done")}
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className="tp-btn tp-btn-paper"
+          disabled={saving || !canFinish}
+          onClick={() => void finishItems()}
+          style={{
+            minHeight: "32px",
+            padding: "0 12px",
+            fontSize: "12px",
+            boxShadow: "none",
+          }}
+        >
+          {saving ? t("common.saving") : t("common.done")}
+        </button>
       </HeaderActions>
 
       <div className="mx-auto w-full max-w-md px-4 pb-72 pt-4">
@@ -245,21 +244,7 @@ function ItemsPageContent() {
             >
               {details?.bill.name || "\u00a0"}
             </div>
-            <Link
-              href={`/bills/${billId}/ocr`}
-              className="tp-btn tp-btn-paper inline-flex w-fit no-underline"
-              style={{
-                minHeight: "40px",
-                padding: "0 14px",
-                fontSize: "14px",
-                border: "2px solid var(--ink)",
-                boxShadow: "none",
-                gap: "8px",
-              }}
-            >
-              <ScanLine size={16} />
-              {t("newBill.scanReceipt")}
-            </Link>
+            <ScanReceiptButton billId={billId} />
           </div>
           <div
             className="tp-sprite tp-clip-adding-up shrink-0"
@@ -371,94 +356,16 @@ function ItemsPageContent() {
         )}
       </div>
 
-      <form
+      <AddItemBar
+        name={form.name}
+        quantity={form.quantity}
+        price={form.price}
+        saving={saving}
+        onName={(name) => setForm((current) => ({ ...current, name }))}
+        onQuantity={(quantity) => setForm((current) => ({ ...current, quantity }))}
+        onPrice={(price) => setForm((current) => ({ ...current, price }))}
         onSubmit={addItem}
-        className="fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2"
-      >
-        <div
-          className="tp-slip tp-tear-bot"
-          style={{
-            padding: "12px 12px 10px",
-            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-          }}
-        >
-          <input
-            id="item"
-            data-testid="item-name"
-            className="tp-input mb-2"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder={t("items.itemNamePlaceholder")}
-            style={{ minHeight: "44px" }}
-          />
-          <div className="mb-2 grid grid-cols-2 gap-2">
-            <div className="flex min-w-0 items-center border-2 border-[var(--ink)] bg-[var(--paper)]">
-              <button
-                type="button"
-                className="m-1 grid h-8 w-8 flex-none place-items-center border-0 bg-[var(--paper-shade)] cursor-pointer"
-                onClick={() =>
-                  setForm({
-                    ...form,
-                    quantity: String(Math.max(1, Number(form.quantity) - 1)),
-                  })
-                }
-              >
-                <Minus size={15} />
-              </button>
-              <input
-                className="tp-input min-w-0 border-0 text-center shadow-none"
-                id="quantity"
-                data-testid="item-quantity"
-                type="number"
-                min="1"
-                value={form.quantity}
-                onChange={(e) =>
-                  setForm({ ...form, quantity: e.target.value })
-                }
-                style={{ minHeight: "40px", padding: "0 4px" }}
-              />
-              <button
-                type="button"
-                className="m-1 grid h-8 w-8 flex-none place-items-center border-0 bg-[var(--paper-shade)] cursor-pointer"
-                onClick={() =>
-                  setForm({
-                    ...form,
-                    quantity: String(Number(form.quantity) + 1),
-                  })
-                }
-              >
-                <Plus size={15} />
-              </button>
-            </div>
-            <input
-              id="price"
-              data-testid="item-price"
-              className="tp-input"
-              type="number"
-              step=".01"
-              value={form.price}
-              onChange={(e) => setForm({ ...form, price: e.target.value })}
-              placeholder={t("items.price")}
-              style={{ minHeight: "44px" }}
-            />
-          </div>
-          <button
-            type="submit"
-            data-testid="add-item"
-            className="tp-btn w-full"
-            disabled={saving}
-            style={{
-              minHeight: "48px",
-              justifyContent: "center",
-              fontSize: "15px",
-              gap: "8px",
-            }}
-          >
-            <Plus size={17} />
-            {t("items.addItem")}
-          </button>
-        </div>
-      </form>
+      />
     </>
   );
 }
