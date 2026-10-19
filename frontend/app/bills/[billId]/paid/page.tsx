@@ -6,9 +6,9 @@ import { Suspense, useEffect, useState } from "react";
 import { CheckCircle2, Download, UserRound, WalletCards } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Protected, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
-import { BillNav } from "@/components/bill-nav";
+import { HeaderActions } from "@/components/app-frame";
 import { Button, ErrorMessage, downloadSvg } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
@@ -118,7 +118,7 @@ function PaymentContent() {
 
   if (!bill) {
     return (
-      <div className="grid min-h-screen place-items-center px-5 text-center">
+      <div className="grid place-items-center px-5 pt-4 text-center">
         {loading ? (
           <MascotLoading fullScreen={false} />
         ) : (
@@ -131,27 +131,30 @@ function PaymentContent() {
     );
   }
 
-  const saveAction = qrData ? (
-    <button
-      className="grid h-10 w-10 place-items-center rounded-xl border-0 bg-transparent text-blue hover:bg-soft"
-      aria-label="Save QR code"
-      title="Save QR code"
-      onClick={() => downloadSvg("payment-qr", `billgang_qr_${amount.toFixed(2)}.svg`)}
-    >
-      <Download size={20} />
-    </button>
-  ) : null;
   const isPayer = payment?.from_user_id === user?.id;
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg pb-8">
-      <BillNav
-        bill={bill}
-        title={`฿${amount.toFixed(2)}`}
-        backHref={`/bills/${billId}/summary`}
-        action={saveAction}
-      />
-      <div className="px-5">
+    <>
+      <HeaderActions>
+        {qrData ? (
+          <button
+            type="button"
+            className="tp-btn tp-btn-paper"
+            aria-label="Save QR code"
+            title="Save QR code"
+            onClick={() => downloadSvg("payment-qr", `billgang_qr_${amount.toFixed(2)}.svg`)}
+            style={{
+              minHeight: "32px",
+              minWidth: "32px",
+              padding: "0 8px",
+              boxShadow: "none",
+            }}
+          >
+            <Download size={16} />
+          </button>
+        ) : null}
+      </HeaderActions>
+      <div className="mx-auto w-full max-w-md px-5 pb-8 pt-4">
         {error && <ErrorMessage>{error}</ErrorMessage>}
         {loading ? (
           <MascotLoading fullScreen={false} />
@@ -241,24 +244,18 @@ function PaymentContent() {
           </div>
         )}
       </div>
-    </main>
+    </>
   );
 }
 
 function PaymentPageInner() {
   return (
-    <Suspense
-      fallback={<MascotLoading fullScreen />}
-    >
+    <Suspense fallback={<MascotLoading fullScreen={false} />}>
       <PaymentContent />
     </Suspense>
   );
 }
 
 export default function PaidPage() {
-  return (
-    <Protected>
-      <PaymentPageInner />
-    </Protected>
-  );
+  return <PaymentPageInner />;
 }

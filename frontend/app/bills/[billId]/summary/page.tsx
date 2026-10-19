@@ -61,7 +61,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
   const [forcedViewOnly, setForcedViewOnly] = useState(false);
   const viewOnly = publicView || forcedViewOnly;
   const user = viewOnly ? null : authUser;
-  const { t, locale, setLocale } = useI18n();
+  const { t, locale } = useI18n();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [debts, setDebts] = useState<DebtSummary | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -167,18 +167,11 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
     }
   }
 
-  const paperBtn = {
-    minHeight: "32px",
-    padding: "0 10px",
-    fontSize: "12px",
-    boxShadow: "none",
-  } as const;
-
   if (!details || !debts) {
     return (
-      <div className="tp-desk grid min-h-screen place-items-center px-4">
+      <div className="mx-auto w-full max-w-md px-4 py-8">
         {error ? (
-          <div className="w-full max-w-md text-center" style={panelStyle}>
+          <div className="w-full text-center" style={panelStyle}>
             <div className="tp-alert tp-alert-error mb-3" role="alert">
               {error}
             </div>
@@ -240,51 +233,8 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
     user?.id === details.bill.created_by;
 
   return (
-    <div className="tp-desk min-h-screen">
-      <header className="tp-printer sticky top-0 z-40 w-full">
-        <div
-          className="tp-printer-in mx-auto w-full max-w-md"
-          style={{ padding: "12px 16px 14px" }}
-        >
-          {viewOnly ? (
-            <span
-              className="tp-brand"
-              style={{
-                color: "var(--on-slot)",
-                fontFamily: "var(--font-mono)",
-                fontSize: "14px",
-              }}
-            >
-              BILLGANG · {locale === "th" ? "ดูอย่างเดียว" : "View only"}
-            </span>
-          ) : (
-            <Link
-              href={`/bills/${billId}/assign`}
-              className="tp-brand"
-              style={{
-                color: "var(--on-slot)",
-                fontFamily: "var(--font-mono)",
-                fontSize: "14px",
-                textDecoration: "none",
-              }}
-            >
-              ← {t("common.back")}
-            </Link>
-          )}
-          <nav className="tp-nav" style={{ gap: "8px" }}>
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "th" ? "en" : "th")}
-              className="tp-btn tp-btn-paper"
-              style={paperBtn}
-            >
-              {locale === "th" ? "EN" : "ไทย"}
-            </button>
-          </nav>
-        </div>
-      </header>
-
-      <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
+    <>
+    <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
         <div
           className="receipt-title mb-4 truncate"
           style={{ fontWeight: 700, WebkitTextStroke: "0.35px currentColor" }}
@@ -822,14 +772,14 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
         service={service}
         total={total}
       />
-    </div>
+    </>
   );
 }
 
 export default function SummaryPage() {
   const { user, loading } = useAuth();
   if (loading) {
-    return <MascotLoading fullScreen />;
+    return <MascotLoading fullScreen={false} />;
   }
   return <SummaryContent publicView={!user} />;
 }

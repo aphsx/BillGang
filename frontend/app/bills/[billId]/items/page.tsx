@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Minus, Plus, ScanLine, Trash2 } from "lucide-react";
-import { Protected } from "@/lib/auth";
 import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
+import { HeaderActions } from "@/components/app-frame";
 
 import { OcrLoading } from "@/components/ocr-loading";
 const OCR_MAX_WAIT_MS = 90_000;
@@ -30,7 +30,7 @@ function ItemsPageContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
   const ocrState = searchParams.get("ocr");
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [form, setForm] = useState({ name: "", quantity: "1", price: "" });
@@ -208,69 +208,33 @@ function ItemsPageContent() {
       );
   }
 
-  if (!details) {
-    return <MascotLoading fullScreen />;
-  }
-
-  const displayedItems = [...details.items, ...draftItems];
+  const displayedItems = [...(details?.items ?? []), ...draftItems];
   const reviewingOcr = ocrState === "review";
   const waitingForOcr = ocrState === "processing" && ocrLoading;
-  const canFinish = !waitingForOcr && (!reviewingOcr || draftBill);
+  const canFinish = Boolean(details) && !waitingForOcr && (!reviewingOcr || draftBill);
 
   if (waitingForOcr) return <OcrLoading />;
 
   return (
-    <div className="tp-desk min-h-screen">
-      <header className="tp-printer sticky top-0 z-40 w-full">
-        <div
-          className="tp-printer-in mx-auto w-full max-w-md"
-          style={{ padding: "12px 16px 14px" }}
-        >
-          <Link
-            href="/"
-            className="tp-brand"
+    <>
+      <HeaderActions>
+        {canFinish ? (
+          <button
+            type="button"
+            className="tp-btn tp-btn-paper"
+            disabled={saving}
+            onClick={() => void finishItems()}
             style={{
-              color: "var(--on-slot)",
-              fontFamily: "var(--font-mono)",
-              fontSize: "14px",
-              textDecoration: "none",
+              minHeight: "32px",
+              padding: "0 12px",
+              fontSize: "12px",
+              boxShadow: "none",
             }}
           >
-            ← {t("common.back")}
-          </Link>
-          <nav className="tp-nav" style={{ gap: "8px" }} aria-label="main">
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "th" ? "en" : "th")}
-              className="tp-btn tp-btn-paper"
-              style={{
-                minHeight: "32px",
-                padding: "0 10px",
-                fontSize: "12px",
-                boxShadow: "none",
-              }}
-            >
-              {locale === "th" ? "EN" : "ไทย"}
-            </button>
-            {canFinish && (
-              <button
-                type="button"
-                className="tp-btn tp-btn-paper"
-                disabled={saving}
-                onClick={() => void finishItems()}
-                style={{
-                  minHeight: "32px",
-                  padding: "0 12px",
-                  fontSize: "12px",
-                  boxShadow: "none",
-                }}
-              >
-                {saving ? t("common.saving") : t("common.done")}
-              </button>
-            )}
-          </nav>
-        </div>
-      </header>
+            {saving ? t("common.saving") : t("common.done")}
+          </button>
+        ) : null}
+      </HeaderActions>
 
       <div className="mx-auto w-full max-w-md px-4 pb-72 pt-4">
         <div className="mb-4 flex items-center gap-3">
@@ -279,7 +243,7 @@ function ItemsPageContent() {
               className="receipt-title truncate"
               style={{ fontWeight: 700, WebkitTextStroke: "0.35px currentColor" }}
             >
-              {details.bill.name}
+              {details?.bill.name || "\u00a0"}
             </div>
             <Link
               href={`/bills/${billId}/ocr`}
@@ -311,7 +275,9 @@ function ItemsPageContent() {
           </div>
         )}
 
-        {displayedItems.length === 0 ? (
+        {!details ? (
+          <MascotLoading fullScreen={false} />
+        ) : displayedItems.length === 0 ? (
           <div
             className="tp-slip tp-tear-bot tp-center"
             style={{
@@ -493,14 +459,14 @@ function ItemsPageContent() {
           </button>
         </div>
       </form>
-    </div>
+    </>
   );
 }
 
 export default function ItemsPage() {
   return (
-    <Protected>
+    <Suspense fallback={<MascotLoading fullScreen={false} />}>
       <ItemsPageContent />
-    </Protected>
+    </Suspense>
   );
 }

@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CalendarDays, MoreVertical, Receipt, Users } from "lucide-react";
-import { shortName } from "@/components/ui";
-import { Protected, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
@@ -33,8 +31,7 @@ function BillThumbnail({ imageUrl }: { imageUrl?: string | null }) {
 }
 
 function Dashboard() {
-  const { user } = useAuth();
-  const { t, formatDate, formatMembers, locale, setLocale } = useI18n();
+  const { t, formatDate, formatMembers } = useI18n();
   const [bills, setBills] = useState<Bill[]>([]);
   const [tab, setTab] = useState<"active" | "settled">("active");
   const [error, setError] = useState("");
@@ -74,86 +71,8 @@ function Dashboard() {
   );
 
   return (
-    <div className="tp-desk min-h-screen">
-      <div className="sticky top-0 z-40">
-        <header className="tp-printer w-full">
-          <div
-            className="tp-printer-in mx-auto w-full max-w-md"
-            style={{ padding: "12px 16px 14px" }}
-          >
-            <Link
-              href="/"
-              className="tp-brand"
-              style={{ gap: "8px", color: "var(--on-slot)" }}
-            >
-              <span
-                className="tp-sprite tp-clip-idle-wave"
-                style={{
-                  ["--s" as string]: 0.4,
-                  filter: "brightness(0) invert(1)",
-                }}
-                aria-hidden="true"
-              />
-              <span className="logo-word" style={{ fontSize: "18px" }}>
-                BILLGANG
-              </span>
-            </Link>
-            <nav className="tp-nav" style={{ gap: "8px" }} aria-label="main">
-              <button
-                type="button"
-                onClick={() => setLocale(locale === "th" ? "en" : "th")}
-                className="tp-btn tp-btn-paper"
-                style={{
-                  minHeight: "32px",
-                  padding: "0 10px",
-                  fontSize: "12px",
-                  boxShadow: "none",
-                }}
-                title={locale === "th" ? "English" : "ไทย"}
-              >
-                {locale === "th" ? "EN" : "ไทย"}
-              </button>
-              <Link
-                href="/profile"
-                className="tp-btn tp-btn-paper"
-                aria-label={t("profile.title")}
-                title={user?.display_name || t("profile.title")}
-                style={{
-                  minHeight: "32px",
-                  padding: "0 8px 0 4px",
-                  gap: "6px",
-                  fontSize: "12px",
-                  boxShadow: "none",
-                }}
-              >
-                <span
-                  className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden font-bold"
-                  style={{
-                    border: "2px solid var(--ink)",
-                    background: "var(--paper-shade)",
-                    color: "var(--ink)",
-                    fontSize: "11px",
-                    lineHeight: 1,
-                  }}
-                >
-                  {user?.avatar_url ? (
-                    <img
-                      src={user.avatar_url}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    shortName(user || undefined).slice(0, 1).toUpperCase()
-                  )}
-                </span>
-                <span className="max-w-20 truncate">
-                  {user?.display_name?.split(/\s+/)[0] || t("profile.title")}
-                </span>
-              </Link>
-            </nav>
-          </div>
-        </header>
-
+    <>
+      <div className="sticky z-30" style={{ top: 58 }}>
         <div className="tp-desk px-4 pb-3 pt-4">
           <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-3">
             <button
@@ -338,14 +257,10 @@ function Dashboard() {
       >
         {t("home.createNewBill")}
       </Link>
-    </div>
+    </>
   );
 }
 
 export default function HomePage() {
-  return (
-    <Protected>
-      <Dashboard />
-    </Protected>
-  );
+  return <Dashboard />;
 }

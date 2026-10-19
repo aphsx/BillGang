@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, clearToken, getToken, saveToken } from "@/lib/api";
 import type { User } from "@/lib/types";
+import { MascotLoading } from "@/components/mascot-loading";
 
 type AuthContextValue = {
   user: User | null;
@@ -75,11 +76,25 @@ export function useAuth() {
   return context;
 }
 
-export function Protected({ children }: { children: React.ReactNode }) {
+export function Protected({
+  children,
+  fallback,
+}: {
+  children: ReactNode;
+  fallback?: ReactNode;
+}) {
   const { user, loading } = useAuth();
   useEffect(() => {
     if (!loading && !user) window.location.href = "/login";
   }, [loading, user]);
-  if (loading || !user) return <div className="grid min-h-screen place-items-center"><span className="h-7 w-7 animate-spin rounded-2xl border-2 border-soft border-t-blue" /></div>;
+  if (loading || !user) {
+    return (
+      fallback ?? (
+        <div className="tp-desk grid min-h-screen place-items-center">
+          <MascotLoading fullScreen={false} />
+        </div>
+      )
+    );
+  }
   return <>{children}</>;
 }

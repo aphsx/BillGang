@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { Protected } from "@/lib/auth";
 import { api, money } from "@/lib/api";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { Avatar, AvatarStack, fullName, shortName } from "@/components/ui";
@@ -43,7 +41,7 @@ function itemAllocation(item: BillItem, userIds: string[]) {
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [error, setError] = useState("");
@@ -265,48 +263,38 @@ function AssignContent() {
   const remainingUnits = splitItem ? Math.max(splitItem.quantity - allocatedUnits, 0) : 0;
 
   if (!details) {
-    return <MascotLoading fullScreen />;
-  }
-
-  const paperBtn = {
-    minHeight: "32px",
-    padding: "0 10px",
-    fontSize: "12px",
-    boxShadow: "none",
-  } as const;
-
-  return (
-    <div className="tp-desk min-h-screen">
-      <header className="tp-printer sticky top-0 z-40 w-full">
-        <div
-          className="tp-printer-in mx-auto w-full max-w-md"
-          style={{ padding: "12px 16px 14px" }}
-        >
-          <Link
-            href={`/bills/${billId}/items`}
-            className="tp-brand"
+    return (
+      <>
+        <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
+          {error ? (
+            <div className="tp-alert tp-alert-error" role="alert">
+              {error}
+            </div>
+          ) : (
+            <MascotLoading fullScreen={false} />
+          )}
+        </div>
+        <div className="fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2">
+          <button
+            type="button"
+            className="tp-btn"
+            disabled
             style={{
-              color: "var(--on-slot)",
-              fontFamily: "var(--font-mono)",
+              width: "100%",
+              minHeight: "48px",
+              justifyContent: "center",
               fontSize: "14px",
-              textDecoration: "none",
             }}
           >
-            ← {t("common.back")}
-          </Link>
-          <nav className="tp-nav" style={{ gap: "8px" }}>
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "th" ? "en" : "th")}
-              className="tp-btn tp-btn-paper"
-              style={paperBtn}
-            >
-              {locale === "th" ? "EN" : "ไทย"}
-            </button>
-          </nav>
+            {t("assign.proceedToSummary")}
+          </button>
         </div>
-      </header>
+      </>
+    );
+  }
 
+  return (
+    <>
       <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
         <div
           className="receipt-title mb-4 truncate"
@@ -675,14 +663,10 @@ function AssignContent() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
 export default function AssignPage() {
-  return (
-    <Protected>
-      <AssignContent />
-    </Protected>
-  );
+  return <AssignContent />;
 }

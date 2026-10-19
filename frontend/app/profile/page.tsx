@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Protected, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { Avatar } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function ProfileContent() {
   const { user, signOut, refresh } = useAuth();
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [promptpay, setPromptpay] = useState("");
@@ -64,44 +63,7 @@ function ProfileContent() {
   }
 
   return (
-    <div className="tp-desk min-h-screen">
-      <header className="tp-printer sticky top-0 z-40 w-full">
-        <div
-          className="tp-printer-in mx-auto w-full max-w-md"
-          style={{ padding: "12px 16px 14px" }}
-        >
-          <Link
-            href="/"
-            className="tp-brand"
-            style={{
-              color: "var(--on-slot)",
-              fontFamily: "var(--font-mono)",
-              fontSize: "14px",
-              textDecoration: "none",
-            }}
-          >
-            ← {t("common.back")}
-          </Link>
-          <nav className="tp-nav" style={{ gap: "8px" }}>
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "th" ? "en" : "th")}
-              className="tp-btn tp-btn-paper"
-              style={{
-                minHeight: "32px",
-                padding: "0 10px",
-                fontSize: "12px",
-                boxShadow: "none",
-              }}
-            >
-              {locale === "th" ? "EN" : "ไทย"}
-            </button>
-          </nav>
-        </div>
-        <div className="tp-slot-gap" aria-hidden="true" />
-      </header>
-
-      <div className="mx-auto flex w-full max-w-md flex-col items-center px-4 py-6 pb-10">
+    <div className="mx-auto flex w-full max-w-md flex-col items-center px-4 py-6 pb-10">
         <section
           className="tp-slip tp-tear-top tp-tear-bot tp-receipt w-full"
           style={{
@@ -277,15 +239,10 @@ function ProfileContent() {
             {t("profile.signOut")}
           </button>
         </section>
-      </div>
     </div>
   );
 }
 
 export default function ProfilePage() {
-  return (
-    <Protected>
-      <ProfileContent />
-    </Protected>
-  );
+  return <ProfileContent />;
 }

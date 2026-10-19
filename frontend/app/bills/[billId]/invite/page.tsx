@@ -5,12 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Check, Copy, Download, Link2, RefreshCw, Share2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useParams } from "next/navigation";
-import { Protected } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
 import type { BillDetails } from "@/lib/types";
-import { BillNav } from "@/components/bill-nav";
 import { Button, ErrorMessage, downloadSvg } from "@/components/ui";
 
 function InviteContent() {
@@ -68,12 +66,15 @@ function InviteContent() {
   }
 
   if (!details) {
-    return <MascotLoading fullScreen />;
+    return (
+      <div className="mx-auto w-full max-w-md px-5 pb-8 pt-4">
+        {error ? <ErrorMessage>{error}</ErrorMessage> : <MascotLoading fullScreen={false} />}
+      </div>
+    );
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-md bg-bg px-5 pb-8">
-      <BillNav bill={details.bill} title={t("invite.title")} backHref={`/bills/${billId}/summary`} />
+    <main className="mx-auto w-full max-w-md px-5 pb-8">
       <section className="pt-4 text-center">
         <div className="relative mx-auto grid h-40 w-40 place-items-center rounded-full bg-soft text-blue">
           <Link2 size={72} />
@@ -152,9 +153,5 @@ function InviteContent() {
 }
 
 export default function InvitePage() {
-  return (
-    <Protected>
-      <InviteContent />
-    </Protected>
-  );
+  return <InviteContent />;
 }
