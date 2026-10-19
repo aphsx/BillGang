@@ -146,6 +146,8 @@ export function SummaryExitBar({
             justifyContent: "center",
             fontSize: "14px",
             gap: "8px",
+            border: "2px solid var(--ink)",
+            boxShadow: "none",
           }}
         >
           <Share2 size={16} />
@@ -153,12 +155,13 @@ export function SummaryExitBar({
         </button>
         <Link
           href="/"
-          className="tp-btn tp-btn-paper inline-flex items-center justify-center no-underline cursor-pointer"
+          className="tp-btn tp-btn-paper inline-flex flex-1 items-center justify-center no-underline cursor-pointer"
           style={{
             minHeight: "48px",
             padding: "0 18px",
             fontSize: "14px",
             gap: "6px",
+            border: "2px solid var(--ink)",
             boxShadow: "none",
           }}
         >
