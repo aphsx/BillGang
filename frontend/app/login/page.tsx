@@ -232,6 +232,7 @@ export default function LoginPage() {
 
           {/* Barcode */}
           <div className="flex justify-center mt-4 mb-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className="tp-px"
               src="/_blob/5f05751c62c38089cf13c92d6e33257d"

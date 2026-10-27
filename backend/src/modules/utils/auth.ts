@@ -10,6 +10,7 @@ export const authPlugin = new Elysia({ name: "auth-plugin" })
       const queryToken = (query as Record<string, string | undefined>)?.token;
       const raw = headerToken ?? queryToken;
       const payload = raw ? await jwt.verify(raw) : null;
-      return { userid: (payload?.sub as string | undefined) ?? null };
+      const userid = payload && typeof payload !== "boolean" ? (payload.sub as string | undefined) ?? null : null;
+      return { userid };
     },
   );

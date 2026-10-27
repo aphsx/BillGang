@@ -18,6 +18,7 @@ function BillThumbnail({ imageUrl }: { imageUrl?: string | null }) {
       style={{ background: "var(--paper-shade)", color: "var(--accent)" }}
     >
       {imageUrl && !imageFailed ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
         <img
           className="h-full w-full object-cover"
           src={imageUrl}

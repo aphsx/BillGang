@@ -123,6 +123,7 @@ function HomeProfileLink() {
         }}
       >
         {user.avatar_url ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
           <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
         ) : (
           shortName(user).slice(0, 1).toUpperCase()

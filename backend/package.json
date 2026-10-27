@@ -3,6 +3,7 @@
   "version": "1.0.50",
   "scripts": {
     "test": "bun test src",
+    "typecheck": "tsc --noEmit",
     "generate": "bunx prisma generate",
     "build": "bunx prisma generate",
     "start": "bun run src/index.ts",
