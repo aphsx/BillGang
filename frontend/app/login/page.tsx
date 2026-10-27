@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
 
 export default function LoginPage() {
+  const router = useRouter();
   const { user, loading, signIn, signInWithGoogle } = useAuth();
   const { t, locale, setLocale } = useI18n();
   const [email, setEmail] = useState("");
@@ -18,8 +20,8 @@ export default function LoginPage() {
   const [theme, setTheme] = useState<"paper" | "night">("paper");
 
   useEffect(() => {
-    if (!loading && user) window.location.href = "/";
-  }, [loading, user]);
+    if (!loading && user) router.push("/");
+  }, [loading, user, router]);
 
   useEffect(() => {
     const saved = (localStorage.getItem("billgang-theme") as "paper" | "night") || "paper";
@@ -40,7 +42,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await signIn(email.trim(), password);
-      window.location.href = "/";
+      router.push("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.loginFailed"));
     } finally {
@@ -54,7 +56,7 @@ export default function LoginPage() {
       setGoogleSubmitting(true);
       try {
         await signInWithGoogle(credential);
-        window.location.href = "/";
+        router.push("/");
       } catch (err) {
         setError(
           err instanceof Error ? err.message : t("auth.googleSignInFailed"),
@@ -62,7 +64,7 @@ export default function LoginPage() {
         setGoogleSubmitting(false);
       }
     },
-    [signInWithGoogle, t],
+    [router, signInWithGoogle, t],
   );
 
   const showWaitScreen = googleSubmitting || (!loading && !!user);
@@ -199,7 +201,7 @@ export default function LoginPage() {
             <div style={{ marginTop: "8px" }}>
               <button
                 type="submit"
-                disabled
+                disabled={submitting}
                 className="tp-btn tp-btn-paper"
                 style={{
                   width: "100%",

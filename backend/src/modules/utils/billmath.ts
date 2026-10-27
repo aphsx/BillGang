@@ -133,3 +133,23 @@ export function computeOwedAndBalances(
 
   return { owed, balances, totalOwed };
 }
+
+export function assignedQuantity(item: {
+  quantity: number;
+  item_assigns?: { assigned_quantity?: number | null }[];
+}): number {
+  const assignments = item.item_assigns || [];
+  if (assignments.length === 0) return 0;
+  const hasExplicitQuantities = assignments.some(
+    (assign) => assign.assigned_quantity !== null && assign.assigned_quantity !== undefined,
+  );
+  if (!hasExplicitQuantities) return item.quantity;
+  return assignments.reduce((sum, assign) => sum + (assign.assigned_quantity || 0), 0);
+}
+
+export function allItemsAssigned(details: {
+  items: { quantity: number; item_assigns?: { assigned_quantity?: number | null }[] }[];
+}): boolean {
+  return details.items.length > 0 && details.items.every((item) => assignedQuantity(item) >= item.quantity);
+}
+

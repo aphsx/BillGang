@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { Avatar } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function ProfileContent() {
+  const router = useRouter();
   const { user, signOut, refresh } = useAuth();
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
@@ -233,7 +235,7 @@ function ProfileContent() {
             }}
             onClick={() => {
               signOut();
-              window.location.href = "/login";
+              router.push("/login");
             }}
           >
             {t("profile.signOut")}

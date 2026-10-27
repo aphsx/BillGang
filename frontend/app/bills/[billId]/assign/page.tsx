@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { api, money } from "@/lib/api";
+import { itemAllocation } from "@/lib/billmath";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { Avatar, AvatarStack, fullName, shortName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
@@ -12,31 +13,6 @@ import { MascotLoading } from "@/components/mascot-loading";
 /** People added on this page live only in the browser until the user continues. */
 const PENDING_PREFIX = "pending-member-";
 const isPendingMember = (userId?: string | null) => Boolean(userId?.startsWith(PENDING_PREFIX));
-
-function splitEqually(quantity: number, userIds: string[]) {
-  const base = Math.floor(quantity / userIds.length);
-  const remainder = quantity % userIds.length;
-  return Object.fromEntries(
-    userIds.map((userId, index) => [userId, base + (index < remainder ? 1 : 0)]),
-  );
-}
-
-function itemAllocation(item: BillItem, userIds: string[]) {
-  const assignments = item.item_assigns || [];
-  const hasExplicitQuantities = assignments.some(
-    (assign) => assign.assigned_quantity !== null && assign.assigned_quantity !== undefined,
-  );
-  if (hasExplicitQuantities) {
-    return Object.fromEntries(
-      userIds.map((userId) => [
-        userId,
-        assignments.find((assign) => assign.user_id === userId)?.assigned_quantity || 0,
-      ]),
-    );
-  }
-  const assignedIds = [...new Set(assignments.map((assign) => assign.user_id))];
-  return assignedIds.length > 0 ? splitEqually(item.quantity, assignedIds) : {};
-}
 
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
@@ -53,7 +29,7 @@ function AssignContent() {
   const [draftAllocations, setDraftAllocations] = useState<Record<string, Record<string, number>>>({});
   const [savingBill, setSavingBill] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const nextDetails = await api.bill(billId);
       setDetails(nextDetails);
@@ -68,11 +44,11 @@ function AssignContent() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load assignment");
     }
-  };
+  }, [billId]);
 
   useEffect(() => {
     void load();
-  }, [billId]);
+  }, [load]);
 
   useEffect(() => {
     if (!selectedUserId && details?.members.length) {

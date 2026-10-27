@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  allItemsAssigned,
+  assignedQuantity,
   billLineTotals,
   computeOwedAndBalances,
   computePersonSubtotals,
@@ -121,5 +123,22 @@ describe("bill math", () => {
       { unit_price: -40, quantity: 1, assignees: ["a"] },
     ]);
     expect(subtotal).toEqual({ a: 160, b: 200 });
+  });
+
+  test("computes assigned quantities and validates bill item completion", () => {
+    const item1 = {
+      quantity: 2,
+      item_assigns: [{ assigned_quantity: 1 }, { assigned_quantity: 1 }],
+    };
+    const item2 = {
+      quantity: 3,
+      item_assigns: [{ assigned_quantity: 2 }],
+    };
+
+    expect(assignedQuantity(item1)).toBe(2);
+    expect(assignedQuantity(item2)).toBe(2);
+    expect(allItemsAssigned({ items: [item1, item2] })).toBe(false);
+    expect(allItemsAssigned({ items: [item1] })).toBe(true);
+    expect(allItemsAssigned({ items: [] })).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { prisma } from "../../db";
 import { decimalToNumber } from "../utils/decimal";
 import {
+  allItemsAssigned,
   computeOwedAndBalances,
   computePersonSubtotals,
   round2,
@@ -559,17 +560,7 @@ export class BillService {
   static async markPaid(userid: string, billId: string) {
     const bill = await this.assertOwner(userid, billId);
     const details = await this.getBill(userid, billId);
-    if (
-      details.items.length === 0 ||
-      details.items.some((item) => {
-        const assignedQuantity = item.item_assigns.reduce(
-          (sum: number, assign: { assigned_quantity: number | null }) =>
-            sum + (assign.assigned_quantity ?? item.quantity / item.item_assigns.length),
-          0,
-        );
-        return assignedQuantity < item.quantity;
-      })
-    ) {
+    if (!allItemsAssigned(details)) {
       throw new Error("ITEMS_NOT_ASSIGNED");
     }
     const debts = await this.getDebts(userid, billId);

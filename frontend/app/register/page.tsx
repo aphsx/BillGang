@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Logo, Button, ErrorMessage, Input } from "@/components/ui";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -9,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 
 export default function RegisterPage() {
+  const router = useRouter();
   const { user, loading, signInWithGoogle, signUp } = useAuth();
   const { t } = useI18n();
   const [form, setForm] = useState({
@@ -26,8 +28,8 @@ export default function RegisterPage() {
     setForm({ ...form, [key]: event.target.value });
 
   useEffect(() => {
-    if (!loading && user) window.location.href = "/";
-  }, [loading, user]);
+    if (!loading && user) router.push("/");
+  }, [loading, user, router]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -45,7 +47,7 @@ export default function RegisterPage() {
         display_name: form.display_name.trim(),
         promptpay_number: form.promptpay_number.trim() || null,
       });
-      window.location.href = "/";
+      router.push("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.registerFailed"));
     } finally {
@@ -59,7 +61,7 @@ export default function RegisterPage() {
       setGoogleSubmitting(true);
       try {
         await signInWithGoogle(credential);
-        window.location.href = "/";
+        router.push("/");
       } catch (err) {
         setError(
           err instanceof Error ? err.message : t("auth.googleSignInFailed"),
@@ -68,7 +70,7 @@ export default function RegisterPage() {
         setGoogleSubmitting(false);
       }
     },
-    [signInWithGoogle, t],
+    [router, signInWithGoogle, t],
   );
 
   return (

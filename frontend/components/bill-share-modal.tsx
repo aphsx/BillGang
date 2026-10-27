@@ -6,18 +6,21 @@ import {
   Check,
   Copy,
   Download,
-  Home,
   Receipt,
   Share2,
   Smartphone,
   X,
-  Moon,
-  Sun,
 } from "lucide-react";
-import { toCanvas } from "html-to-image";
 import { money } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type { BillDetails, DebtSummary, Payment } from "@/lib/types";
+import {
+  buildBillShareText,
+  captureElementToOptimizedImage,
+  triggerDownload,
+} from "@/lib/share-utils";
+import { SlipSharePreview } from "./share/slip-share-preview";
+import { StorySharePreview } from "./share/story-share-preview";
 
 type BillShareModalProps = {
   isOpen: boolean;
@@ -35,8 +38,6 @@ const PAPER = "#fbfaf6";
 const PAPER_SHADE = "#efece4";
 const INK = "#23211e";
 const DESK = "#dedbd3";
-const DESK_DARK = "#1b1a18";
-const ACCENT = "#c45c26";
 
 const panelStyle = {
   background: PAPER,
@@ -44,18 +45,6 @@ const panelStyle = {
   padding: "14px",
   boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.12)",
 } as const;
-
-function formatPromptPay(val?: string | null) {
-  if (!val) return "";
-  const cleaned = val.replace(/\D/g, "");
-  if (cleaned.length === 10) {
-    return `${cleaned.slice(0, 3)}-${cleaned.slice(3, 6)}-${cleaned.slice(6)}`;
-  }
-  if (cleaned.length === 13) {
-    return `${cleaned.slice(0, 1)}-${cleaned.slice(1, 5)}-${cleaned.slice(5, 10)}-${cleaned.slice(10, 12)}-${cleaned.slice(12)}`;
-  }
-  return val;
-}
 
 export function BillShareModal({
   isOpen,
@@ -71,7 +60,6 @@ export function BillShareModal({
   const { t, formatDate, locale } = useI18n();
   const router = useRouter();
   const [format, setFormat] = useState<"slip" | "story">("slip");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [generating, setGenerating] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
@@ -81,6 +69,7 @@ export function BillShareModal({
   const slipRef = useRef<HTMLDivElement>(null);
   const storyRef = useRef<HTMLDivElement>(null);
 
+  // Lock body scroll when modal is open
   useEffect(() => {
     if (!isOpen) return;
 
@@ -103,6 +92,7 @@ export function BillShareModal({
     };
   }, [isOpen]);
 
+  // Load receipt image as data URL for cross-origin canvas rendering
   const imageUrl = details?.bill?.receipt_image_url;
   useEffect(() => {
     let isMounted = true;
@@ -150,43 +140,18 @@ export function BillShareModal({
     return format === "story" ? storyRef.current : slipRef.current;
   };
 
-  const buildShareText = () => {
-    const lines = [
-      `สรุปยอดบิล: ${details.bill.name}`,
-      `วันที่: ${billDate}`,
-      `ยอดรวม: ${money(total)}`,
-      "",
-      "รายชื่อและยอดที่ต้องชำระ:",
-    ];
-
-    debts.per_person.forEach((person) => {
-      const name = person.user?.display_name || person.user?.email || "สมาชิก";
-      const isPayer = person.user_id === payerId;
-      const isConfirmed = payments.some(
-        (p) =>
-          p.from_user_id === person.user_id &&
-          p.to_user_id === payerId &&
-          p.status === "confirmed",
-      );
-      const tag = isPayer ? "ผู้จ่าย" : isConfirmed ? "ชำระแล้ว" : "รอชำระ";
-      lines.push(`- ${name}: ${money(person.owed)} (${tag})`);
-    });
-
-    lines.push("");
-    lines.push(`โอนให้: ${payerName}`);
-    if (payerPromptPay) {
-      lines.push(`พร้อมเพย์: ${payerPromptPay}`);
-    }
-    if (typeof window !== "undefined") {
-      lines.push(`ลิงก์บิล: ${window.location.origin}/bills/${details.bill.id}/summary`);
-    }
-
-    return lines.join("\n");
-  };
-
   const handleCopyText = async () => {
     try {
-      const text = buildShareText();
+      const text = buildBillShareText({
+        details,
+        debts,
+        payments,
+        payerId,
+        payerName,
+        payerPromptPay,
+        billDate,
+        total,
+      });
       await navigator.clipboard.writeText(text);
       setCopiedText(true);
       showToast(t("share.copySummarySuccess"));
@@ -196,64 +161,21 @@ export function BillShareModal({
     }
   };
 
-  interface CapturedResult {
-    dataUrl: string;
-    blob: Blob;
-    filename: string;
-    mimeType: string;
-    sizeKb: number;
-  }
-
-  const captureOptimizedImage = async (): Promise<CapturedResult | null> => {
+  const captureImage = async () => {
     const node = getTargetNode();
-    if (!node) return null;
-
-    try {
-      const isSlip = format === "slip";
-      const bgColor = PAPER;
-
-      const canvas = await toCanvas(node, {
-        pixelRatio: 2,
-        cacheBust: true,
-        backgroundColor: bgColor,
-      });
-
-      const mimeType = "image/jpeg";
-      const ext = "jpg";
-      const quality = 0.85;
-
-      const dataUrl = canvas.toDataURL(mimeType, quality);
-
-      const blob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob(resolve, mimeType, quality);
-      });
-
-      if (!blob) return null;
-
-      const sizeKb = Math.round(blob.size / 1024);
-      const safeBillName = details.bill.name.replace(/\s+/g, "_");
-      const filename = isSlip
-        ? `bill-${safeBillName}.${ext}`
-        : `billgang-story-${details.bill.id.slice(0, 6)}.${ext}`;
-
-      return {
-        dataUrl,
-        blob,
-        filename,
-        mimeType,
-        sizeKb,
-      };
-    } catch (err) {
-      console.error("Capture error:", err);
-      return null;
-    }
+    const isSlip = format === "slip";
+    const safeBillName = details.bill.name.replace(/\s+/g, "_");
+    const prefix = isSlip
+      ? `bill-${safeBillName}`
+      : `billgang-story-${details.bill.id.slice(0, 6)}`;
+    return captureElementToOptimizedImage(node, prefix, PAPER);
   };
 
   const handleNativeShare = async () => {
     setGenerating(true);
     try {
-      const captured = await captureOptimizedImage();
-      if (!captured) throw new Error("ไม่สามารถสร้างรูปภาพได้");
+      const captured = await captureImage();
+      if (!captured) throw new Error("Could not generate image");
 
       const file = new File([captured.blob], captured.filename, { type: captured.mimeType });
 
@@ -264,12 +186,7 @@ export function BillShareModal({
           text: `สรุปบิล ${details.bill.name} ยอดรวม ${money(total)}`,
         });
       } else {
-        const link = document.createElement("a");
-        link.download = captured.filename;
-        link.href = captured.dataUrl;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        triggerDownload(captured.filename, captured.dataUrl);
         showToast(`บันทึกรูปภาพเรียบร้อย (${captured.sizeKb} KB)`);
       }
     } catch (err) {
@@ -285,16 +202,10 @@ export function BillShareModal({
   const handleDownloadImage = async () => {
     setGenerating(true);
     try {
-      const captured = await captureOptimizedImage();
-      if (!captured) throw new Error("ไม่สามารถสร้างรูปภาพได้");
+      const captured = await captureImage();
+      if (!captured) throw new Error("Could not generate image");
 
-      const link = document.createElement("a");
-      link.download = captured.filename;
-      link.href = captured.dataUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
+      triggerDownload(captured.filename, captured.dataUrl);
       showToast(`บันทึกรูปภาพสำเร็จ (${captured.sizeKb} KB)`);
     } catch (err) {
       console.error("Download error:", err);
@@ -374,11 +285,19 @@ export function BillShareModal({
             className="inline-flex items-center p-0.5"
             style={{ background: PAPER_SHADE }}
           >
-            <button type="button" onClick={() => setFormat("slip")} style={tabBtn(format === "slip")}>
+            <button
+              type="button"
+              onClick={() => setFormat("slip")}
+              style={tabBtn(format === "slip")}
+            >
               <Receipt size={13} />
               แชร์เข้าแชท
             </button>
-            <button type="button" onClick={() => setFormat("story")} style={tabBtn(format === "story")}>
+            <button
+              type="button"
+              onClick={() => setFormat("story")}
+              style={tabBtn(format === "story")}
+            >
               <Smartphone size={13} />
               สตอรี่ IG
             </button>
@@ -388,334 +307,41 @@ export function BillShareModal({
         <div className="flex flex-1 flex-col items-center overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           <div className="my-auto flex w-full justify-center">
             {format === "slip" ? (
-              <div
-                ref={slipRef}
-                className="tp-slip tp-tear-bot w-full max-w-[310px] text-left sm:max-w-[330px]"
-                style={{
-                  padding: "18px 16px",
-                  filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-                }}
-              >
-                <div className="flex items-center justify-between pb-2" style={{ borderBottom: "1px dashed var(--rule)", fontSize: "11px" }}>
-                  <span style={{ fontWeight: 700, letterSpacing: "0.14em" }}>BILLGANG</span>
-                  <span className="tp-faded">{billDate}</span>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 py-2.5" style={{ borderBottom: "1px dashed var(--rule)" }}>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="m-0 truncate font-bold" style={{ fontSize: "16px", lineHeight: 1.2 }}>
-                      {details.bill.name}
-                    </h3>
-                    <div className="mt-1 font-bold tabular-nums" style={{ fontSize: "20px", color: ACCENT }}>
-                      {money(total)}
-                    </div>
-                  </div>
-                  {activeImage && !imageError && (
-                    <div
-                      className="h-12 w-12 shrink-0 overflow-hidden"
-                      style={{ border: "1px solid var(--ink)", background: "var(--paper-shade)" }}
-                    >
-                      <img
-                        crossOrigin="anonymous"
-                        src={activeImage}
-                        alt="Receipt"
-                        className="h-full w-full object-cover"
-                        onError={() => setImageError(true)}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="py-2">
-                  <div className="tp-faded flex items-center justify-between pb-1" style={{ fontSize: "10px", fontWeight: 700 }}>
-                    <span>ใครจ่ายเท่าไหร่</span>
-                    <span>ยอดที่ต้องโอน</span>
-                  </div>
-                  <div className="space-y-0.5">
-                    {debts.per_person.map((person) => {
-                      const isPayer = person.user_id === payerId;
-                      const isConfirmed = payments.some(
-                        (p) =>
-                          p.from_user_id === person.user_id &&
-                          p.to_user_id === payerId &&
-                          p.status === "confirmed",
-                      );
-                      const name = person.user?.display_name || person.user?.email || "สมาชิก";
-                      return (
-                        <div
-                          key={person.user_id}
-                          className="flex items-center justify-between py-0.5"
-                          style={{ fontSize: "13px", lineHeight: "1.3" }}
-                        >
-                          <div className="flex min-w-0 items-center gap-1.5 pr-2">
-                            <span className="truncate font-medium">{name}</span>
-                            {isPayer && (
-                              <span className="shrink-0 px-1.5 py-0.5" style={{ fontSize: "9px", background: "var(--paper-shade)" }}>
-                                ผู้จ่าย
-                              </span>
-                            )}
-                            {isConfirmed && !isPayer && (
-                              <span className="tp-faded shrink-0" style={{ fontSize: "9px" }}>
-                                โอนแล้ว
-                              </span>
-                            )}
-                          </div>
-                          <span className="shrink-0 font-bold tabular-nums">{money(person.owed)}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {(vat > 0 || service > 0) && (
-                  <div className="tp-soft space-y-0.5 pb-1 pt-2" style={{ fontSize: "10px", borderTop: "1px dashed var(--rule)" }}>
-                    <div className="flex justify-between">
-                      <span>ยอดอาหาร</span>
-                      <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(subtotal)}</span>
-                    </div>
-                    {service > 0 && (
-                      <div className="flex justify-between">
-                        <span>Service Charge ({details.bill.service_charge_pct}%)</span>
-                        <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(service)}</span>
-                      </div>
-                    )}
-                    {vat > 0 && (
-                      <div className="flex justify-between">
-                        <span>VAT ({details.bill.vat_pct}%)</span>
-                        <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(vat)}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="mt-2.5 pt-2" style={{ borderTop: "1px dashed var(--rule)", fontSize: "12px" }}>
-                  {payerPromptPay ? (
-                    <div className="flex items-baseline justify-between">
-                      <span className="tp-faded">พร้อมเพย์ ({payerName})</span>
-                      <span className="font-mono font-bold tabular-nums">{payerPromptPay}</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-baseline justify-between">
-                      <span className="tp-faded">โอนเงินให้</span>
-                      <span className="font-semibold">{payerName}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Mascot & Barcode Footer */}
-                <div className="mt-3 text-center">
-                  <img
-                    crossOrigin="anonymous"
-                    src="/thermal/mascot-result-ready.png"
-                    alt="BillGang Mascot"
-                    className="tp-px mx-auto mb-1"
-                    width={48}
-                    height={48}
-                    style={{ width: "48px", height: "48px", imageRendering: "pixelated" }}
-                  />
-                  <img
-                    src="/_blob/5f05751c62c38089cf13c92d6e33257d"
-                    alt="Barcode"
-                    className="tp-px mx-auto"
-                    width={140}
-                    height={28}
-                    style={{ width: "140px", height: "28px", objectFit: "contain" }}
-                  />
-                  <div
-                    className="tp-faded mt-1.5 font-mono"
-                    style={{ fontSize: "9px", letterSpacing: "0.1em" }}
-                  >
-                    THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ
-                  </div>
-                </div>
-              </div>
+              <SlipSharePreview
+                refObject={slipRef}
+                details={details}
+                debts={debts}
+                payments={payments}
+                subtotal={subtotal}
+                vat={vat}
+                service={service}
+                total={total}
+                billDate={billDate}
+                payerId={payerId}
+                payerName={payerName}
+                payerPromptPay={payerPromptPay}
+                activeImage={activeImage}
+                imageError={imageError}
+                onImageError={() => setImageError(true)}
+              />
             ) : (
-              <div
-                ref={storyRef}
-                className="tp-slip tp-tear-bot w-full max-w-[310px] text-left sm:max-w-[330px]"
-                style={{
-                  padding: "18px 16px",
-                  filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-                }}
-              >
-                {/* Header: Brand & Date */}
-                <div className="flex items-center justify-between pb-2" style={{ borderBottom: "2px solid var(--ink)", fontSize: "11px" }}>
-                  <span style={{ fontWeight: 800, letterSpacing: "0.16em" }}>BILLGANG</span>
-                  <span className="tp-faded">{billDate}</span>
-                </div>
-
-                {/* Bill Title & Total + Receipt Thumbnail */}
-                <div className="flex items-center justify-between gap-3 py-3" style={{ borderBottom: "1px dashed var(--ink)" }}>
-                  <div className="min-w-0 flex-1">
-                    <span className="tp-faded block text-[10px] font-bold uppercase tracking-wider">
-                      {details.bill.status === "settled" ? "ชำระครบแล้ว" : "สรุปยอดบิล"}
-                    </span>
-                    <h3 className="m-0 truncate font-bold" style={{ fontSize: "17px", lineHeight: 1.25 }}>
-                      {details.bill.name}
-                    </h3>
-                    <div className="mt-1 font-bold tabular-nums" style={{ fontSize: "24px", color: ACCENT }}>
-                      {money(total)}
-                    </div>
-                  </div>
-                  {activeImage && !imageError && (
-                    <div
-                      className="h-14 w-14 shrink-0 overflow-hidden"
-                      style={{ border: "2px solid var(--ink)", background: "var(--paper-shade)" }}
-                    >
-                      <img
-                        crossOrigin="anonymous"
-                        src={activeImage}
-                        alt="Receipt"
-                        className="h-full w-full object-cover"
-                        onError={() => setImageError(true)}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* Section Header: Inverse Band */}
-                <div
-                  className="tp-band tp-band-latin my-2.5 text-center"
-                  style={{
-                    fontSize: "11px",
-                    padding: "4px 8px",
-                    letterSpacing: "0.14em",
-                  }}
-                >
-                  ใครจ่ายเท่าไหร่ · WHO PAYS WHAT
-                </div>
-
-                {/* People List: NO DOTS BETWEEN THEM */}
-                <div className="space-y-1 py-1">
-                  {debts.per_person.map((person) => {
-                    const isPayer = person.user_id === payerId;
-                    const isConfirmed = payments.some(
-                      (p) =>
-                        p.from_user_id === person.user_id &&
-                        p.to_user_id === payerId &&
-                        p.status === "confirmed",
-                    );
-                    const name = person.user?.display_name || person.user?.email || "สมาชิก";
-                    return (
-                      <div
-                        key={person.user_id}
-                        className="flex items-center justify-between py-1.5 px-1"
-                        style={{ fontSize: "13px" }}
-                      >
-                        <div className="flex min-w-0 items-center gap-1.5 pr-2">
-                          <span className="truncate font-semibold">{name}</span>
-                          {isPayer && (
-                            <span
-                              className="shrink-0 px-1.5 py-0.5 font-bold"
-                              style={{
-                                fontSize: "9px",
-                                background: INK,
-                                color: PAPER,
-                              }}
-                            >
-                              คนจ่าย
-                            </span>
-                          )}
-                          {isConfirmed && !isPayer && (
-                            <span
-                              className="shrink-0 px-1.5 py-0.5 font-bold"
-                              style={{
-                                fontSize: "9px",
-                                background: PAPER_SHADE,
-                                color: INK,
-                              }}
-                            >
-                              โอนแล้ว
-                            </span>
-                          )}
-                        </div>
-                        <span className="shrink-0 font-bold tabular-nums">{money(person.owed)}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Extra line items (subtotal, service, discount, vat) if any */}
-                {(vat > 0 || service > 0) && (
-                  <>
-                    <hr className="tp-dash" style={{ margin: "10px 0 8px" }} />
-                    <div className="tp-soft space-y-1" style={{ fontSize: "11px" }}>
-                      <div className="flex justify-between">
-                        <span>ยอดรวมอาหาร</span>
-                        <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(subtotal)}</span>
-                      </div>
-                      {service > 0 && (
-                        <div className="flex justify-between">
-                          <span>Service Charge ({details.bill.service_charge_pct}%)</span>
-                          <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(service)}</span>
-                        </div>
-                      )}
-                      {vat > 0 && (
-                        <div className="flex justify-between">
-                          <span>VAT ({details.bill.vat_pct}%)</span>
-                          <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>{money(vat)}</span>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-
-                {/* PromptPay / Transfer target */}
-                <hr className="tp-dash" style={{ margin: "10px 0" }} />
-                <div
-                  className="p-2.5"
-                  style={{
-                    background: PAPER_SHADE,
-                    border: "1px solid rgba(35, 33, 30, 0.12)",
-                  }}
-                >
-                  {payerPromptPay ? (
-                    <div>
-                      <div className="flex items-center justify-between text-[11px] tp-faded">
-                        <span>โอนเงินเข้าพร้อมเพย์</span>
-                        <span className="font-medium">{payerName}</span>
-                      </div>
-                      <div className="mt-1 flex items-baseline justify-between">
-                        <span className="font-mono font-bold tabular-nums" style={{ fontSize: "16px", color: ACCENT, letterSpacing: "0.06em" }}>
-                          {formatPromptPay(payerPromptPay)}
-                        </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-baseline justify-between text-[12px]">
-                      <span className="tp-faded">โอนเงินให้</span>
-                      <span className="font-bold">{payerName}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Footer Barcode & Tagline with Mascot */}
-                <div className="mt-3.5 text-center">
-                  <img
-                    crossOrigin="anonymous"
-                    src="/thermal/mascot-result-ready.png"
-                    alt="BillGang Mascot"
-                    className="tp-px mx-auto mb-1.5"
-                    width={56}
-                    height={56}
-                    style={{ width: "56px", height: "56px", imageRendering: "pixelated" }}
-                  />
-                  <img
-                    src="/_blob/5f05751c62c38089cf13c92d6e33257d"
-                    alt="Barcode"
-                    className="tp-px mx-auto"
-                    width={180}
-                    height={36}
-                    style={{ width: "180px", height: "36px", objectFit: "contain" }}
-                  />
-                  <div
-                    className="tp-faded mt-2 font-mono"
-                    style={{ fontSize: "10px", letterSpacing: "0.12em" }}
-                  >
-                    THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ
-                  </div>
-                </div>
-              </div>
+              <StorySharePreview
+                refObject={storyRef}
+                details={details}
+                debts={debts}
+                payments={payments}
+                subtotal={subtotal}
+                vat={vat}
+                service={service}
+                total={total}
+                billDate={billDate}
+                payerId={payerId}
+                payerName={payerName}
+                payerPromptPay={payerPromptPay}
+                activeImage={activeImage}
+                imageError={imageError}
+                onImageError={() => setImageError(true)}
+              />
             )}
           </div>
 

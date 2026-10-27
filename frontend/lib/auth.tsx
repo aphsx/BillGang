@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { api, clearToken, getToken, saveToken } from "@/lib/api";
 import type { User } from "@/lib/types";
 import { MascotLoading } from "@/components/mascot-loading";
@@ -84,9 +85,10 @@ export function Protected({
   fallback?: ReactNode;
 }) {
   const { user, loading } = useAuth();
+  const router = useRouter();
   useEffect(() => {
-    if (!loading && !user) window.location.href = "/login";
-  }, [loading, user]);
+    if (!loading && !user) router.push("/login");
+  }, [loading, user, router]);
   if (loading || !user) {
     return (
       fallback ?? (
