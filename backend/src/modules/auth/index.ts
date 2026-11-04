@@ -70,6 +70,28 @@ export const AuthModule = new Elysia({ prefix: "/auth" })
   )
 
   .post(
+    "/local",
+    async ({ jwt, set }) => {
+      try {
+        const user = await AuthService.createLocalUser();
+        const token = await jwt.sign({ sub: user.id });
+        set.status = 201;
+        return { token, user };
+      } catch (err) {
+        console.error("[auth/local] session failed", err);
+        set.status = 500;
+        return { message: "Could not start a session" };
+      }
+    },
+    {
+      response: {
+        201: "auth.response",
+        500: "auth.error",
+      },
+    },
+  )
+
+  .post(
     "/login",
     async ({ body, jwt, set }) => {
       const user = await AuthService.loginUser(body);

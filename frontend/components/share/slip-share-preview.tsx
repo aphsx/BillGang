@@ -108,7 +108,8 @@ export function SlipSharePreview({
                 p.to_user_id === payerId &&
                 p.status === "confirmed",
             );
-            const name = person.user?.display_name || person.user?.email || "สมาชิก";
+            const email = person.user?.email?.endsWith("@billgang.local") ? "" : person.user?.email;
+            const name = person.user?.display_name || email || "สมาชิก";
             return (
               <div
                 key={person.user_id}

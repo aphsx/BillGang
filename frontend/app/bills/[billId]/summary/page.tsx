@@ -14,6 +14,7 @@ import { useBillSummary } from "@/components/summary/use-bill-summary";
 import { BillReceiptSlip } from "@/components/summary/bill-receipt-slip";
 import { BillPersonBreakdown } from "@/components/summary/bill-person-breakdown";
 import { BillPendingTransfers } from "@/components/summary/bill-pending-transfers";
+import { personName as labelFor } from "@/components/ui";
 import { ReceiptLightbox } from "@/components/summary/receipt-lightbox";
 import { TransferConfirmModal } from "@/components/summary/transfer-confirm-modal";
 
@@ -51,7 +52,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
 
   const personName = (id: string) => {
     const u = personMap.get(id);
-    return u?.display_name || u?.email || t("common.member");
+    return labelFor(u, t("common.member"));
   };
 
   const personUser = (id: string) => personMap.get(id);

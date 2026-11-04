@@ -172,6 +172,24 @@ export class AuthService {
     return safeUser;
   }
 
+  static async createLocalUser() {
+    const user = await prisma.$transaction(async (tx) => {
+      const createdUser = await tx.users.create({
+        data: {
+          email: `local-${crypto.randomUUID()}@billgang.local`,
+          password_hash: null,
+          display_name: null,
+        },
+      });
+      await tx.userStats.create({
+        data: { user_id: createdUser.id },
+      });
+      return createdUser;
+    });
+    const { password_hash: _passwordHash, ...safeUser } = user;
+    return safeUser;
+  }
+
   static async updateProfile(
     userId: string,
     data: {

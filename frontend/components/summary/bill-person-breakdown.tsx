@@ -5,7 +5,7 @@ import { money } from "@/lib/api";
 import { personAssignedDetails } from "@/lib/billmath";
 import { useI18n } from "@/lib/i18n";
 import type { BillDetails, DebtSummary, Payment, User } from "@/lib/types";
-import { Avatar } from "@/components/ui";
+import { Avatar, personName } from "@/components/ui";
 import { panelStyle, transferPayment } from "./constants";
 
 interface BillPersonBreakdownProps {
@@ -105,9 +105,7 @@ export function BillPersonBreakdown({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <strong className="truncate" style={{ fontSize: "14px" }}>
-                        {person.user?.display_name ||
-                          person.user?.email ||
-                          getPersonName(person.user_id)}
+                        {personName(person.user, getPersonName(person.user_id))}
                       </strong>
                       {isPayer && (
                         <span

@@ -1,15 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { Avatar } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function ProfileContent() {
-  const router = useRouter();
-  const { user, signOut, refresh } = useAuth();
+  const { user, refresh } = useAuth();
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
@@ -92,9 +90,11 @@ function ProfileContent() {
             >
               {user?.display_name || "—"}
             </p>
-            <p className="tp-soft truncate" style={{ fontSize: "13px", margin: "4px 0 0" }}>
-              {user?.email}
-            </p>
+            {user?.email && !user.email.endsWith("@billgang.local") ? (
+              <p className="tp-soft truncate" style={{ fontSize: "13px", margin: "4px 0 0" }}>
+                {user.email}
+              </p>
+            ) : null}
           </div>
 
           <hr className="tp-dash" style={{ margin: "0 0 16px" }} />
@@ -221,25 +221,6 @@ function ProfileContent() {
             </form>
           )}
 
-          <hr className="tp-dash" style={{ margin: "18px 0 14px" }} />
-
-          <button
-            type="button"
-            className="tp-btn tp-btn-paper w-full"
-            style={{
-              minHeight: "48px",
-              justifyContent: "center",
-              fontSize: "15px",
-              border: "2px solid var(--ink)",
-              boxShadow: "none",
-            }}
-            onClick={() => {
-              signOut();
-              router.push("/login");
-            }}
-          >
-            {t("profile.signOut")}
-          </button>
         </section>
     </div>
   );

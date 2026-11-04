@@ -127,7 +127,8 @@ export function BillShareModal({
   const activeImage = receiptDataUrl || imageUrl;
   const payerId = details.bill.paid_by || details.bill.created_by;
   const payerMember = details.members.find((m) => m.user_id === payerId);
-  const payerName = payerMember?.user.display_name || payerMember?.user.email || "ผู้จ่ายบิล";
+  const payerEmail = payerMember?.user.email?.endsWith("@billgang.local") ? "" : payerMember?.user.email;
+  const payerName = payerMember?.user.display_name || payerEmail || "ผู้จ่ายบิล";
   const payerPromptPay = payerMember?.user.promptpay_number;
   const billDate = formatDate(details.bill.date || details.bill.created_at || new Date().toISOString());
 

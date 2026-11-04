@@ -52,7 +52,8 @@ export function buildBillShareText({
   ];
 
   debts.per_person.forEach((person) => {
-    const name = person.user?.display_name || person.user?.email || "สมาชิก";
+    const email = person.user?.email?.endsWith("@billgang.local") ? "" : person.user?.email;
+    const name = person.user?.display_name || email || "สมาชิก";
     const isPayer = person.user_id === payerId;
     const isConfirmed = payments.some(
       (p) =>

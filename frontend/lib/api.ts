@@ -77,6 +77,8 @@ async function request<T>(
 }
 
 export const api = {
+  startLocalSession: () =>
+    request<ApiUserResponse>("/auth/local", { method: "POST", body: "{}" }),
   login: (email: string, password: string) =>
     request<ApiUserResponse>("/auth/login", {
       method: "POST",

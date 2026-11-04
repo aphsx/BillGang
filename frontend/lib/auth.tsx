@@ -1,39 +1,63 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { api, clearToken, getToken, saveToken } from "@/lib/api";
-import type { User } from "@/lib/types";
+import type { ApiUserResponse, User } from "@/lib/types";
 import { MascotLoading } from "@/components/mascot-loading";
+import { useI18n } from "@/lib/i18n";
 
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  signInWithGoogle: (idToken: string) => Promise<void>;
-  signUp: (data: Parameters<typeof api.register>[0]) => Promise<void>;
-  signOut: () => void;
+  sessionError: string | null;
   refresh: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+let localSession: Promise<ApiUserResponse> | null = null;
+
+function claimLocalSession() {
+  if (!localSession) {
+    localSession = api.startLocalSession().then((result) => {
+      saveToken(result.token);
+      return result;
+    }).catch((error) => {
+      localSession = null;
+      throw error;
+    });
+  }
+  return localSession;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
 
   const refresh = async () => {
-    if (!getToken()) {
-      setLoading(false);
-      return;
-    }
+    setLoading(true);
     try {
-      const result = await api.me();
+      if (getToken()) {
+        try {
+          const result = await api.me();
+          saveToken(result.token);
+          setUser(result.user);
+          setSessionError(null);
+          return;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "";
+          const rejected = message === "go login bro" || message === "User not found" || /\(401\)|\(404\)/.test(message);
+          if (!rejected) throw error;
+          clearToken();
+        }
+      }
+      const result = await claimLocalSession();
       setUser(result.user);
-      saveToken(result.token);
-    } catch {
-      clearToken();
+      setSessionError(null);
+    } catch (error) {
       setUser(null);
+      setSessionError(error instanceof Error ? error.message : "Could not start a session");
     } finally {
       setLoading(false);
     }
@@ -43,32 +67,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void refresh();
   }, []);
 
-  const value: AuthContextValue = {
-    user,
-    loading,
-    signIn: async (email, password) => {
-      const result = await api.login(email, password);
-      saveToken(result.token);
-      setUser(result.user);
-    },
-    signInWithGoogle: async (idToken) => {
-      const result = await api.googleLogin(idToken);
-      saveToken(result.token);
-      setUser(result.user);
-    },
-    signUp: async (data) => {
-      const result = await api.register(data);
-      saveToken(result.token);
-      setUser(result.user);
-    },
-    signOut: () => {
-      clearToken();
-      setUser(null);
-    },
-    refresh,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, loading, sessionError, refresh }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
@@ -84,12 +87,21 @@ export function Protected({
   children: ReactNode;
   fallback?: ReactNode;
 }) {
-  const { user, loading } = useAuth();
-  const router = useRouter();
-  useEffect(() => {
-    if (!loading && !user) router.push("/login");
-  }, [loading, user, router]);
+  const { user, loading, sessionError, refresh } = useAuth();
+  const { t } = useI18n();
   if (loading || !user) {
+    if (!loading && sessionError) {
+      return (
+        <div className="tp-desk grid min-h-[50vh] place-items-center px-6 text-center">
+          <div>
+            <p className="mb-4">{sessionError}</p>
+            <button type="button" className="tp-btn" onClick={() => void refresh()}>
+              {t("common.ok")}
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       fallback ?? (
         <div className="tp-desk grid min-h-screen place-items-center">

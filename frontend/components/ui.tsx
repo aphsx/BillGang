@@ -50,14 +50,27 @@ export function Logo() {
   return <Link className="inline-flex items-center text-xl font-bold text-blue" href="/">BillGang</Link>;
 }
 
+function readableEmail(email?: string | null) {
+  if (!email || email.endsWith("@billgang.local")) return "";
+  return email;
+}
+
+export function personName(
+  user?: { display_name?: string | null; email?: string | null } | null,
+  fallback = "Member",
+) {
+  return (user?.display_name || readableEmail(user?.email) || fallback).trim();
+}
+
 export function shortName(user?: { display_name?: string | null; email?: string | null }) {
-  const raw = (user?.display_name || user?.email?.split("@")[0] || "Member").trim();
+  const raw = personName(user);
   return (raw.split(/\s+/)[0] || raw).slice(0, 3);
 }
 
 /** Complete display name (shortName truncates to 3 chars, meant for avatars/tight chips). */
 export function fullName(user?: { display_name?: string | null; email?: string | null }) {
-  return (user?.display_name || user?.email?.split("@")[0] || "Member").trim();
+  const email = readableEmail(user?.email);
+  return (user?.display_name || email.split("@")[0] || "Member").trim();
 }
 
 export function Avatar({
@@ -69,7 +82,7 @@ export function Avatar({
   size?: "tiny" | "small" | "normal" | "large";
   className?: string;
 }) {
-  const name = user?.display_name || user?.email || "Member";
+  const name = personName(user);
   const initials = shortName(user);
   const sizeClass = size === "tiny" ? "h-5 w-5 text-[10px]" : size === "small" ? "h-7 w-7 text-xs" : size === "large" ? "h-24 w-24 text-3xl" : "h-10 w-10";
   const commonClass = `grid flex-none shrink-0 place-items-center overflow-hidden rounded-full bg-indigo-100 font-bold text-blue object-cover ${sizeClass} ${className}`.trim();
