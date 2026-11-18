@@ -1,7 +1,13 @@
 import { config } from "dotenv";
 
 config({ path: ".env", quiet: true });
+config({ path: "../.env", quiet: true });
 config({ path: "backend/.env", quiet: true });
+
+const ocrApiKey = () => process.env.OCR_API_KEY || "";
+const OCR_CHAT_URL =
+  process.env.OCR_BASE_URL || "https://api.groq.com/openai/v1/chat/completions";
+const ocrModel = () => process.env.OCR_MODEL || "qwen/qwen3.8-27b";
 
 export type ParsedItem = {
   name: string;
@@ -60,15 +66,11 @@ type ChatCompletionResponse = {
   choices?: Array<{ message?: { content?: string } }>;
 };
 
-type OllamaChatResponse = {
-  message?: { content?: string };
-};
-
-const OCR_PROVIDER_TIMEOUT_MS = 45_000;
+const OCR_TIMEOUT_MS = 45_000;
 
 async function providerFetch(input: string, init: RequestInit) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), OCR_PROVIDER_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), OCR_TIMEOUT_MS);
   try {
     return await fetch(input, { ...init, signal: controller.signal });
   } catch (error) {
@@ -347,27 +349,25 @@ const parseItems = (content: string): ParsedReceipt => {
   };
 };
 
-// ── Vision providers ─────────────────────────────────────────────────────────
-const tryGroqVisionWithModel = async (
-  model: string,
+// ── LLM OCR (vision + text) ──────────────────────────────────────────────────
+const callVision = async (
   rawText: string,
   imageBase64: string,
   imageMimeType: string,
 ): Promise<ParsedReceipt> => {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) throw new Error("GROQ_API_KEY not set");
+  const apiKey = ocrApiKey();
+  if (!apiKey) throw new Error("OCR_API_KEY not set");
 
-  const res = await providerFetch("https://api.groq.com/openai/v1/chat/completions", {
+  const res = await providerFetch(OCR_CHAT_URL, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model,
+      model: ocrModel(),
       temperature: 0,
       max_tokens: 1024,
-      // NOTE: response_format NOT supported on vision models
       messages: [
         {
           role: "user",
@@ -385,104 +385,27 @@ const tryGroqVisionWithModel = async (
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Groq Vision (${model}) responded ${res.status}: ${err}`);
+    throw new Error(`OCR Vision responded ${res.status}: ${err}`);
   }
 
   const body = (await res.json()) as ChatCompletionResponse;
   const content = body.choices?.[0]?.message?.content;
-  if (!content) throw new Error(`Groq Vision (${model}) empty response`);
+  if (!content) throw new Error("OCR Vision empty response");
   return parseItems(content);
 };
 
-const callGroqVision = async (
-  rawText: string,
-  imageBase64: string,
-  imageMimeType: string,
-): Promise<ParsedReceipt> => {
-  const primaryModel = process.env.GROQ_VISION_MODEL ?? "meta-llama/llama-4-scout-17b-16e-instruct";
-  const fallbackModel = "llama-3.2-11b-vision-preview";
+const callText = async (rawText: string): Promise<ParsedReceipt> => {
+  const apiKey = ocrApiKey();
+  if (!apiKey) throw new Error("OCR_API_KEY not set");
 
-  try {
-    return await tryGroqVisionWithModel(primaryModel, rawText, imageBase64, imageMimeType);
-  } catch (err) {
-    console.warn(`[ocr] Vision primary (${primaryModel}) failed, trying fallback:`, (err as Error).message);
-    return await tryGroqVisionWithModel(fallbackModel, rawText, imageBase64, imageMimeType);
-  }
-};
-
-const callOllama = async (
-  rawText: string,
-  imageBase64?: string,
-): Promise<ParsedReceipt> => {
-  const apiKey = process.env.OLLAMA_API_KEY;
-  if (!apiKey) throw new Error("OLLAMA_API_KEY not set");
-
-  const model = process.env.OLLAMA_OCR_MODEL ?? "gemma4:31b-cloud";
-  const baseUrl = (process.env.OLLAMA_BASE_URL ?? "https://ollama.com").replace(/\/$/, "");
-  const content = imageBase64
-    ? VISION_PROMPT(rawText)
-    : `${PROMPT}\n\nOCR text from receipt:\n"""\n${rawText}\n"""`;
-  const message: Record<string, unknown> = {
-    role: "user",
-    content,
-  };
-  if (imageBase64) message.images = [imageBase64];
-
-  const res = await providerFetch(`${baseUrl}/api/chat`, {
+  const res = await providerFetch(OCR_CHAT_URL, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model,
-      messages: [message],
-      stream: false,
-      options: { temperature: 0, num_predict: 1024 },
-    }),
-  });
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Ollama (${model}) responded ${res.status}: ${err}`);
-  }
-
-  const body = (await res.json()) as OllamaChatResponse;
-  const responseContent = body.message?.content;
-  if (!responseContent) throw new Error(`Ollama (${model}) empty response`);
-  return parseItems(responseContent);
-};
-
-const callVision = async (
-  rawText: string,
-  imageBase64: string,
-  imageMimeType: string,
-): Promise<ParsedReceipt> => {
-  const provider = process.env.OCR_PROVIDER ?? (process.env.OLLAMA_API_KEY ? "ollama" : "groq");
-  return provider === "ollama"
-    ? callOllama(rawText, imageBase64)
-    : callGroqVision(
-        rawText,
-        imageBase64,
-        imageMimeType,
-      );
-};
-
-
-// ── Groq text — llama-3.3-70b-versatile ──────────────────────────────────────
-const callGroqText = async (rawText: string): Promise<ParsedReceipt> => {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) throw new Error("GROQ_API_KEY not set");
-  const model = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
-
-  const res = await providerFetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
+      model: ocrModel(),
       temperature: 0,
       max_tokens: 1024,
       response_format: { type: "json_object" },
@@ -497,18 +420,13 @@ const callGroqText = async (rawText: string): Promise<ParsedReceipt> => {
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Groq Text responded ${res.status}: ${err}`);
+    throw new Error(`OCR Text responded ${res.status}: ${err}`);
   }
 
   const body = (await res.json()) as ChatCompletionResponse;
   const content = body.choices?.[0]?.message?.content;
-  if (!content) throw new Error("Groq Text empty response");
+  if (!content) throw new Error("OCR Text empty response");
   return parseItems(content);
-};
-
-const callText = async (rawText: string): Promise<ParsedReceipt> => {
-  const provider = process.env.OCR_PROVIDER ?? (process.env.OLLAMA_API_KEY ? "ollama" : "groq");
-  return provider === "ollama" ? callOllama(rawText) : callGroqText(rawText);
 };
 
 // ── Regex fallback ────────────────────────────────────────────────────────────
@@ -851,20 +769,20 @@ export const parseReceiptText = async (
     try {
       const parsed = await callVision(rawText, imageBase64, imageMimeType);
       if (isCompleteEnough(parsed.items, expectedItemCount)) return parsed;
-      console.warn(`[ocr] Groq Vision returned ${parsed.items.length}/${expectedItemCount} items.`);
+      console.warn(`[ocr] Vision returned ${parsed.items.length}/${expectedItemCount} items.`);
     } catch (err) {
-      console.warn("[ocr] Groq Vision failed, trying Groq Text:", (err as Error).message);
+      console.warn("[ocr] Vision failed, trying text:", (err as Error).message);
     }
   }
 
-  // 2) Configured text provider — always try if rawText has content
+  // 2) Text provider — always try if rawText has content
   if (rawText.trim()) {
     try {
       const parsed = await callText(rawText);
       if (isCompleteEnough(parsed.items, expectedItemCount)) return parsed;
-      console.warn(`[ocr] Groq Text returned ${parsed.items.length}/${expectedItemCount} items, trying regex`);
+      console.warn(`[ocr] Text returned ${parsed.items.length}/${expectedItemCount} items, trying regex`);
     } catch (err) {
-      console.warn("[ocr] Groq Text failed, using regex fallback:", (err as Error).message);
+      console.warn("[ocr] Text failed, using regex fallback:", (err as Error).message);
     }
   }
 
