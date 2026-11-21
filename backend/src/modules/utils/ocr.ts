@@ -7,7 +7,10 @@ config({ path: "backend/.env", quiet: true });
 const ocrApiKey = () => process.env.OCR_API_KEY || "";
 const OCR_CHAT_URL =
   process.env.OCR_BASE_URL || "https://api.groq.com/openai/v1/chat/completions";
+/** Vision model: image → plain text only (no JSON). */
 const ocrModel = () => process.env.OCR_MODEL || "qwen/qwen3.8-27b";
+/** Text model: OCR text → structured JSON. */
+const aiModel = () => process.env.AI_MODEL || "openai/gpt-oss-20b";
 
 export type ParsedItem = {
   name: string;
@@ -84,46 +87,15 @@ async function providerFetch(input: string, init: RequestInit) {
 }
 
 // ── Prompts ───────────────────────────────────────────────────────────────────
-const VISION_PROMPT = (
-  rawText: string,
-) => `You are an OCR tool specialized in Thai receipts.
-The first image is the full receipt. If a second image is present, it is an enlarged crop of the item table.
-Use the enlarged crop to read item names, and use the full receipt to confirm row order and amounts.
-Use the receipt layout to confirm row order and match each amount to the item on the same row.
-Return ONLY valid JSON in this exact format:
-{
-  "store_name": "",
-  "date": "",
-  "items": [
-    {"name": "", "quantity": 1, "line_total": 0}
-  ],
-  "subtotal": 0,
-  "vat_pct": null,
-  "service_charge_pct": null,
-  "total": 0
-}
-
-CRITICAL RULES:
-- Read the ACTUAL glyphs printed in the image. DO NOT guess, translate, autocorrect, or invent names.
-- "name" must be a literal transcription of the EXACT Thai text from the ITEM column.
-- If any item name cannot be read confidently, return "[อ่านไม่ชัด]" for that name. Never replace it with a plausible menu name.
-- Zoom in on each item row before transcribing it. Preserve unusual spellings, spaces, punctuation,
-  Latin characters, and digits exactly as printed. Never substitute a plausible or well-known menu name.
-- This receipt has one numeric amount printed at the far right of each item row. Use that amount as "line_total" for the item on the SAME horizontal row.
-- Never shift an amount to the item above or below it, and do not omit the first item row even if its amount is close to the header.
-- If both unit price and line total are printed, use the line total/AMOUNT column.
-- If quantity is greater than 1, preserve the quantity and keep line_total as the total for the whole row.
-- "quantity" is the number from the QTY column. Preserve quantities greater than 1.
-- Include every food/drink row before the summary section.
-- If there is a discount, promotion, voucher, or coupon row (e.g. "ส่วนลด", "Discount", "Voucher", "-40", "-50"), include it as an item in "items" with a negative line_total (e.g. -40).
-- Verify that the sum of all line_total values equals the printed subtotal or total.
-- Only include food/drink and discount line items. Skip SUBTOTAL, VAT, SERVICE CHARGE, TOTAL rows.
-${rawText.trim() ? `- An auxiliary OCR transcript is provided below. Use it only as a cross-check; the image is authoritative.
-OCR transcript:
-"""
-${rawText}
-"""` : ""}`;
-
+/** Stage 1: vision — plain text only, no JSON. */
+const TRANSCRIBE_PROMPT = `You are an OCR tool for Thai and English receipts.
+Transcribe ALL visible text from the receipt image into plain text.
+Preserve reading order top-to-bottom, left-to-right.
+Copy every character exactly: Thai, Latin, digits, punctuation, spaces.
+Do NOT translate, correct, invent, summarize, or explain.
+Do NOT return JSON.
+If a word is unreadable, write [อ่านไม่ชัด] in its place.
+Output plain text only.`;
 const PROMPT = `You are a Thai restaurant receipt parser.
 Extract receipt data from this text.
 Return only JSON:
@@ -349,12 +321,11 @@ const parseItems = (content: string): ParsedReceipt => {
   };
 };
 
-// ── LLM OCR (vision + text) ──────────────────────────────────────────────────
-const callVision = async (
-  rawText: string,
+// ── Stage 1: vision OCR → plain text ─────────────────────────────────────────
+const transcribeImage = async (
   imageBase64: string,
   imageMimeType: string,
-): Promise<ParsedReceipt> => {
+): Promise<string> => {
   const apiKey = ocrApiKey();
   if (!apiKey) throw new Error("OCR_API_KEY not set");
 
@@ -367,12 +338,12 @@ const callVision = async (
     body: JSON.stringify({
       model: ocrModel(),
       temperature: 0,
-      max_tokens: 1024,
+      max_tokens: 2048,
       messages: [
         {
           role: "user",
           content: [
-            { type: "text", text: VISION_PROMPT(rawText) },
+            { type: "text", text: TRANSCRIBE_PROMPT },
             {
               type: "image_url",
               image_url: { url: `data:${imageMimeType};base64,${imageBase64}` },
@@ -385,15 +356,16 @@ const callVision = async (
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`OCR Vision responded ${res.status}: ${err}`);
+    throw new Error(`OCR transcribe responded ${res.status}: ${err}`);
   }
 
   const body = (await res.json()) as ChatCompletionResponse;
-  const content = body.choices?.[0]?.message?.content;
-  if (!content) throw new Error("OCR Vision empty response");
-  return parseItems(content);
+  const content = body.choices?.[0]?.message?.content?.trim();
+  if (!content) throw new Error("OCR transcribe empty response");
+  return content;
 };
 
+// ── Stage 2: text AI → structured JSON ───────────────────────────────────────
 const callText = async (rawText: string): Promise<ParsedReceipt> => {
   const apiKey = ocrApiKey();
   if (!apiKey) throw new Error("OCR_API_KEY not set");
@@ -405,7 +377,7 @@ const callText = async (rawText: string): Promise<ParsedReceipt> => {
       authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: ocrModel(),
+      model: aiModel(),
       temperature: 0,
       max_tokens: 1024,
       response_format: { type: "json_object" },
@@ -420,12 +392,12 @@ const callText = async (rawText: string): Promise<ParsedReceipt> => {
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`OCR Text responded ${res.status}: ${err}`);
+    throw new Error(`AI parse responded ${res.status}: ${err}`);
   }
 
   const body = (await res.json()) as ChatCompletionResponse;
   const content = body.choices?.[0]?.message?.content;
-  if (!content) throw new Error("OCR Text empty response");
+  if (!content) throw new Error("AI parse empty response");
   return parseItems(content);
 };
 
@@ -760,29 +732,30 @@ export const parseReceiptText = async (
   imageBase64?: string,
   imageMimeType: string = "image/jpeg",
 ): Promise<ParsedReceipt> => {
-  const regexItems = regexFallback(rawText);
-  const looseRegexItems = regexFallback(rawText, { allowUnnamedRows: true });
-  const expectedItemCount = Math.max(regexItems.length, looseRegexItems.length);
+  let transcript = rawText.trim();
 
-  // 1) Configured vision provider — best for Thai image directly
+  // 1) Vision OCR → plain text only
   if (imageBase64) {
     try {
-      const parsed = await callVision(rawText, imageBase64, imageMimeType);
-      if (isCompleteEnough(parsed.items, expectedItemCount)) return parsed;
-      console.warn(`[ocr] Vision returned ${parsed.items.length}/${expectedItemCount} items.`);
+      const fromImage = await transcribeImage(imageBase64, imageMimeType);
+      if (fromImage) transcript = fromImage;
     } catch (err) {
-      console.warn("[ocr] Vision failed, trying text:", (err as Error).message);
+      console.warn("[ocr] Transcribe failed:", (err as Error).message);
     }
   }
 
-  // 2) Text provider — always try if rawText has content
-  if (rawText.trim()) {
+  const regexItems = regexFallback(transcript);
+  const looseRegexItems = regexFallback(transcript, { allowUnnamedRows: true });
+  const expectedItemCount = Math.max(regexItems.length, looseRegexItems.length);
+
+  // 2) Text AI → JSON structure
+  if (transcript) {
     try {
-      const parsed = await callText(rawText);
+      const parsed = await callText(transcript);
       if (isCompleteEnough(parsed.items, expectedItemCount)) return parsed;
-      console.warn(`[ocr] Text returned ${parsed.items.length}/${expectedItemCount} items, trying regex`);
+      console.warn(`[ocr] AI returned ${parsed.items.length}/${expectedItemCount} items, trying regex`);
     } catch (err) {
-      console.warn("[ocr] Text failed, using regex fallback:", (err as Error).message);
+      console.warn("[ocr] AI parse failed, using regex fallback:", (err as Error).message);
     }
   }
 
