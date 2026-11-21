@@ -4,12 +4,17 @@ config({ path: ".env", quiet: true });
 config({ path: "../.env", quiet: true });
 config({ path: "backend/.env", quiet: true });
 
+const DEFAULT_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+
+/** Stage 1 — vision OCR (image → plain text). */
 const ocrApiKey = () => process.env.OCR_API_KEY || "";
-const OCR_CHAT_URL =
-  process.env.OCR_BASE_URL || "https://api.groq.com/openai/v1/chat/completions";
-/** Vision model: image → plain text only (no JSON). */
+const ocrBaseUrl = () => process.env.OCR_BASE_URL || DEFAULT_CHAT_URL;
 const ocrModel = () => process.env.OCR_MODEL || "qwen/qwen3.8-27b";
-/** Text model: OCR text → structured JSON. */
+
+/** Stage 2 — text AI (OCR text → JSON). Falls back to OCR_* if unset. */
+const aiApiKey = () => process.env.AI_API_KEY || process.env.OCR_API_KEY || "";
+const aiBaseUrl = () =>
+  process.env.AI_BASE_URL || process.env.OCR_BASE_URL || DEFAULT_CHAT_URL;
 const aiModel = () => process.env.AI_MODEL || "openai/gpt-oss-20b";
 
 export type ParsedItem = {
@@ -329,7 +334,7 @@ const transcribeImage = async (
   const apiKey = ocrApiKey();
   if (!apiKey) throw new Error("OCR_API_KEY not set");
 
-  const res = await providerFetch(OCR_CHAT_URL, {
+  const res = await providerFetch(ocrBaseUrl(), {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -367,10 +372,10 @@ const transcribeImage = async (
 
 // ── Stage 2: text AI → structured JSON ───────────────────────────────────────
 const callText = async (rawText: string): Promise<ParsedReceipt> => {
-  const apiKey = ocrApiKey();
-  if (!apiKey) throw new Error("OCR_API_KEY not set");
+  const apiKey = aiApiKey();
+  if (!apiKey) throw new Error("AI_API_KEY (or OCR_API_KEY) not set");
 
-  const res = await providerFetch(OCR_CHAT_URL, {
+  const res = await providerFetch(aiBaseUrl(), {
     method: "POST",
     headers: {
       "content-type": "application/json",
