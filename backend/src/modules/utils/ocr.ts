@@ -92,15 +92,49 @@ async function providerFetch(input: string, init: RequestInit) {
 }
 
 // ── Prompts ───────────────────────────────────────────────────────────────────
-/** Stage 1: vision — plain text only, no JSON. */
-const TRANSCRIBE_PROMPT = `You are an OCR tool for Thai and English receipts.
-Transcribe ALL visible text from the receipt image into plain text.
-Preserve reading order top-to-bottom, left-to-right.
-Copy every character exactly: Thai, Latin, digits, punctuation, spaces.
-Do NOT translate, correct, invent, summarize, or explain.
-Do NOT return JSON.
-If a word is unreadable, write [อ่านไม่ชัด] in its place.
-Output plain text only.`;
+/**
+ * Stage 1: vision → plain text only.
+ * Keep the budget tight: Qwen vision can loop-repeat lines until max tokens
+ * when asked for open-ended OCR (seen as hundreds of duplicated menu lines).
+ */
+const TRANSCRIBE_PROMPT = `You are a careful OCR engine for Thai thermal receipts.
+Read the IMAGE glyphs only. Output plain text lines in reading order.
+Format each item row as: <qty> <exact Thai/English name> <amount>
+Include store name, phone, date, time, every item row, จำนวน, รวม, ยอดสุทธิ.
+STOP immediately after ยอดสุทธิ / PromptPay / QR. Do not continue past that.
+Never invent dishes. Never repeat the same line. At most 40 lines.
+No JSON. No commentary. If a word is unreadable write [อ่านไม่ชัด].`;
+
+/** Collapse consecutive duplicate lines and cut runaway OCR loops. */
+const sanitizeTranscript = (raw: string): string => {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const out: string[] = [];
+  let prev = "";
+  let streak = 0;
+  for (const line of lines) {
+    if (line === prev) {
+      streak += 1;
+      if (streak >= 2) continue; // keep at most one duplicate
+    } else {
+      streak = 0;
+      prev = line;
+    }
+    out.push(line);
+    if (out.length >= 60) break;
+    if (/ยอดสุทธิ|PromptPay|พร้อมเพย์/i.test(line) && out.length > 5) break;
+  }
+  // Drop if >40% of lines are the same token (classic loop)
+  const counts = new Map<string, number>();
+  for (const l of out) counts.set(l, (counts.get(l) ?? 0) + 1);
+  const maxDup = Math.max(0, ...counts.values());
+  if (out.length >= 10 && maxDup / out.length > 0.4) {
+    return out.filter((l, i, arr) => arr.indexOf(l) === i).join("\n");
+  }
+  return out.join("\n");
+};
 const PROMPT = `You are a Thai restaurant receipt parser.
 Extract receipt data from this text.
 Return only JSON:
@@ -343,7 +377,10 @@ const transcribeImage = async (
     body: JSON.stringify({
       model: ocrModel(),
       temperature: 0,
-      max_tokens: 2048,
+      // Groq free OTPM for this model is ~1000; keep headroom.
+      max_completion_tokens: 800,
+      // "none" reads dense Thai receipts worse; default enables thinking.
+      reasoning_effort: "default",
       messages: [
         {
           role: "user",
@@ -367,7 +404,7 @@ const transcribeImage = async (
   const body = (await res.json()) as ChatCompletionResponse;
   const content = body.choices?.[0]?.message?.content?.trim();
   if (!content) throw new Error("OCR transcribe empty response");
-  return content;
+  return sanitizeTranscript(content);
 };
 
 // ── Stage 2: text AI → structured JSON ───────────────────────────────────────
@@ -384,7 +421,7 @@ const callText = async (rawText: string): Promise<ParsedReceipt> => {
     body: JSON.stringify({
       model: aiModel(),
       temperature: 0,
-      max_tokens: 1024,
+      max_completion_tokens: 900,
       response_format: { type: "json_object" },
       messages: [
         {
@@ -397,6 +434,34 @@ const callText = async (rawText: string): Promise<ParsedReceipt> => {
 
   if (!res.ok) {
     const err = await res.text();
+    // Some free-tier text models reject json_object on long Thai OCR; retry plain.
+    if (res.status === 400 && /json_validate_failed|json_object/i.test(err)) {
+      const retry = await providerFetch(aiBaseUrl(), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: aiModel(),
+          temperature: 0,
+          max_completion_tokens: 900,
+          messages: [
+            {
+              role: "user",
+              content: `${PROMPT}\n\nOCR text from receipt:\n"""\n${rawText}\n"""\n\nReturn ONLY the JSON object.`,
+            },
+          ],
+        }),
+      });
+      if (!retry.ok) {
+        throw new Error(`AI parse responded ${retry.status}: ${await retry.text()}`);
+      }
+      const retryBody = (await retry.json()) as ChatCompletionResponse;
+      const retryContent = retryBody.choices?.[0]?.message?.content;
+      if (!retryContent) throw new Error("AI parse empty response");
+      return parseItems(retryContent);
+    }
     throw new Error(`AI parse responded ${res.status}: ${err}`);
   }
 
