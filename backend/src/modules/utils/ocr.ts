@@ -77,18 +77,32 @@ type ChatCompletionResponse = {
 const OCR_TIMEOUT_MS = 45_000;
 
 async function providerFetch(input: string, init: RequestInit) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), OCR_TIMEOUT_MS);
-  try {
-    return await fetch(input, { ...init, signal: controller.signal });
-  } catch (error) {
-    if (controller.signal.aborted) {
-      throw new Error("OCR provider timed out");
+  const maxAttempts = 4;
+  let lastRes: Response | null = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), OCR_TIMEOUT_MS);
+    try {
+      const res = await fetch(input, { ...init, signal: controller.signal });
+      if (res.status !== 429 || attempt === maxAttempts) return res;
+      lastRes = res;
+      const errText = await res.text();
+      const waitMatch = errText.match(/try again in ([\d.]+)s/i);
+      const waitMs = waitMatch
+        ? Math.ceil(parseFloat(waitMatch[1]) * 1000) + 500
+        : 2000 * attempt;
+      console.warn(`[ocr] 429 rate limit, retry ${attempt}/${maxAttempts} in ${waitMs}ms`);
+      await new Promise((r) => setTimeout(r, waitMs));
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error("OCR provider timed out");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
     }
-    throw error;
-  } finally {
-    clearTimeout(timeout);
   }
+  return lastRes!;
 }
 
 // ── Prompts ───────────────────────────────────────────────────────────────────
@@ -98,14 +112,24 @@ async function providerFetch(input: string, init: RequestInit) {
  * when asked for open-ended OCR (seen as hundreds of duplicated menu lines).
  */
 const TRANSCRIBE_PROMPT = `You are a careful OCR engine for Thai thermal receipts.
+PRIORITY: every digit must be exact. Names may be approximate.
 Read the IMAGE glyphs only. Output plain text lines in reading order.
-Format each item row as: <qty> <exact Thai/English name> <amount>
-Include store name, phone, date, time, every item row, จำนวน, รวม, ยอดสุทธิ.
-STOP immediately after ยอดสุทธิ / PromptPay / QR. Do not continue past that.
-Never invent dishes. Never repeat the same line. At most 40 lines.
+Format each item row EXACTLY as: <qty>|<name>|<line_amount>
+- qty = left number (integer)
+- line_amount = RIGHTMOST money on that row (keep decimals like 178.00)
+- Do NOT convert line_amount into unit price
+Include store, phone, date, time, EVERY item row, EVERY promo/discount row (negative amounts), tax lines, จำนวน, รวม, ยอดสุทธิ / NET AMOUNT.
+Identical promo rows that appear multiple times MUST all be kept (do not collapse repeats of ส่วนลด/โปรโมชั่น).
+Also copy VAT / SURCHARGE / SERVICE TAX / CESS / ROUND OFF amount lines when printed.
+STOP immediately after ยอดสุทธิ / NET AMOUNT / PromptPay / QR / เงินทอน. Do not continue past that.
+Never invent dishes or amounts. At most 55 lines.
 No JSON. No commentary. If a word is unreadable write [อ่านไม่ชัด].`;
 
-/** Collapse consecutive duplicate lines and cut runaway OCR loops. */
+/** Item/promo rows carry money — repeats are real (3× same SKU), not OCR loops. */
+const isPricedRow = (line: string) =>
+  /(\d+\s*[|｜].*[|｜]\s*-?\d)|(-?\d+(?:[.,]\d{1,2})\s*$)/.test(line);
+
+/** Collapse runaway OCR loops, but keep repeated priced item/promo rows. */
 const sanitizeTranscript = (raw: string): string => {
   const lines = raw
     .split(/\r?\n/)
@@ -117,21 +141,30 @@ const sanitizeTranscript = (raw: string): string => {
   for (const line of lines) {
     if (line === prev) {
       streak += 1;
-      if (streak >= 2) continue; // keep at most one duplicate
+      // Same SKU / same promo can appear many times; header noise should not.
+      const maxStreak = isPricedRow(line) ? 10 : 1;
+      if (streak > maxStreak) continue;
     } else {
       streak = 0;
       prev = line;
     }
     out.push(line);
-    if (out.length >= 60) break;
-    if (/ยอดสุทธิ|PromptPay|พร้อมเพย์/i.test(line) && out.length > 5) break;
+    if (out.length >= 80) break;
+    if (
+      /(ยอดสุทธิ|NET\s*AMOUNT|PromptPay|พร้อมเพย์)/i.test(line) &&
+      out.length > 5
+    ) {
+      break;
+    }
   }
-  // Drop if >40% of lines are the same token (classic loop)
+  // Classic loop: one token dominates — never strip priced rows.
   const counts = new Map<string, number>();
   for (const l of out) counts.set(l, (counts.get(l) ?? 0) + 1);
   const maxDup = Math.max(0, ...counts.values());
   if (out.length >= 10 && maxDup / out.length > 0.4) {
-    return out.filter((l, i, arr) => arr.indexOf(l) === i).join("\n");
+    return out
+      .filter((l, i, arr) => isPricedRow(l) || arr.indexOf(l) === i)
+      .join("\n");
   }
   return out.join("\n");
 };
@@ -151,15 +184,19 @@ Return only JSON:
 }
 
 Rules:
-- name: copy the item name exactly from the OCR text. Never translate, autocorrect, normalize, guess, or invent a name.
-- Preserve unusual Thai spellings, spaces, punctuation, Latin characters, and digits exactly as provided.
-- If there is a discount, voucher, or coupon line (e.g. "ส่วนลด", "Discount", "-40"), include it as an item with a negative line_total (e.g. -40).
+- PRICE IS CRITICAL: copy every line_total digit exactly. Never invent, round, or shift amounts between rows.
+- Include EVERY item row AND every promo/discount row before รวม/ยอดสุทธิ/NET AMOUNT. Do not truncate. Keep duplicate promo rows.
+- OCR may use qty|name|line_amount — parse that pipe form too.
+- name: copy from OCR text as-is. Slight OCR name typos are OK; never invent a dish.
+- If there is a discount, voucher, coupon, or โปรโมชั่น line (e.g. "-40", "-99.00"), include it as an item with a negative line_total.
+- Also include printed tax/fee amount rows as items when they add to the net total: VAT, SURCHARGE, SERVICE TAX, SB CESS, KKC, service charge, ROUND OFF (negative OK).
 - date: use YYYY-MM-DD when present, otherwise null.
 - vat_pct and service_charge_pct: percentages printed on the receipt, otherwise null.
-- Pair each amount with the item on the same row; never shift amounts between rows.
-- If only one amount is shown for an item row, return it as line_total.
-- If both unit price and line total are shown, return the line total/AMOUNT value as line_total.
-- Verify that the sum of line_total values equals the printed subtotal or total.`;
+- Pair each amount with the item on the same row.
+- If only one amount is shown for an item row, return it as line_total (row total, already includes qty).
+- If both unit price and line total are shown, return the RIGHTMOST amount as line_total.
+- subtotal = sum of food/goods before tax when printed; total = ยอดสุทธิ / NET AMOUNT / Grand Total.
+- Verify that the sum of ALL line_total values (items + discounts + tax rows) equals the printed NET/total.`;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const toNumber = (value: unknown): number =>
@@ -169,22 +206,44 @@ const normalizeWhitespace = (value: string) => value.replace(/\s+/g, " ").trim()
 
 const hasReadableName = (value: string) => /\p{L}/u.test(value);
 
+/** Tax/fee rows that should become splitable items (absolute amounts). */
+const isTaxOrFeeAmountLine = (line: string) =>
+  /^(vat|tax|surcharge|service\s*tax|sb\s*cess|kkc|cess|round\s*off|service\s*charge|ภาษี|ค่าบริการ|เงินนอก|ทิป)\b/i.test(
+    line.trim(),
+  ) && /-?\d+(?:[.,]\d{1,2})/.test(line);
+
 const isReceiptNoise = (line: string) => {
+  // Keep absolute tax/fee rows — they explain subtotal vs NET gaps.
+  if (isTaxOrFeeAmountLine(line)) return false;
   if (
-    /(total|subtotal|vat|tax|service|cash|change|รวม|ภาษี|เงินสด|ทอน|ยอดรวม|ยอดสุทธิ|ค่าบริการ)/i.test(
+    /(^(total|subtotal|cash|change)\b|รวม(?!\s*\d)|ภาษี(?!\s*\d)|เงินสด|ทอน|ยอดรวม|ยอดสุทธิ|NET\s*AMOUNT|ค่าบริการ(?!\s*\d)|ก่อนส่วนลด|จำนวน\s*:|เงินทอน|QR\s*สแกน)/i.test(
+      line,
+    )
+  ) {
+    if (!isTaxOrFeeAmountLine(line)) return true;
+  }
+  if (/^(table|cashier|date|time)\b/i.test(line)) return true;
+  if (
+    /^(qty|item|price|amount|particulars|rate)(\s+(qty|item|price|amount|particulars|rate))*$/i.test(
       line,
     )
   ) {
     return true;
   }
-  if (/^(table|cashier|date|time)\b/i.test(line)) return true;
-  if (/^(qty|item|price|amount)(\s+(qty|item|price|amount))*$/i.test(line)) {
-    return true;
-  }
   return false;
 };
 
-const parseMoney = (value: string) => parseFloat(value.replace(",", "."));
+const parseMoney = (value: string) => {
+  const raw = String(value).trim();
+  // Thai/EN receipts use 1,609.00 or 1.609,00 — strip thousands, keep decimal.
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw)) {
+    return parseFloat(raw.replace(/,/g, ""));
+  }
+  if (/^\d{1,3}(\.\d{3})+(,\d+)$/.test(raw)) {
+    return parseFloat(raw.replace(/\./g, "").replace(",", "."));
+  }
+  return parseFloat(raw.replace(/,/g, ""));
+};
 const isMoneyOnly = (line: string) => /^\d+[.,]\d{1,2}$/.test(line);
 const isQuantityOnly = (line: string) => /^\d+$/.test(line);
 
@@ -235,7 +294,10 @@ const normalizeItem = (item: RawParsedItem): ParsedItem => {
       item["รายการ"] ??
       item["เมนู"] ??
       "",
-  ).trim();
+  )
+    .replace(/\|/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
   // If the item name clearly denotes a discount and price was returned positive, convert to negative
   if (/(ส่วนลด|discount|voucher|coupon|คูปอง)/i.test(rawName) && unitPrice > 0) {
@@ -377,8 +439,8 @@ const transcribeImage = async (
     body: JSON.stringify({
       model: ocrModel(),
       temperature: 0,
-      // Groq free OTPM for this model is ~1000; keep headroom.
-      max_completion_tokens: 800,
+      // Long promo receipts need ~40–55 lines; keep under free OTPM.
+      max_completion_tokens: 1000,
       // "none" reads dense Thai receipts worse; default enables thinking.
       reasoning_effort: "default",
       messages: [
@@ -408,10 +470,11 @@ const transcribeImage = async (
 };
 
 // ── Stage 2: text AI → structured JSON ───────────────────────────────────────
-const callText = async (rawText: string): Promise<ParsedReceipt> => {
-  const apiKey = aiApiKey();
-  if (!apiKey) throw new Error("AI_API_KEY (or OCR_API_KEY) not set");
-
+const callTextOnce = async (
+  apiKey: string,
+  rawText: string,
+  useJsonObject: boolean,
+): Promise<ParsedReceipt> => {
   const res = await providerFetch(aiBaseUrl(), {
     method: "POST",
     headers: {
@@ -421,54 +484,49 @@ const callText = async (rawText: string): Promise<ParsedReceipt> => {
     body: JSON.stringify({
       model: aiModel(),
       temperature: 0,
-      max_completion_tokens: 900,
-      response_format: { type: "json_object" },
+      // Long receipts need room for every line_total; OTPM soft-cap ~2k on free.
+      max_completion_tokens: 1800,
+      ...(useJsonObject ? { response_format: { type: "json_object" } } : {}),
       messages: [
         {
           role: "user",
-          content: `${PROMPT}\n\nOCR text from receipt:\n"""\n${rawText}\n"""`,
+          content: useJsonObject
+            ? `${PROMPT}\n\nOCR text from receipt:\n"""\n${rawText}\n"""`
+            : `${PROMPT}\n\nOCR text from receipt:\n"""\n${rawText}\n"""\n\nReturn ONLY the JSON object with EVERY item row.`,
         },
       ],
     }),
   });
 
   if (!res.ok) {
-    const err = await res.text();
-    // Some free-tier text models reject json_object on long Thai OCR; retry plain.
-    if (res.status === 400 && /json_validate_failed|json_object/i.test(err)) {
-      const retry = await providerFetch(aiBaseUrl(), {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model: aiModel(),
-          temperature: 0,
-          max_completion_tokens: 900,
-          messages: [
-            {
-              role: "user",
-              content: `${PROMPT}\n\nOCR text from receipt:\n"""\n${rawText}\n"""\n\nReturn ONLY the JSON object.`,
-            },
-          ],
-        }),
-      });
-      if (!retry.ok) {
-        throw new Error(`AI parse responded ${retry.status}: ${await retry.text()}`);
-      }
-      const retryBody = (await retry.json()) as ChatCompletionResponse;
-      const retryContent = retryBody.choices?.[0]?.message?.content;
-      if (!retryContent) throw new Error("AI parse empty response");
-      return parseItems(retryContent);
-    }
-    throw new Error(`AI parse responded ${res.status}: ${err}`);
+    throw new Error(`AI parse responded ${res.status}: ${await res.text()}`);
   }
-
   const body = (await res.json()) as ChatCompletionResponse;
   const content = body.choices?.[0]?.message?.content;
   if (!content) throw new Error("AI parse empty response");
   return parseItems(content);
+};
+
+const callText = async (rawText: string): Promise<ParsedReceipt> => {
+  const apiKey = aiApiKey();
+  if (!apiKey) throw new Error("AI_API_KEY (or OCR_API_KEY) not set");
+
+  // Long Thai OCR often fails json_object validation on free gpt-oss — prefer plain.
+  const preferPlain = rawText.split(/\r?\n/).filter(Boolean).length >= 12;
+  const order = preferPlain ? [false, true] : [true, false];
+
+  let lastError: Error | null = null;
+  for (const useJsonObject of order) {
+    try {
+      return await callTextOnce(apiKey, rawText, useJsonObject);
+    } catch (err) {
+      lastError = err as Error;
+      const msg = lastError.message;
+      if (/json_validate_failed|json_object|empty response/i.test(msg)) continue;
+      throw lastError;
+    }
+  }
+  throw lastError ?? new Error("AI parse failed");
 };
 
 // ── Regex fallback ────────────────────────────────────────────────────────────
@@ -490,45 +548,82 @@ const regexFallback = (
   const lineRegex =
     /^(.+?)\s+(?:x|X|×)?\s*(\d+)?\s+(\d+(?:[.,]\d{1,2})?)\s*$/;
 
-  const addItem = (name: string, quantity: number, unitPrice: number) => {
-    const cleanName = normalizeWhitespace(name);
+  const pipeLineRegex =
+    /^(\d+)\s*[|｜]\s*(.+?)\s*[|｜]\s*(-?\d+(?:[.,]\d{1,2})?)\s*$/;
+  const taxAmountRegex =
+    /^(vat|tax|surcharge|service\s*tax|sb\s*cess|kkc|cess|round\s*off|service\s*charge|ภาษี(?:มูลค่าเพิ่ม)?|ค่าบริการ)\s*:?\s*(-?\d+(?:[.,]\d{1,2})?)\s*$/i;
+
+  /** Thai thermal receipts print ROW total on the right, not unit price. */
+  const addFromLineTotal = (name: string, quantity: number, lineTotal: number) => {
+    const qty = Math.max(1, Math.floor(quantity) || 1);
+    const unitPrice = qty > 0 ? lineTotal / qty : lineTotal;
+    const cleanName = normalizeWhitespace(name.replace(/[|｜]/g, " "));
     if (!cleanName || isReceiptNoise(cleanName)) return;
     if (!options.allowUnnamedRows && !hasReadableName(cleanName)) return;
     if (!isFinite(unitPrice) || unitPrice === 0) return;
+    // Promo/discount rows must be negative (or zero). A large positive
+    // "โปรโมชั่น … 835" is almost always the pre-discount subtotal leaked in.
+    if (
+      /(โปรโมช|ส่วนลด|discount|promo)/i.test(cleanName) &&
+      lineTotal > 0
+    ) {
+      return;
+    }
     items.push({
       name: cleanName,
-      quantity: Math.max(1, Math.floor(quantity) || 1),
-      unit_price: unitPrice,
+      quantity: qty,
+      unit_price: Math.round(unitPrice * 100) / 100,
     });
   };
 
   for (const raw of lines) {
     const line = normalizeWhitespace(raw);
     if (!line) continue;
+
+    const taxMatch = line.match(taxAmountRegex);
+    if (taxMatch) {
+      addFromLineTotal(taxMatch[1], 1, parseMoney(taxMatch[2]));
+      continue;
+    }
+
     if (isReceiptNoise(line)) continue;
+
+    const pipeMatch = line.match(pipeLineRegex);
+    if (pipeMatch) {
+      addFromLineTotal(
+        pipeMatch[2],
+        parseInt(pipeMatch[1], 10),
+        parseMoney(pipeMatch[3]),
+      );
+      continue;
+    }
 
     const tableMatch =
       line.match(tableLineRegex) ?? line.match(compactTableLineRegex);
     if (tableMatch) {
-      addItem(tableMatch[2], parseInt(tableMatch[1], 10), parseMoney(tableMatch[3]));
+      // qty name unit lineTotal — prefer rightmost amount as line total
+      const qty = parseInt(tableMatch[1], 10);
+      const lineTotal = parseMoney(tableMatch[4] ?? tableMatch[3]);
+      addFromLineTotal(tableMatch[2], qty, lineTotal);
       continue;
     }
 
     const numericTableMatch = line.match(numericTableLineRegex);
     if (numericTableMatch) {
       if (options.allowUnnamedRows && hasTableHeader) {
-        addItem(
-          `Receipt item ${items.length + 1}`,
-          parseInt(numericTableMatch[1], 10),
-          parseMoney(numericTableMatch[2]),
+        const qty = parseInt(numericTableMatch[1], 10);
+        // Prefer amount column (last) when present
+        const lineTotal = parseMoney(
+          numericTableMatch[3] ?? numericTableMatch[2],
         );
+        addFromLineTotal(`Receipt item ${items.length + 1}`, qty, lineTotal);
       }
       continue;
     }
 
     const qtyNamePriceMatch = line.match(qtyNamePriceRegex);
     if (qtyNamePriceMatch) {
-      addItem(
+      addFromLineTotal(
         qtyNamePriceMatch[2],
         parseInt(qtyNamePriceMatch[1], 10),
         parseMoney(qtyNamePriceMatch[3]),
@@ -541,7 +636,7 @@ const regexFallback = (
     const name = m[1].trim();
     const quantity = m[2] ? parseInt(m[2], 10) : 1;
     const total = parseMoney(m[3]);
-    addItem(name, quantity, quantity > 0 ? total / quantity : total);
+    addFromLineTotal(name, quantity, total);
   }
   if (items.length > 0) return items;
 
@@ -648,14 +743,22 @@ const parseSequentialSplitRows = (
 
     const name =
       nameParts.length > 0 ? nameParts.join(" ") : `Receipt item ${items.length + 1}`;
-    const unitPrice = parseMoney(lines[i]);
+    const lineTotal = parseMoney(lines[i]);
     i += 1;
 
+    // If both unit and amount columns exist, keep the last (amount/line total).
     if (i < lines.length && isMoneyOnly(lines[i])) {
+      // overwrite with rightmost money as line total
+      const amount = parseMoney(lines[i]);
       i += 1;
+      const qty = Math.max(1, quantity);
+      const item = makeParsedItem(name, qty, amount / qty, options);
+      if (item) items.push(item);
+      continue;
     }
 
-    const item = makeParsedItem(name, quantity, unitPrice, options);
+    const qty = Math.max(1, quantity);
+    const item = makeParsedItem(name, qty, lineTotal / qty, options);
     if (item) items.push(item);
   }
 
@@ -677,7 +780,9 @@ const parseColumnSplitRows = (
 
   const items: ParsedItem[] = [];
   for (let i = 0; i < itemCount; i++) {
-    const item = makeParsedItem(names[i], quantities[i] ?? 1, prices[i], options);
+    const qty = Math.max(1, quantities[i] ?? 1);
+    // Money column on Thai slips is usually line total.
+    const item = makeParsedItem(names[i], qty, prices[i] / qty, options);
     if (item) items.push(item);
   }
 
@@ -783,7 +888,8 @@ const parseSeparatedReceiptColumns = (
 
   const items: ParsedItem[] = [];
   for (let i = 0; i < itemCount; i++) {
-    const item = makeParsedItem(names[i] ?? "", quantities[i] ?? 1, prices[i], {
+    const qty = Math.max(1, quantities[i] ?? 1);
+    const item = makeParsedItem(names[i] ?? "", qty, prices[i] / qty, {
       ...options,
       allowUnnamedRows: true,
     });
@@ -793,16 +899,214 @@ const parseSeparatedReceiptColumns = (
   return items;
 };
 
-// ── Main export ───────────────────────────────────────────────────────────────
-const isCompleteEnough = (items: ParsedItem[], expectedCount: number) =>
-  items.length > 0 && (expectedCount === 0 || items.length >= expectedCount);
+// ── Totals / candidate scoring ────────────────────────────────────────────────
+const itemsLineSum = (items: ParsedItem[]) =>
+  Math.round(
+    items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0) * 100,
+  ) / 100;
 
+const extractPrintedTotals = (
+  transcript: string,
+): { total: number | null; subtotal: number | null } => {
+  let total: number | null = null;
+  let subtotal: number | null = null;
+  for (const raw of transcript.split(/\r?\n/)) {
+    const line = normalizeWhitespace(raw);
+    if (!line) continue;
+    const money = line.match(
+      /(-?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|-?\d+\.\d{1,2}|-?\d+)/,
+    );
+    if (!money) continue;
+    const value = parseMoney(money[1]!);
+    if (!Number.isFinite(value)) continue;
+    if (/ยอดสุทธิ|NET\s*AMOUNT|grand\s*total/i.test(line)) {
+      total = value;
+    } else if (/^total\b/i.test(line) && !/net/i.test(line)) {
+      // "Total 225" on tax receipts is usually subtotal before VAT.
+      if (subtotal === null) subtotal = value;
+      if (total === null) total = value;
+    } else if (
+      /ยอดรวม|รวมเงิน|subtotal|รวม(?!\s*vat)/i.test(line) &&
+      !/จำนวน/.test(line)
+    ) {
+      if (subtotal === null) subtotal = value;
+      if (total === null) total = value;
+    }
+  }
+  return { total, subtotal };
+};
+
+const priceError = (items: ParsedItem[], target: number | null) => {
+  if (target === null || items.length === 0) return Number.POSITIVE_INFINITY;
+  return Math.abs(itemsLineSum(items) - target);
+};
+
+const pickBestItems = (
+  candidates: ParsedItem[][],
+  printedTotal: number | null,
+): ParsedItem[] => {
+  const usable = candidates.filter((c) => c.length > 0);
+  if (usable.length === 0) return [];
+  usable.sort((a, b) => {
+    const errA = priceError(a, printedTotal);
+    const errB = priceError(b, printedTotal);
+    if (errA !== errB) return errA - errB;
+    return b.length - a.length;
+  });
+  return usable[0]!;
+};
+
+const mergeReceipt = (
+  base: ParsedReceipt,
+  items: ParsedItem[],
+  printed: { total: number | null; subtotal: number | null },
+): ParsedReceipt => ({
+  ...base,
+  items,
+  subtotal: base.subtotal ?? printed.subtotal,
+  total: base.total ?? printed.total ?? (items.length ? itemsLineSum(items) : null),
+});
+
+const collectTranscriptAmounts = (transcript: string): Map<number, number> => {
+  const counts = new Map<number, number>();
+  for (const raw of transcript.split(/\r?\n/)) {
+    const line = normalizeWhitespace(raw);
+    if (!line || isReceiptNoise(line)) continue;
+    // Prefer pipe / trailing money on item-like rows.
+    const m =
+      line.match(/[|｜]\s*(-?\d+(?:[.,]\d{1,2})?)\s*$/) ??
+      line.match(/(\d+)\s+.+\s+(-?\d+(?:[.,]\d{1,2})?)\s*$/) ??
+      line.match(/(-?\d+(?:[.,]\d{1,2})?)\s*$/);
+    if (!m) continue;
+    const amount = parseMoney(m[m.length - 1]!);
+    if (!Number.isFinite(amount)) continue;
+    counts.set(amount, (counts.get(amount) ?? 0) + 1);
+  }
+  return counts;
+};
+
+/** If exactly one line absorbs the sum-vs-printed gap, fix that amount. */
+const repairPricesToPrintedTotal = (
+  items: ParsedItem[],
+  printedTotal: number | null,
+  transcript: string,
+): ParsedItem[] => {
+  if (printedTotal === null || items.length === 0) return items;
+  const sum = itemsLineSum(items);
+  const diff = Math.round((sum - printedTotal) * 100) / 100;
+  if (Math.abs(diff) < 0.05) return items;
+  // Only attempt small single-row OCR digit slips.
+  if (Math.abs(diff) > 200) return items;
+
+  const transcriptAmounts = collectTranscriptAmounts(transcript);
+  const itemAmountCounts = new Map<number, number>();
+  for (const item of items) {
+    const lineTotal = Math.round(item.unit_price * item.quantity * 100) / 100;
+    itemAmountCounts.set(lineTotal, (itemAmountCounts.get(lineTotal) ?? 0) + 1);
+  }
+
+  const commonDigitSwaps = new Set([
+    "8:6",
+    "6:8",
+    "0:8",
+    "8:0",
+    "5:6",
+    "6:5",
+    "1:7",
+    "7:1",
+    "3:8",
+    "8:3",
+    "0:6",
+    "6:0",
+  ]);
+
+  const candidates: Array<{ index: number; unit_price: number; score: number }> = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]!;
+    const lineTotal = Math.round(item.unit_price * item.quantity * 100) / 100;
+    const correctedLine = Math.round((lineTotal - diff) * 100) / 100;
+    if (!Number.isFinite(correctedLine)) continue;
+    // Keep discounts negative / positives positive.
+    if (lineTotal > 0 && correctedLine <= 0) continue;
+    if (lineTotal < 0 && correctedLine >= 0) continue;
+    const unit = Math.round((correctedLine / item.quantity) * 100) / 100;
+    const origDigits = String(Math.abs(Math.trunc(lineTotal)));
+    const corrDigits = String(Math.abs(Math.trunc(correctedLine)));
+    if (origDigits.length !== corrDigits.length) continue;
+
+    let diffs = 0;
+    let commonSwap = false;
+    for (let c = 0; c < origDigits.length; c++) {
+      if (origDigits[c] === corrDigits[c]) continue;
+      diffs += 1;
+      if (commonDigitSwaps.has(`${origDigits[c]}:${corrDigits[c]}`)) commonSwap = true;
+    }
+    // Only single-digit OCR slips.
+    if (diffs !== 1) continue;
+
+    let score = commonSwap ? 10 : 1;
+    const tCorrect = transcriptAmounts.get(correctedLine) ?? 0;
+    const iCorrect = itemAmountCounts.get(correctedLine) ?? 0;
+    const tOrig = transcriptAmounts.get(lineTotal) ?? 0;
+    const iOrig = itemAmountCounts.get(lineTotal) ?? 0;
+    if (tCorrect > iCorrect) score += 6;
+    if (iOrig > tOrig) score += 4;
+    if (tCorrect > 0) score += 2;
+    candidates.push({ index: i, unit_price: unit, score });
+  }
+
+  if (candidates.length === 0) return items;
+  candidates.sort((a, b) => b.score - a.score);
+  const best = candidates[0]!;
+  // Require a clear winner — wrong-row repair is worse than a sum mismatch warn.
+  if (candidates.length > 1 && best.score <= candidates[1]!.score) return items;
+
+  const next = items.map((item, idx) =>
+    idx === best.index ? { ...item, unit_price: best.unit_price } : item,
+  );
+  if (priceError(next, printedTotal) > 0.05) return items;
+  console.warn(
+    `[ocr] Repaired item[${best.index}] price to hit printed total ${printedTotal}`,
+  );
+  return next;
+};
+
+// ── Main export ───────────────────────────────────────────────────────────────
 export const parseReceiptText = async (
   rawText: string,
   imageBase64?: string,
   imageMimeType: string = "image/jpeg",
 ): Promise<ParsedReceipt> => {
   let transcript = rawText.trim();
+
+  const runStages = async (text: string) => {
+    const printed = extractPrintedTotals(text);
+    const regexItems = regexFallback(text);
+    const looseRegexItems = regexFallback(text, { allowUnnamedRows: true });
+    let aiParsed: ParsedReceipt | null = null;
+    if (text) {
+      try {
+        aiParsed = await callText(text);
+      } catch (err) {
+        console.warn(
+          "[ocr] AI parse failed, using regex fallback:",
+          (err as Error).message,
+        );
+      }
+    }
+    const targetTotal =
+      printed.total ??
+      printed.subtotal ??
+      aiParsed?.total ??
+      aiParsed?.subtotal ??
+      null;
+    let bestItems = pickBestItems(
+      [aiParsed?.items ?? [], regexItems, looseRegexItems],
+      targetTotal,
+    );
+    bestItems = repairPricesToPrintedTotal(bestItems, targetTotal, text);
+    return { printed, aiParsed, targetTotal, bestItems };
+  };
 
   // 1) Vision OCR → plain text only
   if (imageBase64) {
@@ -814,25 +1118,38 @@ export const parseReceiptText = async (
     }
   }
 
-  const regexItems = regexFallback(transcript);
-  const looseRegexItems = regexFallback(transcript, { allowUnnamedRows: true });
-  const expectedItemCount = Math.max(regexItems.length, looseRegexItems.length);
+  let { printed, aiParsed, targetTotal, bestItems } = await runStages(transcript);
 
-  // 2) Text AI → JSON structure
-  if (transcript) {
+  // 2) If prices miss the printed total badly, one OCR retry focused on digits.
+  if (
+    imageBase64 &&
+    targetTotal !== null &&
+    (bestItems.length === 0 || priceError(bestItems, targetTotal) > 1)
+  ) {
     try {
-      const parsed = await callText(transcript);
-      if (isCompleteEnough(parsed.items, expectedItemCount)) return parsed;
-      console.warn(`[ocr] AI returned ${parsed.items.length}/${expectedItemCount} items, trying regex`);
+      console.warn("[ocr] Sum mismatch — retrying digit-focused OCR");
+      const retry = await transcribeImage(imageBase64, imageMimeType);
+      if (retry && retry !== transcript) {
+        transcript = retry;
+        ({ printed, aiParsed, targetTotal, bestItems } = await runStages(transcript));
+      }
     } catch (err) {
-      console.warn("[ocr] AI parse failed, using regex fallback:", (err as Error).message);
+      console.warn("[ocr] OCR retry failed:", (err as Error).message);
     }
   }
 
-  // 3) Regex fallback
-  if (regexItems.length > 0) return emptyReceipt(regexItems);
-  if (looseRegexItems.length > 0) return emptyReceipt(looseRegexItems);
+  if (bestItems.length === 0) {
+    console.warn("[ocr] No receipt items detected.");
+    return emptyReceipt([]);
+  }
 
-  console.warn("[ocr] No receipt items detected.");
-  return emptyReceipt([]);
+  const err = priceError(bestItems, targetTotal);
+  if (targetTotal !== null && err > 0.05) {
+    console.warn(
+      `[ocr] Best items sum=${itemsLineSum(bestItems)} vs printed=${targetTotal} (err=${err})`,
+    );
+  }
+
+  // Keep AI metadata; prices/items come from the best-scoring candidate.
+  return mergeReceipt(aiParsed ?? emptyReceipt(bestItems), bestItems, printed);
 };
