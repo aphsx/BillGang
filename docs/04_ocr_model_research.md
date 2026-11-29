@@ -5,19 +5,24 @@
 
 ## Executive recommendation
 
-For **low-volume free OCR (~10 scans/day) with best receipt accuracy**, use **Gemini free tier** via the OpenAI-compatible endpoint, with a per-model quota cascade:
+For **low-volume free OCR (~10 scans/day)**, use **Gemini free tier** via the OpenAI-compatible endpoint. Prefer **Flash-Lite first** for uptime (Hydrogen/3.8 Flash often return 503 under free-tier demand); keep smarter models as overflow:
 
-1. `gemini-4-hydrogen` — strongest free OCR (OwnEval receipt OCR ~92.2% char match; clean synthetic receipts 100%)
-2. `gemini-3.8-flash` — next free bucket (~20 RPD)
-3. `gemini-3.5-flash-lite` — large free bucket (~500 RPD), still usable for Thai slips
+1. `gemini-3.5-flash-lite` — stable, ~500 RPD (default primary)
+2. `gemini-3.1-flash-lite` — second large free bucket (~500 RPD)
+3. `gemini-3.8-flash` — stronger, ~20 RPD
+4. `gemini-4-hydrogen` — strongest free OCR when available (~20 RPD; OwnEval ~92.2%)
 
-Quotas are **per project per model**. Exhausting Hydrogen does not block Flash / Flash-Lite. BillGang `ocr.ts` walks `OCR_MODELS` (or the Gemini defaults above when `OCR_BASE_URL` points at Gemini) and advances on HTTP 429 / `RESOURCE_EXHAUSTED`.
+Quotas are **per project per model**. BillGang `ocr.ts` walks `OCR_MODELS` / `AI_MODELS` (or Gemini defaults when the base URL points at Gemini) and advances on HTTP 429 / 503 / `RESOURCE_EXHAUSTED`.
 
 ```text
 OCR_API_KEY=<Gemini API key from AI Studio>
 OCR_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
-# optional override; otherwise Hydrogen → 3.8-flash → 3.5-flash-lite
-OCR_MODELS=gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite
+OCR_MODEL=gemini-3.5-flash-lite
+OCR_MODELS=gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash,gemini-4-hydrogen
+AI_API_KEY=<same key>
+AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+AI_MODEL=gemini-3.5-flash-lite
+AI_MODELS=gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash,gemini-4-hydrogen
 ```
 
 Caveats: free-tier prompts may be used to improve Google products; vision LLMs can hallucinate blurry digits — keep arithmetic checks and the review screen.

@@ -6,11 +6,15 @@ config({ path: "backend/.env", quiet: true });
 
 const DEFAULT_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 
-/** Free-tier Gemini OCR cascade: best accuracy first, then cheaper quotas. */
+/**
+ * Free-tier Gemini OCR cascade.
+ * Flash-Lite first (stable + 500 RPD); smarter models as overflow when busy/quota.
+ */
 const DEFAULT_GEMINI_OCR_MODELS = [
-  "gemini-4-hydrogen",
-  "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-4-hydrogen",
 ];
 
 const isGeminiEndpoint = (url: string) =>
@@ -37,9 +41,24 @@ const aiBaseUrl = () =>
   process.env.AI_BASE_URL || process.env.OCR_BASE_URL || DEFAULT_CHAT_URL;
 const aiModel = () => process.env.AI_MODEL || "openai/gpt-oss-20b";
 
-const isQuotaExhausted = (status: number, body: string) =>
+const aiModels = (): string[] => {
+  const fromEnv = process.env.AI_MODELS?.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (fromEnv?.length) return fromEnv;
+  if (isGeminiEndpoint(aiBaseUrl())) {
+    const primary = aiModel();
+    const cascade = DEFAULT_GEMINI_OCR_MODELS.filter((m) => m !== primary);
+    return [primary, ...cascade];
+  }
+  return [aiModel()];
+};
+
+/** Retry next model on daily quota OR temporary provider outage. */
+const shouldFallbackModel = (status: number, body: string) =>
   status === 429 ||
-  /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(body);
+  status === 503 ||
+  /RESOURCE_EXHAUSTED|quota|rate.?limit|UNAVAILABLE|high demand/i.test(body);
 
 export type ParsedItem = {
   name: string;
@@ -489,7 +508,7 @@ const transcribeWithModel = async (
     const err = await res.text();
     return {
       ok: false,
-      quota: isQuotaExhausted(res.status, err),
+      quota: shouldFallbackModel(res.status, err),
       error: `OCR transcribe (${model}) responded ${res.status}: ${err}`,
     };
   }
@@ -519,7 +538,7 @@ const transcribeImage = async (
     lastError = result.error;
     if (result.quota && i < models.length - 1) {
       console.warn(
-        `[ocr] Quota exhausted on ${model}, trying ${models[i + 1]}`,
+        `[ocr] ${model} unavailable/quota, trying ${models[i + 1]}`,
       );
       continue;
     }
@@ -532,6 +551,7 @@ const transcribeImage = async (
 // ── Stage 2: text AI → structured JSON ───────────────────────────────────────
 const callTextOnce = async (
   apiKey: string,
+  model: string,
   rawText: string,
   useJsonObject: boolean,
 ): Promise<ParsedReceipt> => {
@@ -542,7 +562,7 @@ const callTextOnce = async (
       authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: aiModel(),
+      model,
       temperature: 0,
       // Long receipts need room for every line_total; OTPM soft-cap ~2k on free.
       max_completion_tokens: 1800,
@@ -559,11 +579,17 @@ const callTextOnce = async (
   });
 
   if (!res.ok) {
-    throw new Error(`AI parse responded ${res.status}: ${await res.text()}`);
+    const err = await res.text();
+    const error = new Error(`AI parse (${model}) responded ${res.status}: ${err}`);
+    (error as Error & { fallback?: boolean }).fallback = shouldFallbackModel(
+      res.status,
+      err,
+    );
+    throw error;
   }
   const body = (await res.json()) as ChatCompletionResponse;
   const content = body.choices?.[0]?.message?.content;
-  if (!content) throw new Error("AI parse empty response");
+  if (!content) throw new Error(`AI parse (${model}) empty response`);
   return parseItems(content);
 };
 
@@ -574,16 +600,31 @@ const callText = async (rawText: string): Promise<ParsedReceipt> => {
   // Long Thai OCR often fails json_object validation on free gpt-oss — prefer plain.
   const preferPlain = rawText.split(/\r?\n/).filter(Boolean).length >= 12;
   const order = preferPlain ? [false, true] : [true, false];
+  const models = aiModels();
 
   let lastError: Error | null = null;
-  for (const useJsonObject of order) {
-    try {
-      return await callTextOnce(apiKey, rawText, useJsonObject);
-    } catch (err) {
-      lastError = err as Error;
-      const msg = lastError.message;
-      if (/json_validate_failed|json_object|empty response/i.test(msg)) continue;
-      throw lastError;
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i]!;
+    for (const useJsonObject of order) {
+      try {
+        const parsed = await callTextOnce(apiKey, model, rawText, useJsonObject);
+        if (i > 0) console.warn(`[ocr] AI fell back to ${model}`);
+        return parsed;
+      } catch (err) {
+        lastError = err as Error;
+        const msg = lastError.message;
+        if (/json_validate_failed|json_object|empty response/i.test(msg)) continue;
+        const canFallback =
+          (lastError as Error & { fallback?: boolean }).fallback &&
+          i < models.length - 1;
+        if (canFallback) {
+          console.warn(
+            `[ocr] AI ${model} unavailable/quota, trying ${models[i + 1]}`,
+          );
+          break;
+        }
+        throw lastError;
+      }
     }
   }
   throw lastError ?? new Error("AI parse failed");
