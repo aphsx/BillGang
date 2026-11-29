@@ -1,11 +1,28 @@
 # BillGang OCR model research
 
-**Research date:** 2026-08-29
+**Research date:** 2026-08-29 (Gemini free-tier update: 2026-11-29)
 **Scope:** Thai/English receipt images, line-item extraction, free hosted inference, Ollama Cloud, structured output, resources, licensing, and integration risk. Sources below are first-party model, provider, or Ollama documentation.
 
 ## Executive recommendation
 
-For the stricter requirement—**a lightweight BillGang server and a genuinely free hosted tier**—use **Groq's `qwen/qwen3.8-27b`** first. Groq documents a free-plan allowance of 30 requests/minute and 1,000 requests/day for this model, and the model supports image input, OCR, and JSON mode. It is also the smallest operational change because BillGang already calls Groq from `backend/src/modules/utils/ocr.ts`.
+For **low-volume free OCR (~10 scans/day) with best receipt accuracy**, use **Gemini free tier** via the OpenAI-compatible endpoint, with a per-model quota cascade:
+
+1. `gemini-4-hydrogen` — strongest free OCR (OwnEval receipt OCR ~92.2% char match; clean synthetic receipts 100%)
+2. `gemini-3.8-flash` — next free bucket (~20 RPD)
+3. `gemini-3.5-flash-lite` — large free bucket (~500 RPD), still usable for Thai slips
+
+Quotas are **per project per model**. Exhausting Hydrogen does not block Flash / Flash-Lite. BillGang `ocr.ts` walks `OCR_MODELS` (or the Gemini defaults above when `OCR_BASE_URL` points at Gemini) and advances on HTTP 429 / `RESOURCE_EXHAUSTED`.
+
+```text
+OCR_API_KEY=<Gemini API key from AI Studio>
+OCR_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+# optional override; otherwise Hydrogen → 3.8-flash → 3.5-flash-lite
+OCR_MODELS=gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite
+```
+
+Caveats: free-tier prompts may be used to improve Google products; vision LLMs can hallucinate blurry digits — keep arithmetic checks and the review screen.
+
+For higher free RPD on the existing Groq adapter, keep **Groq's `qwen/qwen3.8-27b`** (default when `OCR_BASE_URL` is unset). Groq documents ~30 RPM / ~1,000 RPD for that model.
 
 Ollama Cloud's **Qwen3.5 Cloud** remains a reasonable fallback if its current free access is sufficient for the account, but it is not the best “free-only” default: Ollama does not publish a clear free quota in its current API documentation, and Cloud currently does not support structured outputs. Do not use the older `qwen3-vl:235b-cloud` as a new default without checking availability because Ollama's current cloud documentation lists the Qwen3-VL 235B line among retired models and recommends Qwen3.5.
 
@@ -288,3 +305,4 @@ All sources used in this note are first-party:
 - [Z.ai GLM-OCR](https://github.com/zai-org/GLM-OCR), [GLM-OCR model card](https://huggingface.co/zai-org/GLM-OCR), [Ollama GLM-OCR](https://ollama.com/library/glm-ocr)
 - [DeepSeek-OCR](https://github.com/deepseek-ai/DeepSeek-OCR), [Ollama DeepSeek-OCR](https://ollama.com/library/deepseek-ocr)
 - [Meta Llama 3.2 Vision model card](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/MODEL_CARD_VISION.md), [Llama 3.2 license](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE)
+- [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai), [Gemini rate limits](https://ai.google.dev/gemini-api/docs/rate-limits), [Gemini 4 Hydrogen](https://aistudio.google.com/docs/models/gemini-4-hydrogen), [OwnEval Receipt OCR](https://owneval.com/fcakyon/receipt-ocr)

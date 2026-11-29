@@ -6,16 +6,40 @@ config({ path: "backend/.env", quiet: true });
 
 const DEFAULT_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 
+/** Free-tier Gemini OCR cascade: best accuracy first, then cheaper quotas. */
+const DEFAULT_GEMINI_OCR_MODELS = [
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+];
+
+const isGeminiEndpoint = (url: string) =>
+  /generativelanguage\.googleapis\.com/i.test(url);
+
 /** Stage 1 — vision OCR (image → plain text). */
 const ocrApiKey = () => process.env.OCR_API_KEY || "";
 const ocrBaseUrl = () => process.env.OCR_BASE_URL || DEFAULT_CHAT_URL;
 const ocrModel = () => process.env.OCR_MODEL || "qwen/qwen3.8-27b";
+
+/** Comma-separated fallback list. When one model's daily quota hits 429, try next. */
+const ocrModels = (): string[] => {
+  const fromEnv = process.env.OCR_MODELS?.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (fromEnv?.length) return fromEnv;
+  if (isGeminiEndpoint(ocrBaseUrl())) return DEFAULT_GEMINI_OCR_MODELS;
+  return [ocrModel()];
+};
 
 /** Stage 2 — text AI (OCR text → JSON). Falls back to OCR_* if unset. */
 const aiApiKey = () => process.env.AI_API_KEY || process.env.OCR_API_KEY || "";
 const aiBaseUrl = () =>
   process.env.AI_BASE_URL || process.env.OCR_BASE_URL || DEFAULT_CHAT_URL;
 const aiModel = () => process.env.AI_MODEL || "openai/gpt-oss-20b";
+
+const isQuotaExhausted = (status: number, body: string) =>
+  status === 429 ||
+  /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(body);
 
 export type ParsedItem = {
   name: string;
@@ -423,26 +447,29 @@ const parseItems = (content: string): ParsedReceipt => {
 };
 
 // ── Stage 1: vision OCR → plain text ─────────────────────────────────────────
-const transcribeImage = async (
+const transcribeWithModel = async (
+  model: string,
   imageBase64: string,
   imageMimeType: string,
-): Promise<string> => {
+): Promise<{ ok: true; text: string } | { ok: false; quota: boolean; error: string }> => {
   const apiKey = ocrApiKey();
   if (!apiKey) throw new Error("OCR_API_KEY not set");
 
-  const res = await providerFetch(ocrBaseUrl(), {
+  const url = ocrBaseUrl();
+  const gemini = isGeminiEndpoint(url);
+  const res = await providerFetch(url, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: ocrModel(),
+      model,
       temperature: 0,
       // Long promo receipts need ~40–55 lines; keep under free OTPM.
       max_completion_tokens: 1000,
-      // "none" reads dense Thai receipts worse; default enables thinking.
-      reasoning_effort: "default",
+      // Groq-only: "none" reads dense Thai receipts worse; default enables thinking.
+      ...(gemini ? {} : { reasoning_effort: "default" }),
       messages: [
         {
           role: "user",
@@ -460,13 +487,46 @@ const transcribeImage = async (
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`OCR transcribe responded ${res.status}: ${err}`);
+    return {
+      ok: false,
+      quota: isQuotaExhausted(res.status, err),
+      error: `OCR transcribe (${model}) responded ${res.status}: ${err}`,
+    };
   }
 
   const body = (await res.json()) as ChatCompletionResponse;
   const content = body.choices?.[0]?.message?.content?.trim();
-  if (!content) throw new Error("OCR transcribe empty response");
-  return sanitizeTranscript(content);
+  if (!content) {
+    return { ok: false, quota: false, error: `OCR transcribe (${model}) empty response` };
+  }
+  return { ok: true, text: sanitizeTranscript(content) };
+};
+
+const transcribeImage = async (
+  imageBase64: string,
+  imageMimeType: string,
+): Promise<string> => {
+  const models = ocrModels();
+  let lastError = "OCR transcribe failed";
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i]!;
+    const result = await transcribeWithModel(model, imageBase64, imageMimeType);
+    if (result.ok) {
+      if (i > 0) console.warn(`[ocr] Fell back to ${model}`);
+      return result.text;
+    }
+    lastError = result.error;
+    if (result.quota && i < models.length - 1) {
+      console.warn(
+        `[ocr] Quota exhausted on ${model}, trying ${models[i + 1]}`,
+      );
+      continue;
+    }
+    throw new Error(result.error);
+  }
+
+  throw new Error(lastError);
 };
 
 // ── Stage 2: text AI → structured JSON ───────────────────────────────────────
