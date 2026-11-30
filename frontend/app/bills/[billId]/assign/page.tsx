@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { api, money } from "@/lib/api";
 import { openBillAsMember } from "@/lib/bill-access";
@@ -26,6 +26,7 @@ function AssignContent() {
   const [payerOpen, setPayerOpen] = useState(false);
   const [addPersonOpen, setAddPersonOpen] = useState(false);
   const [personName, setPersonName] = useState("");
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [splitItem, setSplitItem] = useState<BillItem | null>(null);
   const [allocation, setAllocation] = useState<Record<string, number>>({});
   const [draftAllocations, setDraftAllocations] = useState<Record<string, Record<string, number>>>({});
@@ -146,6 +147,125 @@ function AssignContent() {
     setError("");
     setPersonName("");
     setAddPersonOpen(false);
+  }
+
+  function openEditName(userId: string) {
+    const member = details?.members.find((entry) => entry.user_id === userId);
+    if (!member) return;
+    setEditingUserId(userId);
+    setPersonName(member.user.display_name?.trim() || "");
+    setError("");
+  }
+
+  async function saveEditName(event: React.FormEvent) {
+    event.preventDefault();
+    if (!details || !editingUserId) return;
+    const name = personName.trim();
+    if (!name) {
+      setError(t("profile.displayName"));
+      return;
+    }
+
+    if (isPendingMember(editingUserId)) {
+      setDetails(
+        (current) =>
+          current && {
+            ...current,
+            members: current.members.map((member) =>
+              member.user_id === editingUserId
+                ? { ...member, user: { ...member.user, display_name: name } }
+                : member,
+            ),
+          },
+      );
+      setEditingUserId(null);
+      setPersonName("");
+      setError("");
+      return;
+    }
+
+    try {
+      const result = await api.renameMember(billId, editingUserId, name);
+      setDetails(
+        (current) =>
+          current && {
+            ...current,
+            members: current.members.map((member) =>
+              member.user_id === editingUserId ? { ...member, ...result.member } : member,
+            ),
+          },
+      );
+      setEditingUserId(null);
+      setPersonName("");
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not rename");
+    }
+  }
+
+  async function removePerson(userId: string) {
+    if (!details) return;
+    if (userId === details.bill.created_by) {
+      setError(t("assign.cannotRemoveOwner"));
+      return;
+    }
+
+    const nextSelected =
+      selectedUserId === userId
+        ? details.members.find((member) => member.user_id !== userId)?.user_id || ""
+        : selectedUserId;
+    const nextPaidBy =
+      details.bill.paid_by === userId ? details.bill.created_by : details.bill.paid_by;
+
+    if (isPendingMember(userId)) {
+      setDetails(
+        (current) =>
+          current && {
+            ...current,
+            bill: { ...current.bill, paid_by: nextPaidBy },
+            members: current.members.filter((member) => member.user_id !== userId),
+          },
+      );
+      setDraftAllocations((current) => {
+        const next: Record<string, Record<string, number>> = {};
+        for (const [itemId, allocationMap] of Object.entries(current)) {
+          const { [userId]: _removed, ...rest } = allocationMap;
+          next[itemId] = rest;
+        }
+        return next;
+      });
+      setSelectedUserId(nextSelected);
+      setError("");
+      return;
+    }
+
+    try {
+      await api.removeMember(billId, userId);
+      setDetails(
+        (current) =>
+          current && {
+            ...current,
+            bill: { ...current.bill, paid_by: nextPaidBy },
+            members: current.members.filter((member) => member.user_id !== userId),
+            items: current.items.map((item) => ({
+              ...item,
+              item_assigns: item.item_assigns.filter((assign) => assign.user_id !== userId),
+            })),
+          },
+      );
+      setDraftAllocations((current) => {
+        const next: Record<string, Record<string, number>> = {};
+        for (const [itemId, allocationMap] of Object.entries(current)) {
+          const { [userId]: _removed, ...rest } = allocationMap;
+          next[itemId] = rest;
+        }
+        return next;
+      });
+      setSelectedUserId(nextSelected);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove person");
+    }
   }
 
   function openSplit(item: BillItem) {
@@ -324,19 +444,46 @@ function AssignContent() {
             <strong className="mb-2 block" style={{ fontSize: "14px" }}>
               {t("summary.whoPaid")}
             </strong>
-            {orderedMembers.map((member) => (
-              <button
-                type="button"
-                className="flex w-full cursor-pointer items-center gap-2.5 border-0 bg-transparent py-2 text-left"
-                data-testid={`payer-${member.user_id}`}
-                key={member.user_id}
-                onClick={() => void setPayer(member.user_id)}
-              >
-                <Avatar size="small" user={member.user} />
-                <span className="flex-1">{fullName(member.user)}</span>
-                {details.bill.paid_by === member.user_id && <Check size={18} />}
-              </button>
-            ))}
+            {orderedMembers.map((member) => {
+              const isOwner = member.user_id === details.bill.created_by;
+              return (
+                <div
+                  className="flex w-full items-center gap-1.5 py-2"
+                  key={member.user_id}
+                >
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left"
+                    data-testid={`payer-${member.user_id}`}
+                    onClick={() => void setPayer(member.user_id)}
+                  >
+                    <Avatar size="small" user={member.user} />
+                    <span className="min-w-0 flex-1 truncate">{fullName(member.user)}</span>
+                    {details.bill.paid_by === member.user_id && <Check size={18} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="grid h-8 w-8 shrink-0 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                    aria-label={t("assign.editName")}
+                    data-testid={`edit-person-${member.user_id}`}
+                    onClick={() => openEditName(member.user_id)}
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  {!isOwner && (
+                    <button
+                      type="button"
+                      className="grid h-8 w-8 shrink-0 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                      aria-label={t("assign.removePerson")}
+                      data-testid={`remove-person-${member.user_id}`}
+                      onClick={() => void removePerson(member.user_id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -507,7 +654,7 @@ function AssignContent() {
         </button>
       </div>
 
-      {addPersonOpen && (
+      {(addPersonOpen || editingUserId) && (
         <div
           className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-5"
           role="dialog"
@@ -515,23 +662,27 @@ function AssignContent() {
         >
           <form
             className="tp-slip tp-tear-top w-full max-w-md"
-            onSubmit={addPerson}
+            onSubmit={editingUserId ? saveEditName : addPerson}
             style={{ padding: "20px 18px" }}
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <div className="font-bold" style={{ fontSize: "16px" }}>
-                  +
+                  {editingUserId ? t("assign.editName") : "+"}
                 </div>
                 <p className="tp-faded" style={{ fontSize: "13px", margin: "4px 0 0" }}>
-                  {t("assign.selectPeople")}
+                  {t("profile.displayName")}
                 </p>
               </div>
               <button
                 type="button"
                 className="grid h-9 w-9 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
                 aria-label="Close"
-                onClick={() => setAddPersonOpen(false)}
+                onClick={() => {
+                  setAddPersonOpen(false);
+                  setEditingUserId(null);
+                  setPersonName("");
+                }}
               >
                 <X size={18} />
               </button>
@@ -552,7 +703,11 @@ function AssignContent() {
               <button
                 type="button"
                 className="tp-btn tp-btn-paper"
-                onClick={() => setAddPersonOpen(false)}
+                onClick={() => {
+                  setAddPersonOpen(false);
+                  setEditingUserId(null);
+                  setPersonName("");
+                }}
                 style={{
                   minHeight: "48px",
                   justifyContent: "center",

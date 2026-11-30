@@ -145,6 +145,9 @@ export const en: TranslationDictionary = {
     done: "Done assigning",
     proceedToSummary: "Go to Summary",
     customQuantity: "Custom quantity",
+    editName: "Edit name",
+    removePerson: "Remove person",
+    cannotRemoveOwner: "Cannot remove the bill owner",
   },
   invite: {
     title: "Invite Friends",

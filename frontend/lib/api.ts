@@ -129,6 +129,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify(name ? { name } : {}),
     }),
+  renameMember: (billId: string, userId: string, name: string) =>
+    request<{ member: import("@/lib/types").Member }>(`/bills/${billId}/members/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    }),
+  removeMember: (billId: string, userId: string) =>
+    request<{ removed: boolean; user_id: string }>(`/bills/${billId}/members/${userId}`, {
+      method: "DELETE",
+    }),
   updateBill: (
     id: string,
     data: Partial<{

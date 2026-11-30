@@ -10,6 +10,7 @@ export type BillCreateRequest = Static<typeof BillCreatePayload>;
 
 export const BillIdParams = t.Object({ id: t.String() });
 export const BillItemIdParams = t.Object({ id: t.String(), itemId: t.String() });
+export const BillMemberParams = t.Object({ id: t.String(), userId: t.String() });
 export const BillJoinParams = t.Object({ code: t.String() });
 
 export const BillPatchPayload = t.Object({
@@ -30,6 +31,11 @@ export const BillMemberCreatePayload = t.Object({
   name: t.Optional(t.String({ maxLength: 255 })),
 });
 export type BillMemberCreateRequest = Static<typeof BillMemberCreatePayload>;
+
+export const BillMemberRenamePayload = t.Object({
+  name: t.String({ minLength: 1, maxLength: 255 }),
+});
+export type BillMemberRenameRequest = Static<typeof BillMemberRenamePayload>;
 
 const ItemInput = t.Object({
   name: t.String(),

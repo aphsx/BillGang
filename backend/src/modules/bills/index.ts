@@ -9,6 +9,8 @@ import {
   BillItemsPayload,
   BillJoinParams,
   BillMemberCreatePayload,
+  BillMemberParams,
+  BillMemberRenamePayload,
   BillModel,
   BillOcrPayload,
   BillPatchPayload,
@@ -42,6 +44,14 @@ const handleError = (err: any, set: any) => {
   if (err?.message === "DUPLICATE_ASSIGNMENT") {
     set.status = 400;
     return { message: "Each person can only be assigned once per item." };
+  }
+  if (err?.message === "CANNOT_REMOVE_OWNER") {
+    set.status = 400;
+    return { message: "Cannot remove the bill owner." };
+  }
+  if (err?.message === "INVALID_NAME") {
+    set.status = 400;
+    return { message: "Name is required." };
   }
   set.status = 400;
   return { message: err?.message ?? "Bad request" };
@@ -93,6 +103,44 @@ export const BillModule = new Elysia({ prefix: "/bills" })
       }
     },
     { params: BillIdParams, body: BillMemberCreatePayload },
+  )
+
+  .patch(
+    "/:id/members/:userId",
+    async ({ params, body, userid, set }) => {
+      if (!userid) {
+        set.status = 401;
+        return { message: "Unauthorized" };
+      }
+      try {
+        const member = await BillService.renameMember(
+          userid,
+          params.id,
+          params.userId,
+          body,
+        );
+        return { member };
+      } catch (err: any) {
+        return handleError(err, set);
+      }
+    },
+    { params: BillMemberParams, body: BillMemberRenamePayload },
+  )
+
+  .delete(
+    "/:id/members/:userId",
+    async ({ params, userid, set }) => {
+      if (!userid) {
+        set.status = 401;
+        return { message: "Unauthorized" };
+      }
+      try {
+        return await BillService.removeMember(userid, params.id, params.userId);
+      } catch (err: any) {
+        return handleError(err, set);
+      }
+    },
+    { params: BillMemberParams },
   )
 
   .get(

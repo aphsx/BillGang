@@ -145,6 +145,9 @@ export const th: TranslationDictionary = {
     done: "เสร็จสิ้นการระบุคน",
     proceedToSummary: "ไปสรุปบิล",
     customQuantity: "ระบุจำนวนจาน/ชิ้น",
+    editName: "แก้ชื่อ",
+    removePerson: "ลบคนออก",
+    cannotRemoveOwner: "ลบเจ้าของบิลไม่ได้",
   },
   invite: {
     title: "เชิญเพื่อน",

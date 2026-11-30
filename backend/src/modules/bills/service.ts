@@ -18,8 +18,17 @@ import type {
   BillItemsRequest,
   BillItemUpdateRequest,
   BillMemberCreateRequest,
+  BillMemberRenameRequest,
   BillPatchRequest,
 } from "./model";
+
+const memberUserSelect = {
+  id: true,
+  email: true,
+  display_name: true,
+  avatar_url: true,
+  promptpay_number: true,
+} as const;
 
 const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const numbers = "0123456789";
@@ -226,20 +235,82 @@ export class BillService {
     });
     const member = await prisma.billMembers.create({
       data: { bill_id: billId, user_id: guest.id, role: "guest" },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            display_name: true,
-            avatar_url: true,
-            promptpay_number: true,
-          },
-        },
-      },
+      include: { user: { select: memberUserSelect } },
     });
     broadcast(billId, { type: "member_added", member });
     return member;
+  }
+
+  static async renameMember(
+    userid: string,
+    billId: string,
+    targetUserId: string,
+    data: BillMemberRenameRequest,
+  ) {
+    await this.assertMember(userid, billId);
+    await this.assertMember(targetUserId, billId);
+
+    const name = data.name.trim();
+    if (!name) throw new Error("INVALID_NAME");
+
+    await prisma.users.update({
+      where: { id: targetUserId },
+      data: { display_name: name },
+    });
+
+    const member = await prisma.billMembers.findUnique({
+      where: { bill_id_user_id: { bill_id: billId, user_id: targetUserId } },
+      include: { user: { select: memberUserSelect } },
+    });
+    if (!member) throw new Error("NOT_FOUND");
+
+    broadcast(billId, { type: "member_updated", member });
+    return member;
+  }
+
+  static async removeMember(userid: string, billId: string, targetUserId: string) {
+    await this.assertMember(userid, billId);
+
+    const bill = await prisma.bills.findUnique({ where: { id: billId } });
+    if (!bill) throw new Error("NOT_FOUND");
+    if (bill.created_by === targetUserId) throw new Error("CANNOT_REMOVE_OWNER");
+
+    await this.assertMember(targetUserId, billId);
+
+    const itemIds = (
+      await prisma.billItems.findMany({
+        where: { bill_id: billId },
+        select: { id: true },
+      })
+    ).map((item) => item.id);
+
+    if (itemIds.length > 0) {
+      await prisma.itemAssigns.deleteMany({
+        where: { user_id: targetUserId, bill_item_id: { in: itemIds } },
+      });
+    }
+
+    await prisma.payments.deleteMany({
+      where: {
+        bill_id: billId,
+        OR: [{ from_user_id: targetUserId }, { to_user_id: targetUserId }],
+      },
+    });
+
+    await prisma.billMembers.delete({
+      where: { bill_id_user_id: { bill_id: billId, user_id: targetUserId } },
+    });
+
+    if (bill.paid_by === targetUserId) {
+      await prisma.bills.update({
+        where: { id: billId },
+        data: { paid_by: bill.created_by },
+      });
+      broadcast(billId, { type: "payer_set", paid_by: bill.created_by });
+    }
+
+    broadcast(billId, { type: "member_removed", user_id: targetUserId });
+    return { removed: true, user_id: targetUserId };
   }
 
   static async patchBill(userid: string, billId: string, data: BillPatchRequest) {

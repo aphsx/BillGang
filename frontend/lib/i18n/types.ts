@@ -145,6 +145,9 @@ export interface TranslationDictionary {
     done: string;
     proceedToSummary: string;
     customQuantity: string;
+    editName: string;
+    removePerson: string;
+    cannotRemoveOwner: string;
   };
   invite: {
     title: string;
