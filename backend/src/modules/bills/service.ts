@@ -431,7 +431,8 @@ export class BillService {
     const assignments = data.assignments.filter((assignment) => assignment.quantity > 0);
     const userIds = assignments.map((assignment) => assignment.user_id);
     if (new Set(userIds).size !== userIds.length) throw new Error("DUPLICATE_ASSIGNMENT");
-    if (assignments.reduce((sum, assignment) => sum + assignment.quantity, 0) < item.quantity) {
+    // Allow partial live assigns; continue/summary still require full coverage.
+    if (assignments.reduce((sum, assignment) => sum + assignment.quantity, 0) > item.quantity) {
       throw new Error("ASSIGNMENT_QUANTITY_MISMATCH");
     }
 

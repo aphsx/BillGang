@@ -7,6 +7,7 @@ import { api, money } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { openBillAsMember } from "@/lib/bill-access";
 import { clearPersistJob, getPersistJob, persistAssignments } from "@/lib/bill-persist";
+import { subscribeBillRealtime } from "@/lib/bill-realtime";
 import { itemAllocation } from "@/lib/billmath";
 import type { BillDetails, BillItem, Member } from "@/lib/types";
 import { Avatar, AvatarStack, fullName, shortName } from "@/components/ui";
@@ -57,21 +58,42 @@ function AssignContent() {
   const [savingBill, setSavingBill] = useState(false);
   const pendingCreatesRef = useRef<Map<string, PendingCreate>>(new Map());
   const detailsRef = useRef<BillDetails | null>(null);
+  const draftAllocationsRef = useRef<Record<string, Record<string, number>>>({});
   detailsRef.current = details;
+  draftAllocationsRef.current = draftAllocations;
 
   const applyDetails = useCallback((nextDetails: BillDetails) => {
-    setDetails(nextDetails);
-    setDraftAllocations(
-      Object.fromEntries(
-        nextDetails.items.map((item) => [
-          item.id,
-          itemAllocation(
-            item,
-            nextDetails.members.map((member) => member.user_id),
-          ),
-        ]),
-      ),
+    const pendingMembers =
+      detailsRef.current?.members.filter(
+        (member) =>
+          isPendingMember(member.user_id) && pendingCreatesRef.current.has(member.user_id),
+      ) || [];
+    const mergedMembers = [...nextDetails.members, ...pendingMembers];
+    const merged = { ...nextDetails, members: mergedMembers };
+    setDetails(merged);
+    const serverDrafts = Object.fromEntries(
+      merged.items.map((item) => [
+        item.id,
+        itemAllocation(
+          item,
+          merged.members.map((member) => member.user_id),
+        ),
+      ]),
     );
+    // Keep in-progress claims for pending people that are not on the server yet.
+    const previous = draftAllocationsRef.current;
+    const nextDrafts: Record<string, Record<string, number>> = {};
+    for (const [itemId, serverAlloc] of Object.entries(serverDrafts)) {
+      const local = previous[itemId] || {};
+      const pendingOnly = Object.fromEntries(
+        Object.entries(local).filter(
+          ([userId, qty]) =>
+            isPendingMember(userId) && pendingCreatesRef.current.has(userId) && qty > 0,
+        ),
+      );
+      nextDrafts[itemId] = { ...serverAlloc, ...pendingOnly };
+    }
+    setDraftAllocations(nextDrafts);
   }, []);
 
   const load = useCallback(async () => {
@@ -84,9 +106,40 @@ function AssignContent() {
     }
   }, [applyDetails, billId]);
 
+  const persistItemAssignments = useCallback(
+    (itemId: string, allocationMap: Record<string, number>) => {
+      const assignments = Object.entries(allocationMap)
+        .filter(([userId, quantity]) => quantity > 0 && !isPendingMember(userId))
+        .map(([user_id, quantity]) => ({ user_id, quantity }));
+      void api.setItemAssignments(billId, itemId, assignments).catch((err) => {
+        setError(err instanceof Error ? err.message : "Could not save assignment");
+      });
+    },
+    [billId],
+  );
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Live sync: other devices' member/assign changes should appear here.
+  useEffect(() => {
+    let debounce = 0;
+    const unsubscribe = subscribeBillRealtime(billId, (message) => {
+      if (message.type === "sync") {
+        void load();
+        return;
+      }
+      window.clearTimeout(debounce);
+      debounce = window.setTimeout(() => {
+        void load();
+      }, 180);
+    });
+    return () => {
+      window.clearTimeout(debounce);
+      unsubscribe();
+    };
+  }, [billId, load]);
 
   // Items page may still be saving drafts in the background — poll until ready.
   useEffect(() => {
@@ -146,29 +199,34 @@ function AssignContent() {
   function replaceMemberId(tempId: string, member: Member) {
     const realId = member.user_id;
     const wasPayer = detailsRef.current?.bill.paid_by === tempId;
+    const preservedName =
+      detailsRef.current?.members.find((entry) => entry.user_id === tempId)?.user.display_name ||
+      member.user.display_name;
     setDetails((current) => {
       if (!current) return current;
+      const nextMember: Member = {
+        ...member,
+        user: {
+          ...member.user,
+          display_name: preservedName || member.user.display_name,
+        },
+      };
+      const withoutTemp = current.members.filter((entry) => entry.user_id !== tempId);
+      const exists = withoutTemp.some((entry) => entry.user_id === realId);
       return {
         ...current,
         bill: {
           ...current.bill,
           paid_by: current.bill.paid_by === tempId ? realId : current.bill.paid_by,
         },
-        members: current.members.map((entry) =>
-          entry.user_id === tempId
-            ? {
-                ...member,
-                user: {
-                  ...member.user,
-                  // Keep any rename typed while create was in flight.
-                  display_name: entry.user.display_name || member.user.display_name,
-                },
-              }
-            : entry,
-        ),
+        members: exists
+          ? withoutTemp.map((entry) => (entry.user_id === realId ? nextMember : entry))
+          : [...withoutTemp, nextMember],
       };
     });
-    setDraftAllocations((current) => remapAllocationKeys(current, tempId, realId));
+    const remapped = remapAllocationKeys(draftAllocationsRef.current, tempId, realId);
+    draftAllocationsRef.current = remapped;
+    setDraftAllocations(remapped);
     setAllocation((current) => {
       if (!(tempId in current)) return current;
       const { [tempId]: qty, ...rest } = current;
@@ -180,6 +238,11 @@ function AssignContent() {
       void api.payer(billId, realId).catch((err) => {
         setError(err instanceof Error ? err.message : "Could not update payer");
       });
+    }
+    for (const [itemId, allocationMap] of Object.entries(remapped)) {
+      if (Object.values(allocationMap).some((quantity) => quantity > 0)) {
+        persistItemAssignments(itemId, allocationMap);
+      }
     }
   }
 
@@ -215,8 +278,8 @@ function AssignContent() {
       try {
         const result = await api.addMember(billId, name);
         const pending = pendingCreatesRef.current.get(tempId);
-        pendingCreatesRef.current.delete(tempId);
         if (!pending || pending.cancelled) {
+          pendingCreatesRef.current.delete(tempId);
           void api.removeMember(billId, result.member.user_id).catch(() => undefined);
           return;
         }
@@ -225,6 +288,7 @@ function AssignContent() {
             .find((entry) => entry.user_id === tempId)
             ?.user.display_name?.trim() || pending.name;
         replaceMemberId(tempId, result.member);
+        pendingCreatesRef.current.delete(tempId);
         if (liveName && liveName !== (result.member.user.display_name || "").trim()) {
           void api.renameMember(billId, result.member.user_id, liveName).catch((err) => {
             setError(err instanceof Error ? err.message : "Could not rename");
@@ -346,7 +410,9 @@ function AssignContent() {
 
   function closeSplit() {
     if (splitItem) {
-      setDraftAllocations((current) => ({ ...current, [splitItem.id]: allocation }));
+      const itemId = splitItem.id;
+      setDraftAllocations((current) => ({ ...current, [itemId]: allocation }));
+      persistItemAssignments(itemId, allocation);
     }
     setSplitItem(null);
   }
@@ -362,20 +428,28 @@ function AssignContent() {
 
   function saveAllocation() {
     if (!splitItem) return;
-    setDraftAllocations((current) => ({ ...current, [splitItem.id]: allocation }));
+    const itemId = splitItem.id;
+    setDraftAllocations((current) => ({ ...current, [itemId]: allocation }));
+    persistItemAssignments(itemId, allocation);
     setError("");
     setSplitItem(null);
   }
 
   function toggleItem(item: BillItem) {
     if (!details || !selectedUserId || item.quantity !== 1) return;
-    const current = draftAllocations[item.id] || itemAllocation(item, orderedMembers.map((member) => member.user_id));
+    const current =
+      draftAllocations[item.id] ||
+      itemAllocation(
+        item,
+        orderedMembers.map((member) => member.user_id),
+      );
     const removing = (current[selectedUserId] || 0) > 0;
     const next = removing
       ? { ...current, [selectedUserId]: 0 }
       : { ...current, [selectedUserId]: 1 };
     setError("");
     setDraftAllocations((currentAllocations) => ({ ...currentAllocations, [item.id]: next }));
+    persistItemAssignments(item.id, next);
   }
 
   function continueToSummary() {

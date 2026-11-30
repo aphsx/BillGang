@@ -39,7 +39,7 @@ const handleError = (err: any, set: any) => {
   }
   if (err?.message === "ASSIGNMENT_QUANTITY_MISMATCH") {
     set.status = 400;
-    return { message: "Assigned quantities must cover at least the item quantity." };
+    return { message: "Assigned quantities cannot exceed the item quantity." };
   }
   if (err?.message === "DUPLICATE_ASSIGNMENT") {
     set.status = 400;
