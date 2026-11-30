@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { api, money } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { openBillAsMember } from "@/lib/bill-access";
 import { clearPersistJob, getPersistJob, persistAssignments } from "@/lib/bill-persist";
 import { itemAllocation } from "@/lib/billmath";
@@ -42,6 +43,7 @@ function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
   const { t } = useI18n();
+  const { user, patchUser } = useAuth();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [error, setError] = useState("");
@@ -131,24 +133,19 @@ function AssignContent() {
     }
   }, [details, selectedUserId]);
 
-  async function setPayer(userId: string) {
-    if (isPendingMember(userId)) {
-      // Not in the DB yet: remember the choice locally, it is saved on continue.
-      setDetails((current) => current && { ...current, bill: { ...current.bill, paid_by: userId } });
-      setPayerOpen(false);
-      return;
-    }
-    try {
-      const result = await api.payer(billId, userId);
-      setDetails((current) => current && { ...current, bill: result.bill });
-      setPayerOpen(false);
-    } catch (err) {
+  function setPayer(userId: string) {
+    setDetails((current) => current && { ...current, bill: { ...current.bill, paid_by: userId } });
+    setPayerOpen(false);
+    setError("");
+    if (isPendingMember(userId)) return;
+    void api.payer(billId, userId).catch((err) => {
       setError(err instanceof Error ? err.message : "Could not update payer");
-    }
+    });
   }
 
   function replaceMemberId(tempId: string, member: Member) {
     const realId = member.user_id;
+    const wasPayer = detailsRef.current?.bill.paid_by === tempId;
     setDetails((current) => {
       if (!current) return current;
       return {
@@ -164,7 +161,7 @@ function AssignContent() {
                 user: {
                   ...member.user,
                   // Keep any rename typed while create was in flight.
-                  display_name: entry.user.display_name ?? member.user.display_name,
+                  display_name: entry.user.display_name || member.user.display_name,
                 },
               }
             : entry,
@@ -179,6 +176,11 @@ function AssignContent() {
     });
     setSelectedUserId((current) => (current === tempId ? realId : current));
     setEditingUserId((current) => (current === tempId ? realId : current));
+    if (wasPayer) {
+      void api.payer(billId, realId).catch((err) => {
+        setError(err instanceof Error ? err.message : "Could not update payer");
+      });
+    }
   }
 
   function addPerson(event: React.FormEvent) {
@@ -272,6 +274,7 @@ function AssignContent() {
           ),
         },
     );
+    if (user?.id === targetId) patchUser({ display_name: name });
     setEditingUserId(null);
     setPersonName("");
     setError("");

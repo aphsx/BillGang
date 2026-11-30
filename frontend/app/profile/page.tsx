@@ -7,7 +7,7 @@ import { Avatar } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function ProfileContent() {
-  const { user, refresh } = useAuth();
+  const { user, patchUser, refresh } = useAuth();
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
@@ -40,26 +40,33 @@ function ProfileContent() {
     setEditing(false);
   }
 
-  async function submit(event: React.FormEvent) {
+  function submit(event: React.FormEvent) {
     event.preventDefault();
-    setSaving(true);
+    const nextName = name.trim();
+    const nextPromptpay = promptpay.trim();
+    const avatarFile = avatar;
     setError("");
-    setMessage("");
-    try {
-      const form = new FormData();
-      form.append("display_name", name);
-      form.append("promptpay_number", promptpay);
-      if (avatar) form.append("avatar_file", avatar);
-      await api.updateProfile(form);
-      await refresh();
-      setMessage(t("profile.profileUpdated"));
-      setAvatar(null);
-      setEditing(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.error"));
-    } finally {
-      setSaving(false);
-    }
+    patchUser({
+      display_name: nextName || null,
+      promptpay_number: nextPromptpay || null,
+    });
+    setAvatar(null);
+    setEditing(false);
+    setMessage(t("profile.profileUpdated"));
+
+    const form = new FormData();
+    form.append("display_name", nextName);
+    form.append("promptpay_number", nextPromptpay);
+    if (avatarFile) form.append("avatar_file", avatarFile);
+    setSaving(true);
+    void api
+      .updateProfile(form)
+      .then(() => refresh())
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : t("common.error"));
+        setMessage("");
+      })
+      .finally(() => setSaving(false));
   }
 
   return (

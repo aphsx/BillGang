@@ -18,6 +18,8 @@ type AuthContextValue = {
   loading: boolean;
   sessionError: string | null;
   refresh: () => Promise<void>;
+  /** Optimistic local user patch; does not hit the network. */
+  patchUser: (patch: Partial<User>) => void;
   /** Claim a local guest session when a protected action needs one. */
   ensureSession: () => Promise<User>;
 };
@@ -116,12 +118,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return result.user;
   }, [user]);
 
+  const patchUser = useCallback((patch: Partial<User>) => {
+    setUser((current) => (current ? { ...current, ...patch } : current));
+  }, []);
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, sessionError, refresh, ensureSession }}>
+    <AuthContext.Provider
+      value={{ user, loading, sessionError, refresh, patchUser, ensureSession }}
+    >
       {children}
     </AuthContext.Provider>
   );
