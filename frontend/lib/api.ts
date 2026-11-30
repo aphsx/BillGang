@@ -34,10 +34,10 @@ export function clearToken() {
 async function request<T>(
   path: string,
   init: RequestInit = {},
-  options: { timeoutMs?: number; maxAttempts?: number } = {},
+  options: { timeoutMs?: number; maxAttempts?: number; skipAuth?: boolean } = {},
 ) {
   const headers = new Headers(init.headers);
-  const token = getToken();
+  const token = options.skipAuth ? null : getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
@@ -111,6 +111,8 @@ export const api = {
   publicBill: (id: string) =>
     request<{ details: BillDetails; debts: DebtSummary; payments: Payment[] }>(
       `/bills/${id}/public`,
+      {},
+      { skipAuth: true },
     ),
   createBill: (data: {
     name: string;

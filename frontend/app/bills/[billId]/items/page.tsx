@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Minus, Plus, ScanLine, Trash2 } from "lucide-react";
 import { api, money } from "@/lib/api";
+import { persistDraftItems } from "@/lib/bill-persist";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
@@ -49,10 +50,14 @@ function ItemsPageContent() {
       if (hasItems) setOcrLoading(false);
       return hasItems;
     } catch (err) {
+      if (err instanceof Error && err.message === "Forbidden") {
+        router.replace(`/bills/${billId}/summary`);
+        return false;
+      }
       setError(err instanceof Error ? err.message : "Could not load this bill");
       return false;
     }
-  }, [billId]);
+  }, [billId, router]);
 
   useEffect(() => {
     setOcrLoading(ocrState === "processing");
@@ -135,10 +140,13 @@ function ItemsPageContent() {
       router.push(`/bills/${billId}/assign`);
       return;
     }
-    setSaving(true);
+
     setError("");
-    try {
-      if (ocrState === "review") {
+
+    // OCR finalize must finish before assign (needs server item ids).
+    if (ocrState === "review") {
+      setSaving(true);
+      try {
         if (!draftBill) throw new Error("OCR draft is still loading. Please try again.");
         await api.finalizeBill(billId, {
           ...draftBill,
@@ -149,20 +157,23 @@ function ItemsPageContent() {
           })),
         });
         window.sessionStorage.removeItem(OCR_DRAFT_KEY(billId));
-      } else {
-        await api.addItem(billId, {
-          items: draftItems.map(({ name, quantity, unit_price }) => ({
-            name,
-            quantity,
-            unit_price,
-          })),
-        });
+        router.push(`/bills/${billId}/assign`);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not save items");
+        setSaving(false);
       }
-      router.push(`/bills/${billId}/assign`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save items");
-      setSaving(false);
+      return;
     }
+
+    // Manual draft items: navigate now, save in the background.
+    const itemsToSave = draftItems.map(({ name, quantity, unit_price }) => ({
+      name,
+      quantity,
+      unit_price,
+    }));
+    setSaving(true);
+    void persistDraftItems(billId, itemsToSave);
+    router.push(`/bills/${billId}/assign`);
   }
 
   async function remove(item: BillItem) {

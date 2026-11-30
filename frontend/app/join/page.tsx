@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import { QrCode, ScanLine, UsersRound } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { Button, ErrorMessage, Input } from "@/components/ui";
+import { MascotLoading } from "@/components/mascot-loading";
 
 function extractCode(value: string) {
   const match = value.trim().match(/[A-Z]{3}\d{5}/i);
@@ -15,12 +16,14 @@ function extractCode(value: string) {
 
 function JoinContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { t } = useI18n();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [joining, setJoining] = useState(false);
   const [scanning, setScanning] = useState(false);
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const autoJoined = useRef(false);
 
   const joinByCode = useCallback(async (inviteCode: string) => {
     setError("");
@@ -33,6 +36,15 @@ function JoinContent() {
       setJoining(false);
     }
   }, [router, t]);
+
+  // Opened from shared invite link: /join?code=ABC12345
+  useEffect(() => {
+    const fromQuery = extractCode(searchParams.get("code") || "");
+    if (!fromQuery || autoJoined.current) return;
+    autoJoined.current = true;
+    setCode(fromQuery);
+    void joinByCode(fromQuery);
+  }, [joinByCode, searchParams]);
 
   useEffect(() => {
     if (!scanning) return;
@@ -136,5 +148,9 @@ function JoinContent() {
 }
 
 export default function JoinPage() {
-  return <JoinContent />;
+  return (
+    <Suspense fallback={<MascotLoading fullScreen={false} />}>
+      <JoinContent />
+    </Suspense>
+  );
 }

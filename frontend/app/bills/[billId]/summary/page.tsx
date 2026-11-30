@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useAuth } from "@/lib/auth";
+import { isLocalGuest, useAuth } from "@/lib/auth";
 import { allItemsAssigned, assignedQuantity, billLineTotals } from "@/lib/billmath";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
@@ -17,6 +17,7 @@ import { BillPendingTransfers } from "@/components/summary/bill-pending-transfer
 import { personName as labelFor } from "@/components/ui";
 import { ReceiptLightbox } from "@/components/summary/receipt-lightbox";
 import { TransferConfirmModal } from "@/components/summary/transfer-confirm-modal";
+import { SummaryViewOnly } from "@/components/app-frame";
 
 function SummaryContent({ publicView }: { publicView: boolean }) {
   const { billId } = useParams<{ billId: string }>();
@@ -40,6 +41,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
     togglePerson,
     receiptLightbox,
     setReceiptLightbox,
+    persistSaving,
     load,
     markBillPaid,
     confirmLocalTransfer,
@@ -60,6 +62,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
   if (!details || !debts) {
     return (
       <>
+        <SummaryViewOnly active={viewOnly} />
         <div className="mx-auto w-full max-w-md px-4 py-8 pb-28">
           {error ? (
             <div className="w-full text-center" style={panelStyle}>
@@ -99,6 +102,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
 
   return (
     <>
+      <SummaryViewOnly active={viewOnly} />
       <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
         <div
           className="receipt-title mb-4 truncate"
@@ -106,6 +110,12 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
         >
           {details.bill.name || t("summary.title")}
         </div>
+
+        {persistSaving && (
+          <div className="tp-alert mb-3" role="status">
+            {locale === "th" ? "กำลังบันทึกเบื้องหลัง…" : "Saving in the background…"}
+          </div>
+        )}
 
         {error && (
           <div className="tp-alert tp-alert-error mb-3" role="alert">
@@ -208,8 +218,8 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
 
 export default function SummaryPage() {
   const { user, loading } = useAuth();
-  if (loading) {
-    return <MascotLoading fullScreen={false} />;
-  }
-  return <SummaryContent publicView={!user} />;
+  // No auth spinner: strangers and still-booting sessions read via public API.
+  // Confirmed non-guest members get the interactive member view.
+  const publicView = loading || !user || isLocalGuest(user);
+  return <SummaryContent publicView={publicView} />;
 }

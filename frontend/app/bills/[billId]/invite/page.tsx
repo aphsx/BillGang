@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, Copy, Download, Link2, RefreshCw, Share2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useParams } from "next/navigation";
@@ -11,20 +11,25 @@ import { MascotLoading } from "@/components/mascot-loading";
 import type { BillDetails } from "@/lib/types";
 import { Button, ErrorMessage, downloadSvg } from "@/components/ui";
 
+function inviteWebLink(code: string) {
+  if (typeof window === "undefined" || !code) return "";
+  return `${window.location.origin}/join?code=${encodeURIComponent(code)}`;
+}
+
 function InviteContent() {
   const { billId } = useParams<{ billId: string }>();
   const { t } = useI18n();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [code, setCode] = useState("");
-  const [deepLink, setDeepLink] = useState("");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
+
+  const webLink = useMemo(() => inviteWebLink(code), [code]);
 
   const generate = useCallback(async () => {
     try {
       const result = await api.invite(billId);
       setCode(result.invite_code);
-      setDeepLink(result.deep_link);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
     }
@@ -46,7 +51,7 @@ function InviteContent() {
   }
 
   async function shareInvite() {
-    if (!deepLink) return;
+    if (!webLink) return;
     const share = (navigator as Navigator & {
       share?: (data: ShareData) => Promise<void>;
     }).share;
@@ -55,14 +60,14 @@ function InviteContent() {
         await share.call(navigator, {
           title: "Join my BillGang bill",
           text: `Join my bill with code ${code}`,
-          url: deepLink,
+          url: webLink,
         });
       } catch (err) {
         if (err instanceof Error && err.name !== "AbortError") setError(t("common.error"));
       }
       return;
     }
-    await copy(deepLink);
+    await copy(webLink);
   }
 
   return (
@@ -85,10 +90,10 @@ function InviteContent() {
         {code ? (
           <div className="grid gap-4">
             <div className="grid place-items-center rounded-xl border border-line bg-white p-4">
-              {deepLink && (
+              {webLink && (
                 <QRCodeSVG
                   id="invite-qr"
-                  value={deepLink}
+                  value={webLink}
                   size={240}
                   includeMargin
                   aria-label="Invite QR code"
@@ -107,15 +112,15 @@ function InviteContent() {
                 <Download size={17} /> {t("paid.saveQr")}
               </Button>
             </div>
-            {deepLink && (
+            {webLink && (
               <>
                 <div className="rounded-xl bg-soft px-4 py-3 text-sm text-slate-500">
                   <strong>Link</strong>
                   <br />
-                  <span className="break-all">{deepLink}</span>
+                  <span className="break-all">{webLink}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <Button variant="ghost" onClick={() => void copy(deepLink)}>
+                  <Button variant="ghost" onClick={() => void copy(webLink)}>
                     <Copy size={17} /> {t("invite.copyLink")}
                   </Button>
                   <Button variant="ghost" onClick={() => void shareInvite()}>

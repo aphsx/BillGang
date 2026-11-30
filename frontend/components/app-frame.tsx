@@ -29,6 +29,19 @@ export function useHomeTab() {
   return useContext(HomeTabContext);
 }
 
+const SummaryViewOnlyContext = createContext<Dispatch<SetStateAction<boolean>> | null>(null);
+
+/** Summary page marks shared / non-member viewers so the shell skips assign back-nav. */
+export function SummaryViewOnly({ active }: { active: boolean }) {
+  const setViewOnly = useContext(SummaryViewOnlyContext);
+  useLayoutEffect(() => {
+    if (!setViewOnly) return;
+    setViewOnly(active);
+    return () => setViewOnly(false);
+  }, [active, setViewOnly]);
+  return null;
+}
+
 /** Mount page-specific printer-bar actions (e.g. Items "Done") without replacing the bar. */
 export function HeaderActions({ children }: { children: ReactNode }) {
   const setActions = useContext(HeaderActionsContext);
@@ -157,8 +170,13 @@ function PrinterBar({
   );
 }
 
-function ShellLeft({ shell }: { shell: Shell }) {
-  const { user, loading } = useAuth();
+function ShellLeft({
+  shell,
+  summaryViewOnly,
+}: {
+  shell: Shell;
+  summaryViewOnly: boolean;
+}) {
   const { t, locale } = useI18n();
 
   if (shell.kind === "home") {
@@ -179,11 +197,13 @@ function ShellLeft({ shell }: { shell: Shell }) {
     );
   }
 
-  if (shell.summary && !loading && !user) {
+  // Shared summary viewers are auto-logged-in as a local guest, so !user never fires.
+  // Use viewOnly from the summary page instead of sending them back to /assign (Forbidden).
+  if (shell.summary && summaryViewOnly) {
     return (
-      <span className="tp-brand" style={{ color: "var(--on-slot)", fontFamily: "var(--font-mono)", fontSize: "14px" }}>
+      <Link href="/" className="tp-brand" style={backLinkStyle}>
         BILLGANG · {locale === "th" ? "ดูอย่างเดียว" : "View only"}
-      </span>
+      </Link>
     );
   }
 
@@ -263,11 +283,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const shell = resolveShell(pathname);
   const [actions, setActions] = useState<ReactNode>(null);
   const [homeTab, setHomeTab] = useState<HomeTab>("active");
+  const [summaryViewOnly, setSummaryViewOnly] = useState(false);
 
   const framed = shell ? (
     <div className="tp-desk min-h-screen">
       <PrinterBar
-        left={<ShellLeft shell={shell} />}
+        left={<ShellLeft shell={shell} summaryViewOnly={summaryViewOnly} />}
         actions={
           <>
             {shell.kind === "home" ? <HomeProfileLink /> : null}
@@ -289,9 +310,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   return (
     <HeaderActionsContext.Provider value={setActions}>
-      <HomeTabContext.Provider value={{ tab: homeTab, setTab: setHomeTab }}>
-        {framed}
-      </HomeTabContext.Provider>
+      <SummaryViewOnlyContext.Provider value={setSummaryViewOnly}>
+        <HomeTabContext.Provider value={{ tab: homeTab, setTab: setHomeTab }}>
+          {framed}
+        </HomeTabContext.Provider>
+      </SummaryViewOnlyContext.Provider>
     </HeaderActionsContext.Provider>
   );
 }

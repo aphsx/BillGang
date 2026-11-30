@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { api, money } from "@/lib/api";
+import { clearPersistJob, getPersistJob, persistAssignments } from "@/lib/bill-persist";
 import { itemAllocation } from "@/lib/billmath";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { Avatar, AvatarStack, fullName, shortName } from "@/components/ui";
@@ -29,26 +30,74 @@ function AssignContent() {
   const [draftAllocations, setDraftAllocations] = useState<Record<string, Record<string, number>>>({});
   const [savingBill, setSavingBill] = useState(false);
 
+  const applyDetails = useCallback((nextDetails: BillDetails) => {
+    setDetails(nextDetails);
+    setDraftAllocations(
+      Object.fromEntries(
+        nextDetails.items.map((item) => [
+          item.id,
+          itemAllocation(
+            item,
+            nextDetails.members.map((member) => member.user_id),
+          ),
+        ]),
+      ),
+    );
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const nextDetails = await api.bill(billId);
-      setDetails(nextDetails);
-      setDraftAllocations(
-        Object.fromEntries(
-          nextDetails.items.map((item) => [
-            item.id,
-            itemAllocation(item, nextDetails.members.map((member) => member.user_id)),
-          ]),
-        ),
-      );
+      applyDetails(nextDetails);
     } catch (err) {
+      // Shared link / non-member: assign requires membership; send them to public summary.
+      if (err instanceof Error && err.message === "Forbidden") {
+        router.replace(`/bills/${billId}/summary`);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Could not load assignment");
     }
-  }, [billId]);
+  }, [applyDetails, billId, router]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Items page may still be saving drafts in the background — poll until ready.
+  useEffect(() => {
+    let cancelled = false;
+    const tick = async () => {
+      const job = getPersistJob(billId);
+      if (!job || job.kind !== "items") return false;
+      if (job.status === "error") {
+        setError(job.error || "Could not save items");
+        return true;
+      }
+      if (job.status === "done") {
+        clearPersistJob(billId);
+        if (!cancelled) await load();
+        return true;
+      }
+      // still saving — refresh bill in case items already landed
+      if (!cancelled) await load();
+      return false;
+    };
+
+    let interval = 0;
+    void tick().then((done) => {
+      if (done || cancelled) return;
+      interval = window.setInterval(() => {
+        void tick().then((finished) => {
+          if (finished) window.clearInterval(interval);
+        });
+      }, 600);
+    });
+
+    return () => {
+      cancelled = true;
+      if (interval) window.clearInterval(interval);
+    };
+  }, [billId, load]);
 
   useEffect(() => {
     if (!selectedUserId && details?.members.length) {
@@ -143,7 +192,7 @@ function AssignContent() {
     setDraftAllocations((currentAllocations) => ({ ...currentAllocations, [item.id]: next }));
   }
 
-  async function continueToSummary() {
+  function continueToSummary() {
     if (!details || savingBill) return;
     const currentDrafts = splitItem
       ? { ...draftAllocations, [splitItem.id]: allocation }
@@ -157,59 +206,25 @@ function AssignContent() {
       return;
     }
 
-    setSavingBill(true);
     setError("");
-    try {
-      // 1) Persist locally-added people (one by one so a retry never duplicates them).
-      const idMap: Record<string, string> = {};
-      for (const member of details.members.filter((m) => isPendingMember(m.user_id))) {
-        const result = await api.addMember(billId, member.user.display_name || undefined);
-        const realId = result.member.user_id;
-        idMap[member.user_id] = realId;
-        setDetails((current) =>
-          current && {
-            ...current,
-            bill: current.bill.paid_by === member.user_id ? { ...current.bill, paid_by: realId } : current.bill,
-            members: current.members.map((m) => (m.user_id === member.user_id ? result.member : m)),
-          },
-        );
-        setDraftAllocations((current) =>
-          Object.fromEntries(
-            Object.entries(current).map(([itemId, alloc]) => [
-              itemId,
-              Object.fromEntries(
-                Object.entries(alloc).map(([uid, qty]) => [uid === member.user_id ? realId : uid, qty]),
-              ),
-            ]),
-          ),
-        );
-        setSelectedUserId((current) => (current === member.user_id ? realId : current));
-      }
+    setSavingBill(true);
 
-      // 2) Payer chosen while still a local person.
-      const pendingPayer = details.bill.paid_by;
-      if (isPendingMember(pendingPayer) && pendingPayer && idMap[pendingPayer]) {
-        await api.payer(billId, idMap[pendingPayer]);
-      }
+    // Navigate immediately; persist members + assignments in the background.
+    void persistAssignments({
+      billId,
+      pendingMembers: details.members
+        .filter((m) => isPendingMember(m.user_id))
+        .map((m) => ({ tempId: m.user_id, name: m.user.display_name || undefined })),
+      paidBy: details.bill.paid_by,
+      items: details.items.map((item) => ({
+        id: item.id,
+        assignments: Object.entries(currentDrafts[item.id] || {})
+          .filter(([, quantity]) => quantity > 0)
+          .map(([user_id, quantity]) => ({ user_id, quantity })),
+      })),
+    });
 
-      // 3) Assignments, using real ids.
-      await Promise.all(
-        details.items.map((item) =>
-          api.setItemAssignments(
-            billId,
-            item.id,
-            Object.entries(currentDrafts[item.id] || {})
-              .filter(([, quantity]) => quantity > 0)
-              .map(([user_id, quantity]) => ({ user_id: idMap[user_id] ?? user_id, quantity })),
-          ),
-        ),
-      );
-      router.push(`/bills/${billId}/summary`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save assignments");
-    } finally {
-      setSavingBill(false);
-    }
+    router.push(`/bills/${billId}/summary`);
   }
 
   const total = useMemo(
@@ -482,7 +497,7 @@ function AssignContent() {
         <button
           type="button"
           className="tp-btn"
-          onClick={() => void continueToSummary()}
+          onClick={() => continueToSummary()}
           disabled={savingBill}
           style={{
             width: "100%",

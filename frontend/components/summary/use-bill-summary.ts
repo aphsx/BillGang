@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { clearPersistJob, getPersistJob, type PersistJob } from "@/lib/bill-persist";
 import { allItemsAssigned } from "@/lib/billmath";
 import type { BillDetails, DebtSummary, Payment, Transfer, User } from "@/lib/types";
 
@@ -27,6 +28,9 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
   const [shareOpen, setShareOpen] = useState(false);
   const [expandedPersons, setExpandedPersons] = useState<Record<string, boolean>>({});
   const [receiptLightbox, setReceiptLightbox] = useState(false);
+  const [persistJob, setPersistJobState] = useState<PersistJob | null>(() =>
+    getPersistJob(billId),
+  );
 
   const togglePerson = useCallback((id: string) => {
     setExpandedPersons((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -56,10 +60,9 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
         setDebts(debt);
         setPayments(paymentResult.payments);
       } catch (err) {
-        // Logged in but not a member of this bill: fall back to read-only view.
+        // Guest / non-member: fall back to public snapshot.
         if (err instanceof Error && err.message === "Forbidden") {
           setForcedViewOnly(true);
-          await loadPublic();
           return;
         }
         throw err;
@@ -72,6 +75,37 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Background assign/items save: refresh when the job finishes.
+  useEffect(() => {
+    const sync = () => setPersistJobState(getPersistJob(billId));
+    sync();
+
+    const onPersist = (event: Event) => {
+      const detail = (event as CustomEvent<{ billId: string }>).detail;
+      if (detail?.billId === billId) sync();
+    };
+    window.addEventListener("billgang:persist", onPersist);
+
+    const interval = window.setInterval(sync, 500);
+    return () => {
+      window.removeEventListener("billgang:persist", onPersist);
+      window.clearInterval(interval);
+    };
+  }, [billId]);
+
+  useEffect(() => {
+    if (!persistJob) return;
+    if (persistJob.status === "done") {
+      clearPersistJob(billId);
+      setPersistJobState(null);
+      void load();
+      return;
+    }
+    if (persistJob.status === "error") {
+      setError(persistJob.error || "Could not save changes");
+    }
+  }, [billId, load, persistJob]);
 
   const markBillPaid = useCallback(async () => {
     setMarkingPaid(true);
@@ -90,6 +124,7 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
   useEffect(() => {
     if (
       viewOnly ||
+      persistJob?.status === "saving" ||
       !details ||
       !debts ||
       details.bill.status === "settled" ||
@@ -102,7 +137,7 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
     }
     setAutoSettleAttempted(true);
     void markBillPaid();
-  }, [autoSettleAttempted, debts, details, markBillPaid, viewOnly]);
+  }, [autoSettleAttempted, debts, details, markBillPaid, persistJob, viewOnly]);
 
   const confirmLocalTransfer = useCallback(
     async (transfer: Transfer) => {
@@ -143,6 +178,7 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
     togglePerson,
     receiptLightbox,
     setReceiptLightbox,
+    persistSaving: persistJob?.status === "saving",
     load,
     markBillPaid,
     confirmLocalTransfer,

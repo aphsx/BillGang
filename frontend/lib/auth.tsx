@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { api, clearToken, getToken, saveToken } from "@/lib/api";
 import type { ApiUserResponse, User } from "@/lib/types";
 import { MascotLoading } from "@/components/mascot-loading";
@@ -11,6 +18,8 @@ type AuthContextValue = {
   loading: boolean;
   sessionError: string | null;
   refresh: () => Promise<void>;
+  /** Claim a local guest session when a protected action needs one. */
+  ensureSession: () => Promise<User>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -19,15 +28,28 @@ let localSession: Promise<ApiUserResponse> | null = null;
 
 function claimLocalSession() {
   if (!localSession) {
-    localSession = api.startLocalSession().then((result) => {
-      saveToken(result.token);
-      return result;
-    }).catch((error) => {
-      localSession = null;
-      throw error;
-    });
+    localSession = api
+      .startLocalSession()
+      .then((result) => {
+        saveToken(result.token);
+        return result;
+      })
+      .catch((error) => {
+        localSession = null;
+        throw error;
+      });
   }
   return localSession;
+}
+
+/** Auto guest accounts created by POST /auth/local. */
+export function isLocalGuest(user: User | null | undefined) {
+  return Boolean(user?.email?.endsWith("@billgang.local"));
+}
+
+function isPublicSummaryPath() {
+  if (typeof window === "undefined") return false;
+  return /^\/bills\/[^/]+\/summary\/?$/.test(window.location.pathname);
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -35,7 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     setLoading(true);
     try {
       if (getToken()) {
@@ -47,11 +69,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         } catch (error) {
           const message = error instanceof Error ? error.message : "";
-          const rejected = message === "go login bro" || message === "User not found" || /\(401\)|\(404\)/.test(message);
+          const rejected =
+            message === "go login bro" ||
+            message === "User not found" ||
+            /\(401\)|\(404\)/.test(message);
           if (!rejected) throw error;
           clearToken();
         }
       }
+
+      // Shared summary links: open without creating a guest account.
+      if (isPublicSummaryPath()) {
+        setUser(null);
+        setSessionError(null);
+        return;
+      }
+
       const result = await claimLocalSession();
       setUser(result.user);
       setSessionError(null);
@@ -61,14 +94,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  const ensureSession = useCallback(async () => {
+    if (user) return user;
+    if (getToken()) {
+      try {
+        const result = await api.me();
+        saveToken(result.token);
+        setUser(result.user);
+        setSessionError(null);
+        return result.user;
+      } catch {
+        clearToken();
+      }
+    }
+    const result = await claimLocalSession();
+    setUser(result.user);
+    setSessionError(null);
+    setLoading(false);
+    return result.user;
+  }, [user]);
 
   useEffect(() => {
     void refresh();
-  }, []);
+  }, [refresh]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, sessionError, refresh }}>
+    <AuthContext.Provider value={{ user, loading, sessionError, refresh, ensureSession }}>
       {children}
     </AuthContext.Provider>
   );
@@ -87,10 +140,21 @@ export function Protected({
   children: ReactNode;
   fallback?: ReactNode;
 }) {
-  const { user, loading, sessionError, refresh } = useAuth();
+  const { user, loading, sessionError, refresh, ensureSession } = useAuth();
   const { t } = useI18n();
-  if (loading || !user) {
-    if (!loading && sessionError) {
+  const [ensuring, setEnsuring] = useState(false);
+
+  // Summary visits skip local session; claim one when entering protected routes.
+  useEffect(() => {
+    if (loading || user || sessionError || ensuring) return;
+    setEnsuring(true);
+    void ensureSession()
+      .catch(() => undefined)
+      .finally(() => setEnsuring(false));
+  }, [ensuring, ensureSession, loading, sessionError, user]);
+
+  if (loading || ensuring || !user) {
+    if (!loading && !ensuring && sessionError) {
       return (
         <div className="tp-desk grid min-h-[50vh] place-items-center px-6 text-center">
           <div>

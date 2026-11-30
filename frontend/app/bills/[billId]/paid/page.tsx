@@ -89,7 +89,12 @@ function PaymentContent() {
         setQrData(paymentResult.qr_data);
         setConfirmed(paymentResult.payment.status === "confirmed");
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not create payment");
+        if (cancelled) return;
+        if (err instanceof Error && err.message === "Forbidden") {
+          router.replace(`/bills/${billId}/summary`);
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Could not create payment");
       } finally {
         if (!cancelled) setLoading(false);
       }
