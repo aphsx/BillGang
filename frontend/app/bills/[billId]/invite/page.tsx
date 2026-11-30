@@ -6,15 +6,11 @@ import { ArrowLeft, Check, Copy, Download, Link2, RefreshCw, Share2 } from "luci
 import { QRCodeSVG } from "qrcode.react";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { openBillAsMember } from "@/lib/bill-access";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
 import type { BillDetails } from "@/lib/types";
 import { Button, ErrorMessage, downloadSvg } from "@/components/ui";
-
-function inviteWebLink(code: string) {
-  if (typeof window === "undefined" || !code) return "";
-  return `${window.location.origin}/join?code=${encodeURIComponent(code)}`;
-}
 
 function InviteContent() {
   const { billId } = useParams<{ billId: string }>();
@@ -24,7 +20,11 @@ function InviteContent() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
 
-  const webLink = useMemo(() => inviteWebLink(code), [code]);
+  // Share opens assign directly; recipient auto-joins via the bill UUID.
+  const webLink = useMemo(() => {
+    if (typeof window === "undefined" || !billId) return "";
+    return `${window.location.origin}/bills/${billId}/assign`;
+  }, [billId]);
 
   const generate = useCallback(async () => {
     try {
@@ -36,7 +36,7 @@ function InviteContent() {
   }, [billId, t]);
 
   useEffect(() => {
-    void api.bill(billId).then(setDetails).catch((err) => setError(err.message));
+    void openBillAsMember(billId).then(setDetails).catch((err) => setError(err.message));
     void generate();
   }, [billId, generate]);
 

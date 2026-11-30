@@ -447,19 +447,26 @@ export class BillService {
       where: { invite_code: code.toUpperCase() },
     });
     if (!bill) throw new Error("NOT_FOUND");
+    return this.joinBill(userid, bill.id);
+  }
+
+  /** Anyone with the bill link (UUID) can join and collaborate on assign/items. */
+  static async joinBill(userid: string, billId: string) {
+    const bill = await prisma.bills.findUnique({ where: { id: billId } });
+    if (!bill) throw new Error("NOT_FOUND");
 
     const existing = await prisma.billMembers.findUnique({
-      where: { bill_id_user_id: { bill_id: bill.id, user_id: userid } },
+      where: { bill_id_user_id: { bill_id: billId, user_id: userid } },
     });
 
     if (!existing) {
       await prisma.billMembers.create({
-        data: { bill_id: bill.id, user_id: userid, role: "member" },
+        data: { bill_id: billId, user_id: userid, role: "member" },
       });
       UserStatsService.onBillJoined(userid).catch(console.error);
     }
 
-    return this.getBill(userid, bill.id);
+    return this.getBill(userid, billId);
   }
 
   static async getDebts(userid: string, billId: string) {

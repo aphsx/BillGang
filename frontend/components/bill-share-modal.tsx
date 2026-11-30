@@ -180,12 +180,12 @@ export function BillShareModal({
 
       const file = new File([captured.blob], captured.filename, { type: captured.mimeType });
 
-      const summaryUrl = `${window.location.origin}/bills/${details.bill.id}/summary`;
+      const billUrl = `${window.location.origin}/bills/${details.bill.id}/assign`;
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
           title: details.bill.name,
-          text: `สรุปบิล ${details.bill.name} ยอดรวม ${money(total)}\n${summaryUrl}`,
+          text: `สรุปบิล ${details.bill.name} ยอดรวม ${money(total)}\n${billUrl}`,
         });
       } else {
         triggerDownload(captured.filename, captured.dataUrl);

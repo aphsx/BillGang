@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { api, money } from "@/lib/api";
+import { openBillAsMember } from "@/lib/bill-access";
 import { clearPersistJob, getPersistJob, persistAssignments } from "@/lib/bill-persist";
 import { itemAllocation } from "@/lib/billmath";
 import type { BillDetails, BillItem } from "@/lib/types";
@@ -47,17 +48,13 @@ function AssignContent() {
 
   const load = useCallback(async () => {
     try {
-      const nextDetails = await api.bill(billId);
+      // Shared bill link: auto-join so friends can open assign without invite code.
+      const nextDetails = await openBillAsMember(billId);
       applyDetails(nextDetails);
     } catch (err) {
-      // Shared link / non-member: assign requires membership; send them to public summary.
-      if (err instanceof Error && err.message === "Forbidden") {
-        router.replace(`/bills/${billId}/summary`);
-        return;
-      }
       setError(err instanceof Error ? err.message : "Could not load assignment");
     }
-  }, [applyDetails, billId, router]);
+  }, [applyDetails, billId]);
 
   useEffect(() => {
     void load();

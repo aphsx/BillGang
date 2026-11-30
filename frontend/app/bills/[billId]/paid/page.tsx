@@ -8,6 +8,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
+import { openBillAsMember } from "@/lib/bill-access";
 import { HeaderActions } from "@/components/app-frame";
 import { Button, ErrorMessage, downloadSvg } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
@@ -44,7 +45,7 @@ function PaymentContent() {
       try {
         if (paymentId) {
           const [billResult, paymentResult] = await Promise.all([
-            api.bill(billId),
+            openBillAsMember(billId),
             api.payment(paymentId),
           ]);
           if (cancelled) return;
@@ -70,7 +71,7 @@ function PaymentContent() {
         if (!from || !to || !Number.isFinite(amountParam) || amountParam <= 0) {
           throw new Error("This payment link is missing the payer details.");
         }
-        const billResult = await api.bill(billId);
+        const billResult = await openBillAsMember(billId);
         if (billResult.members.length <= 1 || from === to) {
           router.replace(`/bills/${billId}/summary`);
           return;
@@ -90,10 +91,6 @@ function PaymentContent() {
         setConfirmed(paymentResult.payment.status === "confirmed");
       } catch (err) {
         if (cancelled) return;
-        if (err instanceof Error && err.message === "Forbidden") {
-          router.replace(`/bills/${billId}/summary`);
-          return;
-        }
         setError(err instanceof Error ? err.message : "Could not create payment");
       } finally {
         if (!cancelled) setLoading(false);

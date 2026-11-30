@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Minus, Plus, ScanLine, Trash2 } from "lucide-react";
 import { api, money } from "@/lib/api";
+import { openBillAsMember } from "@/lib/bill-access";
 import { persistDraftItems } from "@/lib/bill-persist";
 import type { BillDetails, BillItem } from "@/lib/types";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -44,20 +45,16 @@ function ItemsPageContent() {
 
   const load = useCallback(async () => {
     try {
-      const nextDetails = await api.bill(billId);
+      const nextDetails = await openBillAsMember(billId);
       setDetails(nextDetails);
       const hasItems = nextDetails.items.length > 0;
       if (hasItems) setOcrLoading(false);
       return hasItems;
     } catch (err) {
-      if (err instanceof Error && err.message === "Forbidden") {
-        router.replace(`/bills/${billId}/summary`);
-        return false;
-      }
       setError(err instanceof Error ? err.message : "Could not load this bill");
       return false;
     }
-  }, [billId, router]);
+  }, [billId]);
 
   useEffect(() => {
     setOcrLoading(ocrState === "processing");

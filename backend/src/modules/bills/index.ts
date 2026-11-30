@@ -368,6 +368,27 @@ export const BillModule = new Elysia({ prefix: "/bills" })
     { params: BillJoinParams },
   )
 
+  .post(
+    "/:id/join",
+    async ({ params, userid, set }) => {
+      if (!userid) {
+        set.status = 401;
+        return { message: "Unauthorized" };
+      }
+      try {
+        const result = await BillService.joinBill(userid, params.id);
+        const joinedMember = result.members.find((m) => m.user_id === userid);
+        if (joinedMember) {
+          broadcast(result.bill.id, { type: "member_joined", member: joinedMember });
+        }
+        return result;
+      } catch (err: any) {
+        return handleError(err, set);
+      }
+    },
+    { params: BillIdParams },
+  )
+
   .get(
     "/:id/debts",
     async ({ params, userid, set }) => {
