@@ -98,7 +98,6 @@ function AssignContent() {
 
   const load = useCallback(async () => {
     try {
-      // Shared bill link: auto-join so friends can open assign without invite code.
       const nextDetails = await openBillAsMember(billId);
       applyDetails(nextDetails);
     } catch (err) {

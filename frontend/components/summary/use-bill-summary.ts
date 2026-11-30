@@ -50,23 +50,14 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
         await loadPublic();
         return;
       }
-      try {
-        const [bill, debt, paymentResult] = await Promise.all([
-          api.bill(billId),
-          api.debts(billId),
-          api.payments(billId),
-        ]);
-        setDetails(bill);
-        setDebts(debt);
-        setPayments(paymentResult.payments);
-      } catch (err) {
-        // Guest / non-member: fall back to public snapshot.
-        if (err instanceof Error && err.message === "Forbidden") {
-          setForcedViewOnly(true);
-          return;
-        }
-        throw err;
-      }
+      const [bill, debt, paymentResult] = await Promise.all([
+        api.bill(billId),
+        api.debts(billId),
+        api.payments(billId),
+      ]);
+      setDetails(bill);
+      setDebts(debt);
+      setPayments(paymentResult.payments);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load summary");
     }

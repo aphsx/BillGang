@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { useParams } from "next/navigation";
-import { isLocalGuest, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { allItemsAssigned, assignedQuantity, billLineTotals } from "@/lib/billmath";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
@@ -217,9 +217,8 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
 }
 
 export default function SummaryPage() {
-  const { user, loading } = useAuth();
-  // No auth spinner: strangers and still-booting sessions read via public API.
-  // Confirmed non-guest members get the interactive member view.
-  const publicView = loading || !user || isLocalGuest(user);
-  return <SummaryContent publicView={publicView} />;
+  const { loading } = useAuth();
+  // Wait for a session so shared-link visitors can edit (link access, not roster join).
+  if (loading) return <MascotLoading fullScreen={false} />;
+  return <SummaryContent publicView={false} />;
 }

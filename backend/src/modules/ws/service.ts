@@ -46,11 +46,13 @@ export class WsBillService {
     };
   }
 
-  static async assertMember(userid: string, billId: string) {
-    const member = await prisma.billMembers.findUnique({
-      where: { bill_id_user_id: { bill_id: billId, user_id: userid } },
+  /** Link access: any authed user who knows the bill id can subscribe. */
+  static async assertMember(_userid: string, billId: string) {
+    const bill = await prisma.bills.findUnique({
+      where: { id: billId },
+      select: { id: true },
     });
-    return !!member;
+    return !!bill;
   }
 
   static async addItem(

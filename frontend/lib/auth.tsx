@@ -49,11 +49,6 @@ export function isLocalGuest(user: User | null | undefined) {
   return Boolean(user?.email?.endsWith("@billgang.local"));
 }
 
-function isPublicSummaryPath() {
-  if (typeof window === "undefined") return false;
-  return /^\/bills\/[^/]+\/summary\/?$/.test(window.location.pathname);
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,13 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Shared summary links: open without creating a guest account.
-      if (isPublicSummaryPath()) {
-        setUser(null);
-        setSessionError(null);
-        return;
-      }
-
+      // Shared bill links need a session so collaborators can edit without joining the roster.
       const result = await claimLocalSession();
       setUser(result.user);
       setSessionError(null);

@@ -397,18 +397,10 @@ export const BillModule = new Elysia({ prefix: "/bills" })
 
   .post(
     "/join/:code",
-    async ({ params, userid, set }) => {
-      if (!userid) {
-        set.status = 401;
-        return { message: "Unauthorized" };
-      }
+    async ({ params, set }) => {
       try {
-        const result = await BillService.joinByCode(userid, params.code);
-        const joinedMember = result.members.find((m) => m.user_id === userid);
-        if (joinedMember) {
-          broadcast(result.bill.id, { type: "member_joined", member: joinedMember });
-        }
-        return result;
+        // Invite codes open the shared summary — they do not add members.
+        return await BillService.resolveInviteCode(params.code);
       } catch (err: any) {
         return handleError(err, set);
       }
@@ -424,12 +416,8 @@ export const BillModule = new Elysia({ prefix: "/bills" })
         return { message: "Unauthorized" };
       }
       try {
-        const result = await BillService.joinBill(userid, params.id);
-        const joinedMember = result.members.find((m) => m.user_id === userid);
-        if (joinedMember) {
-          broadcast(result.bill.id, { type: "member_joined", member: joinedMember });
-        }
-        return result;
+        // No auto-join: only existing members (creator / manual guests) can load.
+        return await BillService.joinBill(userid, params.id);
       } catch (err: any) {
         return handleError(err, set);
       }

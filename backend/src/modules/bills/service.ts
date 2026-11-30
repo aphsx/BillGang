@@ -72,9 +72,23 @@ const serializeItem = (item: any) => ({
 });
 
 export class BillService {
-  static async assertMember(userid: string, billId: string) {
+  /**
+   * Collaborative link access: anyone who knows the bill UUID can edit.
+   * Split roster (who owes what) stays creator + manually added guests only.
+   */
+  static async assertMember(_userid: string, billId: string) {
+    const bill = await prisma.bills.findUnique({
+      where: { id: billId },
+      select: { id: true },
+    });
+    if (!bill) throw new Error("NOT_FOUND");
+    return bill;
+  }
+
+  /** Target person must be on the bill roster (owner / manual guest). */
+  static async assertRosterMember(userId: string, billId: string) {
     const member = await prisma.billMembers.findUnique({
-      where: { bill_id_user_id: { bill_id: billId, user_id: userid } },
+      where: { bill_id_user_id: { bill_id: billId, user_id: userId } },
     });
     if (!member) throw new Error("FORBIDDEN");
     return member;
@@ -248,7 +262,7 @@ export class BillService {
     data: BillMemberRenameRequest,
   ) {
     await this.assertMember(userid, billId);
-    await this.assertMember(targetUserId, billId);
+    await this.assertRosterMember(targetUserId, billId);
 
     const name = data.name.trim();
     if (!name) throw new Error("INVALID_NAME");
@@ -275,7 +289,7 @@ export class BillService {
     if (!bill) throw new Error("NOT_FOUND");
     if (bill.created_by === targetUserId) throw new Error("CANNOT_REMOVE_OWNER");
 
-    await this.assertMember(targetUserId, billId);
+    await this.assertRosterMember(targetUserId, billId);
 
     const itemIds = (
       await prisma.billItems.findMany({
@@ -407,7 +421,7 @@ export class BillService {
 
   static async assignItem(userid: string, billId: string, itemId: string, assignUserId: string) {
     await this.assertMember(userid, billId);
-    await this.assertMember(assignUserId, billId);
+    await this.assertRosterMember(assignUserId, billId);
     await prisma.itemAssigns.upsert({
       where: { bill_item_id_user_id: { bill_item_id: itemId, user_id: assignUserId } },
       create: { bill_item_id: itemId, user_id: assignUserId },
@@ -514,6 +528,20 @@ export class BillService {
     return { invite_code: bill.invite_code, deep_link: deepLink };
   }
 
+  /** Resolve invite code → bill id for share links (does not add members). */
+  static async resolveInviteCode(code: string) {
+    const bill = await prisma.bills.findUnique({
+      where: { invite_code: code.toUpperCase() },
+      select: { id: true },
+    });
+    if (!bill) throw new Error("NOT_FOUND");
+    return { bill_id: bill.id };
+  }
+
+  /**
+   * @deprecated Membership join removed — creator adds people manually.
+   * Kept for old clients: only returns the bill if already a member.
+   */
   static async joinByCode(userid: string, code: string) {
     const bill = await prisma.bills.findUnique({
       where: { invite_code: code.toUpperCase() },
@@ -522,22 +550,13 @@ export class BillService {
     return this.joinBill(userid, bill.id);
   }
 
-  /** Anyone with the bill link (UUID) can join and collaborate on assign/items. */
+  /**
+   * @deprecated No longer auto-adds members when opening a shared link.
+   */
   static async joinBill(userid: string, billId: string) {
     const bill = await prisma.bills.findUnique({ where: { id: billId } });
     if (!bill) throw new Error("NOT_FOUND");
-
-    const existing = await prisma.billMembers.findUnique({
-      where: { bill_id_user_id: { bill_id: billId, user_id: userid } },
-    });
-
-    if (!existing) {
-      await prisma.billMembers.create({
-        data: { bill_id: billId, user_id: userid, role: "member" },
-      });
-      UserStatsService.onBillJoined(userid).catch(console.error);
-    }
-
+    await this.assertMember(userid, billId);
     return this.getBill(userid, billId);
   }
 
@@ -624,9 +643,8 @@ export class BillService {
   }
 
   static async setPayer(userid: string, billId: string, payerId: string) {
-    // Verify requesting user is a member
     await this.assertMember(userid, billId);
-    await this.assertMember(payerId, billId);
+    await this.assertRosterMember(payerId, billId);
 
     const bill = await prisma.bills.update({
       where: { id: billId },
@@ -637,7 +655,9 @@ export class BillService {
   }
 
   static async markPaid(userid: string, billId: string) {
-    const bill = await this.assertOwner(userid, billId);
+    await this.assertMember(userid, billId);
+    const bill = await prisma.bills.findUnique({ where: { id: billId } });
+    if (!bill) throw new Error("NOT_FOUND");
     const details = await this.getBill(userid, billId);
     if (!allItemsAssigned(details)) {
       throw new Error("ITEMS_NOT_ASSIGNED");

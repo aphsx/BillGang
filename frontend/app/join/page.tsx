@@ -30,7 +30,8 @@ function JoinContent() {
     setJoining(true);
     try {
       const result = await api.join(inviteCode);
-      router.push(`/bills/${result.bill.id}/assign`);
+      // Codes open the shared summary only — visitors are not added as members.
+      router.push(`/bills/${result.bill_id}/summary`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
       setJoining(false);

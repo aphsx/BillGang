@@ -180,7 +180,7 @@ export function BillShareModal({
 
       const file = new File([captured.blob], captured.filename, { type: captured.mimeType });
 
-      const billUrl = `${window.location.origin}/bills/${details.bill.id}/assign`;
+      const billUrl = `${window.location.origin}/bills/${details.bill.id}/summary`;
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],

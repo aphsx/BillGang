@@ -15,16 +15,25 @@ export const PAYMENT_STATUS = {
   CONFIRMED: "confirmed",
 } as const;
 
-const assertMember = async (userid: string, billId: string) => {
+/** Link access — knowing the bill id is enough (roster is separate). */
+const assertBillAccess = async (_userid: string, billId: string) => {
+  const bill = await prisma.bills.findUnique({
+    where: { id: billId },
+    select: { id: true },
+  });
+  if (!bill) throw new Error("NOT_FOUND");
+};
+
+const assertRosterMember = async (userId: string, billId: string) => {
   const member = await prisma.billMembers.findUnique({
-    where: { bill_id_user_id: { bill_id: billId, user_id: userid } },
+    where: { bill_id_user_id: { bill_id: billId, user_id: userId } },
   });
   if (!member) throw new Error("FORBIDDEN");
 };
 
 export class PaymentService {
   static async listByBill(userid: string, billId: string) {
-    await assertMember(userid, billId);
+    await assertBillAccess(userid, billId);
     const payments = await prisma.payments.findMany({
       where: { bill_id: billId },
       orderBy: { created_at: "desc" },
@@ -63,7 +72,7 @@ export class PaymentService {
       },
     });
     if (!payment) throw new Error("NOT_FOUND");
-    await assertMember(userid, payment.bill_id);
+    await assertBillAccess(userid, payment.bill_id);
     return {
       payment: serializePayment(payment),
       qr_data: payment.status === PAYMENT_STATUS.PENDING && payment.to_user.promptpay_number
@@ -74,8 +83,9 @@ export class PaymentService {
 
   static async create(userid: string, data: PaymentCreateRequest) {
     if (data.from_user_id !== userid) throw new Error("FORBIDDEN");
-    await assertMember(userid, data.bill_id);
-    await assertMember(data.to_user_id, data.bill_id);
+    await assertBillAccess(userid, data.bill_id);
+    await assertRosterMember(data.from_user_id, data.bill_id);
+    await assertRosterMember(data.to_user_id, data.bill_id);
 
     const debts = await BillService.getDebts(userid, data.bill_id);
     const transfer = debts.transfers.find(
@@ -139,7 +149,7 @@ export class PaymentService {
       where: { id: paymentId },
     });
     if (!existing) throw new Error("NOT_FOUND");
-    await assertMember(userid, existing.bill_id);
+    await assertBillAccess(userid, existing.bill_id);
     if (existing.from_user_id !== userid) {
       throw new Error("FORBIDDEN");
     }
@@ -193,9 +203,7 @@ export class PaymentService {
   }
 
   static async confirmLocal(userid: string, data: PaymentLocalConfirmRequest) {
-    const bill = await prisma.bills.findUnique({ where: { id: data.bill_id } });
-    if (!bill) throw new Error("NOT_FOUND");
-    if (bill.created_by !== userid) throw new Error("FORBIDDEN");
+    await assertBillAccess(userid, data.bill_id);
 
     const fromMember = await prisma.billMembers.findUnique({
       where: { bill_id_user_id: { bill_id: data.bill_id, user_id: data.from_user_id } },

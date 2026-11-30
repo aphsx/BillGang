@@ -170,14 +170,8 @@ function PrinterBar({
   );
 }
 
-function ShellLeft({
-  shell,
-  summaryViewOnly,
-}: {
-  shell: Shell;
-  summaryViewOnly: boolean;
-}) {
-  const { t, locale } = useI18n();
+function ShellLeft({ shell }: { shell: Shell }) {
+  const { t } = useI18n();
 
   if (shell.kind === "home") {
     return (
@@ -193,16 +187,6 @@ function ShellLeft({
         <span className="logo-word" style={{ fontSize: "18px" }}>
           BILLGANG
         </span>
-      </Link>
-    );
-  }
-
-  // Shared summary viewers are auto-logged-in as a local guest, so !user never fires.
-  // Use viewOnly from the summary page instead of sending them back to /assign (Forbidden).
-  if (shell.summary && summaryViewOnly) {
-    return (
-      <Link href="/" className="tp-brand" style={backLinkStyle}>
-        BILLGANG · {locale === "th" ? "ดูอย่างเดียว" : "View only"}
       </Link>
     );
   }
@@ -284,11 +268,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const [actions, setActions] = useState<ReactNode>(null);
   const [homeTab, setHomeTab] = useState<HomeTab>("active");
   const [summaryViewOnly, setSummaryViewOnly] = useState(false);
+  void summaryViewOnly;
 
   const framed = shell ? (
     <div className="tp-desk min-h-screen">
       <PrinterBar
-        left={<ShellLeft shell={shell} summaryViewOnly={summaryViewOnly} />}
+        left={<ShellLeft shell={shell} />}
         actions={
           <>
             {shell.kind === "home" ? <HomeProfileLink /> : null}

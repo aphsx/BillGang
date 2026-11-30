@@ -20,10 +20,10 @@ function InviteContent() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
 
-  // Share opens assign directly; recipient auto-joins via the bill UUID.
+  // Share opens the public summary — recipients are not added as members.
   const webLink = useMemo(() => {
     if (typeof window === "undefined" || !billId) return "";
-    return `${window.location.origin}/bills/${billId}/assign`;
+    return `${window.location.origin}/bills/${billId}/summary`;
   }, [billId]);
 
   const generate = useCallback(async () => {

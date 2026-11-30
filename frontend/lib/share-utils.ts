@@ -71,7 +71,7 @@ export function buildBillShareText({
     lines.push(`พร้อมเพย์: ${formatPromptPay(payerPromptPay)}`);
   }
   if (typeof window !== "undefined") {
-    lines.push(`ลิงก์บิล: ${window.location.origin}/bills/${details.bill.id}/assign`);
+    lines.push(`ลิงก์บิล: ${window.location.origin}/bills/${details.bill.id}/summary`);
   }
 
   return lines.join("\n");

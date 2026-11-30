@@ -7,8 +7,9 @@ const stamp = `${Date.now()}`;
 
 describe("split bill end-to-end", () => {
   test("add items, assign person by person, and settle debts", async () => {
+    let prisma: Awaited<typeof import("../../db")>["prisma"];
     try {
-      const { prisma } = await import("../../db");
+      ({ prisma } = await import("../../db"));
       await prisma.$queryRaw`SELECT 1`;
     } catch {
       console.warn("Skipping end-to-end test: database server is not reachable at " + process.env.DATABASE_URL);
@@ -43,8 +44,12 @@ describe("split bill end-to-end", () => {
     });
     expect(bill.invite_code).toMatch(/^[A-Z]{3}\d{5}$/);
 
-    await BillService.joinByCode(bob.id, bill.invite_code!);
-    await BillService.joinByCode(cara.id, bill.invite_code!);
+    await prisma.billMembers.createMany({
+      data: [
+        { bill_id: bill.id, user_id: bob.id, role: "guest" },
+        { bill_id: bill.id, user_id: cara.id, role: "guest" },
+      ],
+    });
 
     await BillService.addItems(alice.id, bill.id, {
       items: [

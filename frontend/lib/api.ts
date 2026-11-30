@@ -212,7 +212,8 @@ export const api = {
     request<{ invite_code: string; deep_link: string }>(`/bills/${billId}/invite`, {
       method: "POST",
     }),
-  join: (code: string) => request<BillDetails>(`/bills/join/${code}`, { method: "POST" }),
+  join: (code: string) =>
+    request<{ bill_id: string }>(`/bills/join/${code}`, { method: "POST" }),
   joinBill: (billId: string) => request<BillDetails>(`/bills/${billId}/join`, { method: "POST" }),
   debts: (billId: string) => request<DebtSummary>(`/bills/${billId}/debts`),
   payer: (billId: string, paid_by: string) =>
