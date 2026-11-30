@@ -59,12 +59,15 @@ function AssignContent() {
   const pendingCreatesRef = useRef<Map<string, PendingCreate>>(new Map());
   const detailsRef = useRef<BillDetails | null>(null);
   const draftAllocationsRef = useRef<Record<string, Record<string, number>>>({});
-  /** After first hydrate, local drafts own the UI — background save/WS must not wipe clicks. */
   const draftsHydratedRef = useRef(false);
+  /** Items we just tapped — keep local UI until save settles; other items still sync via WS. */
+  const localTouchUntilRef = useRef<Record<string, number>>({});
   detailsRef.current = details;
   draftAllocationsRef.current = draftAllocations;
 
-  const applyDetails = useCallback((nextDetails: BillDetails, replaceDrafts: boolean) => {
+  type ApplyMode = "replace" | "keep-local" | "sync-remote-assigns";
+
+  const applyDetails = useCallback((nextDetails: BillDetails, mode: ApplyMode) => {
     const pendingMembers =
       detailsRef.current?.members.filter(
         (member) =>
@@ -76,17 +79,24 @@ function AssignContent() {
 
     const memberIds = merged.members.map((member) => member.user_id);
     const previous = draftAllocationsRef.current;
-    const shouldReplace = replaceDrafts || !draftsHydratedRef.current;
+    const effectiveMode: ApplyMode = draftsHydratedRef.current ? mode : "replace";
+    const now = Date.now();
     const nextDrafts: Record<string, Record<string, number>> = {};
 
     for (const item of merged.items) {
-      if (!shouldReplace && previous[item.id]) {
-        nextDrafts[item.id] = previous[item.id];
+      const local = previous[item.id];
+      const touched = (localTouchUntilRef.current[item.id] || 0) > now;
+      if (effectiveMode === "keep-local" && local) {
+        nextDrafts[item.id] = local;
+        continue;
+      }
+      if (effectiveMode === "sync-remote-assigns" && touched && local) {
+        nextDrafts[item.id] = local;
         continue;
       }
       const serverAlloc = itemAllocation(item, memberIds);
       const pendingOnly = Object.fromEntries(
-        Object.entries(previous[item.id] || {}).filter(
+        Object.entries(local || {}).filter(
           ([userId, qty]) =>
             isPendingMember(userId) && pendingCreatesRef.current.has(userId) && qty > 0,
         ),
@@ -100,10 +110,10 @@ function AssignContent() {
   }, []);
 
   const load = useCallback(
-    async (replaceDrafts = false) => {
+    async (mode: ApplyMode = "keep-local") => {
       try {
         const nextDetails = await openBillAsMember(billId);
-        applyDetails(nextDetails, replaceDrafts);
+        applyDetails(nextDetails, mode);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not load assignment");
       }
@@ -113,10 +123,11 @@ function AssignContent() {
 
   const persistItemAssignments = useCallback(
     (itemId: string, allocationMap: Record<string, number>) => {
+      // UI already updated — save immediately in background.
+      localTouchUntilRef.current[itemId] = Date.now() + 2500;
       const assignments = Object.entries(allocationMap)
         .filter(([userId, quantity]) => quantity > 0 && !isPendingMember(userId))
         .map(([user_id, quantity]) => ({ user_id, quantity }));
-      // Fire-and-forget: never reload UI from the response.
       void api.setItemAssignments(billId, itemId, assignments).catch((err) => {
         setError(err instanceof Error ? err.message : "Could not save assignment");
       });
@@ -125,24 +136,21 @@ function AssignContent() {
   );
 
   useEffect(() => {
-    void load(true);
+    void load("replace");
   }, [load]);
 
-  // Live sync for roster/items only — assignment clicks stay local until leave page.
+  // WS: still live. Own taps are protected; other phones' assigns sync in.
   useEffect(() => {
     let debounce = 0;
     const unsubscribe = subscribeBillRealtime(billId, (message) => {
-      if (
+      const assignmentEvent =
         message.type === "item_assignments_updated" ||
         message.type === "item_assigned" ||
-        message.type === "item_unassigned"
-      ) {
-        return;
-      }
+        message.type === "item_unassigned";
       window.clearTimeout(debounce);
       debounce = window.setTimeout(() => {
-        void load(false);
-      }, 250);
+        void load(assignmentEvent ? "sync-remote-assigns" : "keep-local");
+      }, 200);
     });
     return () => {
       window.clearTimeout(debounce);
@@ -162,10 +170,10 @@ function AssignContent() {
       }
       if (job.status === "done") {
         clearPersistJob(billId);
-        if (!cancelled) await load(false);
+        if (!cancelled) await load("keep-local");
         return true;
       }
-      if (!cancelled) await load(false);
+      if (!cancelled) await load("keep-local");
       return false;
     };
 
