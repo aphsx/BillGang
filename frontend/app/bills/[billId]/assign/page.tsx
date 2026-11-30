@@ -59,22 +59,12 @@ function AssignContent() {
   const pendingCreatesRef = useRef<Map<string, PendingCreate>>(new Map());
   const detailsRef = useRef<BillDetails | null>(null);
   const draftAllocationsRef = useRef<Record<string, Record<string, number>>>({});
-  /** itemId → keep local draft until this timestamp (avoids WS echo wiping a click). */
-  const dirtyItemsUntilRef = useRef<Record<string, number>>({});
-  const suppressRealtimeUntilRef = useRef(0);
-  const loadGenRef = useRef(0);
+  /** After first hydrate, local drafts own the UI — background save/WS must not wipe clicks. */
+  const draftsHydratedRef = useRef(false);
   detailsRef.current = details;
   draftAllocationsRef.current = draftAllocations;
 
-  const markAssignmentsDirty = useCallback((itemId: string) => {
-    const until = Date.now() + 2000;
-    dirtyItemsUntilRef.current[itemId] = until;
-    suppressRealtimeUntilRef.current = Math.max(suppressRealtimeUntilRef.current, until);
-    // Invalidate in-flight reloads so a stale fetch cannot wipe this click.
-    loadGenRef.current += 1;
-  }, []);
-
-  const applyDetails = useCallback((nextDetails: BillDetails) => {
+  const applyDetails = useCallback((nextDetails: BillDetails, replaceDrafts: boolean) => {
     const pendingMembers =
       detailsRef.current?.members.filter(
         (member) =>
@@ -83,80 +73,76 @@ function AssignContent() {
     const mergedMembers = [...nextDetails.members, ...pendingMembers];
     const merged = { ...nextDetails, members: mergedMembers };
     setDetails(merged);
-    const serverDrafts = Object.fromEntries(
-      merged.items.map((item) => [
-        item.id,
-        itemAllocation(
-          item,
-          merged.members.map((member) => member.user_id),
-        ),
-      ]),
-    );
+
+    const memberIds = merged.members.map((member) => member.user_id);
     const previous = draftAllocationsRef.current;
-    const now = Date.now();
+    const shouldReplace = replaceDrafts || !draftsHydratedRef.current;
     const nextDrafts: Record<string, Record<string, number>> = {};
-    for (const [itemId, serverAlloc] of Object.entries(serverDrafts)) {
-      const local = previous[itemId];
-      // Keep optimistic clicks until save+echo settle — otherwise first tap vanishes.
-      if (local && (dirtyItemsUntilRef.current[itemId] || 0) > now) {
-        nextDrafts[itemId] = local;
+
+    for (const item of merged.items) {
+      if (!shouldReplace && previous[item.id]) {
+        nextDrafts[item.id] = previous[item.id];
         continue;
       }
+      const serverAlloc = itemAllocation(item, memberIds);
       const pendingOnly = Object.fromEntries(
-        Object.entries(local || {}).filter(
+        Object.entries(previous[item.id] || {}).filter(
           ([userId, qty]) =>
             isPendingMember(userId) && pendingCreatesRef.current.has(userId) && qty > 0,
         ),
       );
-      nextDrafts[itemId] = { ...serverAlloc, ...pendingOnly };
+      nextDrafts[item.id] = { ...serverAlloc, ...pendingOnly };
     }
+
+    draftsHydratedRef.current = true;
     draftAllocationsRef.current = nextDrafts;
     setDraftAllocations(nextDrafts);
   }, []);
 
-  const load = useCallback(async () => {
-    const gen = ++loadGenRef.current;
-    try {
-      const nextDetails = await openBillAsMember(billId);
-      if (gen !== loadGenRef.current) return;
-      applyDetails(nextDetails);
-    } catch (err) {
-      if (gen !== loadGenRef.current) return;
-      setError(err instanceof Error ? err.message : "Could not load assignment");
-    }
-  }, [applyDetails, billId]);
+  const load = useCallback(
+    async (replaceDrafts = false) => {
+      try {
+        const nextDetails = await openBillAsMember(billId);
+        applyDetails(nextDetails, replaceDrafts);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not load assignment");
+      }
+    },
+    [applyDetails, billId],
+  );
 
   const persistItemAssignments = useCallback(
     (itemId: string, allocationMap: Record<string, number>) => {
-      markAssignmentsDirty(itemId);
       const assignments = Object.entries(allocationMap)
         .filter(([userId, quantity]) => quantity > 0 && !isPendingMember(userId))
         .map(([user_id, quantity]) => ({ user_id, quantity }));
+      // Fire-and-forget: never reload UI from the response.
       void api.setItemAssignments(billId, itemId, assignments).catch((err) => {
         setError(err instanceof Error ? err.message : "Could not save assignment");
       });
     },
-    [billId, markAssignmentsDirty],
+    [billId],
   );
 
   useEffect(() => {
-    void load();
+    void load(true);
   }, [load]);
 
-  // Live sync: other devices' changes — skip while our own saves are settling.
+  // Live sync for roster/items only — assignment clicks stay local until leave page.
   useEffect(() => {
     let debounce = 0;
     const unsubscribe = subscribeBillRealtime(billId, (message) => {
-      if (Date.now() < suppressRealtimeUntilRef.current) return;
-      if (message.type === "sync") {
-        void load();
+      if (
+        message.type === "item_assignments_updated" ||
+        message.type === "item_assigned" ||
+        message.type === "item_unassigned"
+      ) {
         return;
       }
       window.clearTimeout(debounce);
       debounce = window.setTimeout(() => {
-        if (Date.now() < suppressRealtimeUntilRef.current) return;
-        void load();
-      }, 180);
+        void load(false);
+      }, 250);
     });
     return () => {
       window.clearTimeout(debounce);
@@ -176,11 +162,10 @@ function AssignContent() {
       }
       if (job.status === "done") {
         clearPersistJob(billId);
-        if (!cancelled) await load();
+        if (!cancelled) await load(false);
         return true;
       }
-      // still saving — refresh bill in case items already landed
-      if (!cancelled) await load();
+      if (!cancelled) await load(false);
       return false;
     };
 
