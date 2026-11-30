@@ -1,20 +1,42 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { api, money } from "@/lib/api";
 import { openBillAsMember } from "@/lib/bill-access";
 import { clearPersistJob, getPersistJob, persistAssignments } from "@/lib/bill-persist";
 import { itemAllocation } from "@/lib/billmath";
-import type { BillDetails, BillItem } from "@/lib/types";
+import type { BillDetails, BillItem, Member } from "@/lib/types";
 import { Avatar, AvatarStack, fullName, shortName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
 
-/** People added on this page live only in the browser until the user continues. */
+/** Temp ids while addMember runs in the background; swapped to real ids on success. */
 const PENDING_PREFIX = "pending-member-";
 const isPendingMember = (userId?: string | null) => Boolean(userId?.startsWith(PENDING_PREFIX));
+
+type PendingCreate = {
+  name: string;
+  cancelled: boolean;
+};
+
+function remapAllocationKeys(
+  drafts: Record<string, Record<string, number>>,
+  fromId: string,
+  toId: string,
+) {
+  const next: Record<string, Record<string, number>> = {};
+  for (const [itemId, allocationMap] of Object.entries(drafts)) {
+    if (!(fromId in allocationMap)) {
+      next[itemId] = allocationMap;
+      continue;
+    }
+    const { [fromId]: qty, ...rest } = allocationMap;
+    next[itemId] = { ...rest, [toId]: (rest[toId] || 0) + (qty || 0) };
+  }
+  return next;
+}
 
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
@@ -31,6 +53,9 @@ function AssignContent() {
   const [allocation, setAllocation] = useState<Record<string, number>>({});
   const [draftAllocations, setDraftAllocations] = useState<Record<string, Record<string, number>>>({});
   const [savingBill, setSavingBill] = useState(false);
+  const pendingCreatesRef = useRef<Map<string, PendingCreate>>(new Map());
+  const detailsRef = useRef<BillDetails | null>(null);
+  detailsRef.current = details;
 
   const applyDetails = useCallback((nextDetails: BillDetails) => {
     setDetails(nextDetails);
@@ -122,6 +147,40 @@ function AssignContent() {
     }
   }
 
+  function replaceMemberId(tempId: string, member: Member) {
+    const realId = member.user_id;
+    setDetails((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        bill: {
+          ...current.bill,
+          paid_by: current.bill.paid_by === tempId ? realId : current.bill.paid_by,
+        },
+        members: current.members.map((entry) =>
+          entry.user_id === tempId
+            ? {
+                ...member,
+                user: {
+                  ...member.user,
+                  // Keep any rename typed while create was in flight.
+                  display_name: entry.user.display_name ?? member.user.display_name,
+                },
+              }
+            : entry,
+        ),
+      };
+    });
+    setDraftAllocations((current) => remapAllocationKeys(current, tempId, realId));
+    setAllocation((current) => {
+      if (!(tempId in current)) return current;
+      const { [tempId]: qty, ...rest } = current;
+      return { ...rest, [realId]: (rest[realId] || 0) + (qty || 0) };
+    });
+    setSelectedUserId((current) => (current === tempId ? realId : current));
+    setEditingUserId((current) => (current === tempId ? realId : current));
+  }
+
   function addPerson(event: React.FormEvent) {
     event.preventDefault();
     if (!details) return;
@@ -136,17 +195,52 @@ function AssignContent() {
         (letter) => !taken.has(letter),
       ) ||
       `Person ${details.members.length + 1}`;
-    const id = `${PENDING_PREFIX}${crypto.randomUUID()}`;
+    const tempId = `${PENDING_PREFIX}${crypto.randomUUID()}`;
     const member: BillDetails["members"][number] = {
       bill_id: billId,
-      user_id: id,
+      user_id: tempId,
       role: "guest",
-      user: { id, email: "", display_name: name, avatar_url: null, promptpay_number: null },
+      user: { id: tempId, email: "", display_name: name, avatar_url: null, promptpay_number: null },
     };
+    pendingCreatesRef.current.set(tempId, { name, cancelled: false });
     setDetails((current) => current && { ...current, members: [...current.members, member] });
+    setSelectedUserId(tempId);
     setError("");
     setPersonName("");
     setAddPersonOpen(false);
+
+    void (async () => {
+      try {
+        const result = await api.addMember(billId, name);
+        const pending = pendingCreatesRef.current.get(tempId);
+        pendingCreatesRef.current.delete(tempId);
+        if (!pending || pending.cancelled) {
+          void api.removeMember(billId, result.member.user_id).catch(() => undefined);
+          return;
+        }
+        const liveName =
+          detailsRef.current?.members
+            .find((entry) => entry.user_id === tempId)
+            ?.user.display_name?.trim() || pending.name;
+        replaceMemberId(tempId, result.member);
+        if (liveName && liveName !== (result.member.user.display_name || "").trim()) {
+          void api.renameMember(billId, result.member.user_id, liveName).catch((err) => {
+            setError(err instanceof Error ? err.message : "Could not rename");
+          });
+        }
+      } catch (err) {
+        pendingCreatesRef.current.delete(tempId);
+        setDetails(
+          (current) =>
+            current && {
+              ...current,
+              members: current.members.filter((entry) => entry.user_id !== tempId),
+            },
+        );
+        setSelectedUserId((current) => (current === tempId ? "" : current));
+        setError(err instanceof Error ? err.message : "Could not add person");
+      }
+    })();
   }
 
   function openEditName(userId: string) {
@@ -157,7 +251,7 @@ function AssignContent() {
     setError("");
   }
 
-  async function saveEditName(event: React.FormEvent) {
+  function saveEditName(event: React.FormEvent) {
     event.preventDefault();
     if (!details || !editingUserId) return;
     const name = personName.trim();
@@ -166,44 +260,34 @@ function AssignContent() {
       return;
     }
 
-    if (isPendingMember(editingUserId)) {
-      setDetails(
-        (current) =>
-          current && {
-            ...current,
-            members: current.members.map((member) =>
-              member.user_id === editingUserId
-                ? { ...member, user: { ...member.user, display_name: name } }
-                : member,
-            ),
-          },
-      );
-      setEditingUserId(null);
-      setPersonName("");
-      setError("");
+    const targetId = editingUserId;
+    setDetails(
+      (current) =>
+        current && {
+          ...current,
+          members: current.members.map((member) =>
+            member.user_id === targetId
+              ? { ...member, user: { ...member.user, display_name: name } }
+              : member,
+          ),
+        },
+    );
+    setEditingUserId(null);
+    setPersonName("");
+    setError("");
+
+    if (isPendingMember(targetId)) {
+      const pending = pendingCreatesRef.current.get(targetId);
+      if (pending) pending.name = name;
       return;
     }
 
-    try {
-      const result = await api.renameMember(billId, editingUserId, name);
-      setDetails(
-        (current) =>
-          current && {
-            ...current,
-            members: current.members.map((member) =>
-              member.user_id === editingUserId ? { ...member, ...result.member } : member,
-            ),
-          },
-      );
-      setEditingUserId(null);
-      setPersonName("");
-      setError("");
-    } catch (err) {
+    void api.renameMember(billId, targetId, name).catch((err) => {
       setError(err instanceof Error ? err.message : "Could not rename");
-    }
+    });
   }
 
-  async function removePerson(userId: string) {
+  function removePerson(userId: string) {
     if (!details) return;
     if (userId === details.bill.created_by) {
       setError(t("assign.cannotRemoveOwner"));
@@ -217,55 +301,37 @@ function AssignContent() {
     const nextPaidBy =
       details.bill.paid_by === userId ? details.bill.created_by : details.bill.paid_by;
 
-    if (isPendingMember(userId)) {
-      setDetails(
-        (current) =>
-          current && {
-            ...current,
-            bill: { ...current.bill, paid_by: nextPaidBy },
-            members: current.members.filter((member) => member.user_id !== userId),
-          },
-      );
-      setDraftAllocations((current) => {
-        const next: Record<string, Record<string, number>> = {};
-        for (const [itemId, allocationMap] of Object.entries(current)) {
-          const { [userId]: _removed, ...rest } = allocationMap;
-          next[itemId] = rest;
-        }
-        return next;
-      });
-      setSelectedUserId(nextSelected);
-      setError("");
-      return;
-    }
+    const pending = pendingCreatesRef.current.get(userId);
+    if (pending) pending.cancelled = true;
 
-    try {
-      await api.removeMember(billId, userId);
-      setDetails(
-        (current) =>
-          current && {
-            ...current,
-            bill: { ...current.bill, paid_by: nextPaidBy },
-            members: current.members.filter((member) => member.user_id !== userId),
-            items: current.items.map((item) => ({
-              ...item,
-              item_assigns: (item.item_assigns ?? []).filter((assign) => assign.user_id !== userId),
-            })),
-          },
-      );
-      setDraftAllocations((current) => {
-        const next: Record<string, Record<string, number>> = {};
-        for (const [itemId, allocationMap] of Object.entries(current)) {
-          const { [userId]: _removed, ...rest } = allocationMap;
-          next[itemId] = rest;
-        }
-        return next;
-      });
-      setSelectedUserId(nextSelected);
-      setError("");
-    } catch (err) {
+    setDetails(
+      (current) =>
+        current && {
+          ...current,
+          bill: { ...current.bill, paid_by: nextPaidBy },
+          members: current.members.filter((member) => member.user_id !== userId),
+          items: current.items.map((item) => ({
+            ...item,
+            item_assigns: (item.item_assigns ?? []).filter((assign) => assign.user_id !== userId),
+          })),
+        },
+    );
+    setDraftAllocations((current) => {
+      const next: Record<string, Record<string, number>> = {};
+      for (const [itemId, allocationMap] of Object.entries(current)) {
+        const { [userId]: _removed, ...rest } = allocationMap;
+        next[itemId] = rest;
+      }
+      return next;
+    });
+    setSelectedUserId(nextSelected);
+    setError("");
+
+    if (isPendingMember(userId)) return;
+
+    void api.removeMember(billId, userId).catch((err) => {
       setError(err instanceof Error ? err.message : "Could not remove person");
-    }
+    });
   }
 
   function openSplit(item: BillItem) {
