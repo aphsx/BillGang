@@ -249,7 +249,7 @@ function AssignContent() {
             members: current.members.filter((member) => member.user_id !== userId),
             items: current.items.map((item) => ({
               ...item,
-              item_assigns: item.item_assigns.filter((assign) => assign.user_id !== userId),
+              item_assigns: (item.item_assigns ?? []).filter((assign) => assign.user_id !== userId),
             })),
           },
       );
