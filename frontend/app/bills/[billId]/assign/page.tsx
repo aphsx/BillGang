@@ -59,8 +59,20 @@ function AssignContent() {
   const pendingCreatesRef = useRef<Map<string, PendingCreate>>(new Map());
   const detailsRef = useRef<BillDetails | null>(null);
   const draftAllocationsRef = useRef<Record<string, Record<string, number>>>({});
+  /** itemId → keep local draft until this timestamp (avoids WS echo wiping a click). */
+  const dirtyItemsUntilRef = useRef<Record<string, number>>({});
+  const suppressRealtimeUntilRef = useRef(0);
+  const loadGenRef = useRef(0);
   detailsRef.current = details;
   draftAllocationsRef.current = draftAllocations;
+
+  const markAssignmentsDirty = useCallback((itemId: string) => {
+    const until = Date.now() + 2000;
+    dirtyItemsUntilRef.current[itemId] = until;
+    suppressRealtimeUntilRef.current = Math.max(suppressRealtimeUntilRef.current, until);
+    // Invalidate in-flight reloads so a stale fetch cannot wipe this click.
+    loadGenRef.current += 1;
+  }, []);
 
   const applyDetails = useCallback((nextDetails: BillDetails) => {
     const pendingMembers =
@@ -80,33 +92,43 @@ function AssignContent() {
         ),
       ]),
     );
-    // Keep in-progress claims for pending people that are not on the server yet.
     const previous = draftAllocationsRef.current;
+    const now = Date.now();
     const nextDrafts: Record<string, Record<string, number>> = {};
     for (const [itemId, serverAlloc] of Object.entries(serverDrafts)) {
-      const local = previous[itemId] || {};
+      const local = previous[itemId];
+      // Keep optimistic clicks until save+echo settle — otherwise first tap vanishes.
+      if (local && (dirtyItemsUntilRef.current[itemId] || 0) > now) {
+        nextDrafts[itemId] = local;
+        continue;
+      }
       const pendingOnly = Object.fromEntries(
-        Object.entries(local).filter(
+        Object.entries(local || {}).filter(
           ([userId, qty]) =>
             isPendingMember(userId) && pendingCreatesRef.current.has(userId) && qty > 0,
         ),
       );
       nextDrafts[itemId] = { ...serverAlloc, ...pendingOnly };
     }
+    draftAllocationsRef.current = nextDrafts;
     setDraftAllocations(nextDrafts);
   }, []);
 
   const load = useCallback(async () => {
+    const gen = ++loadGenRef.current;
     try {
       const nextDetails = await openBillAsMember(billId);
+      if (gen !== loadGenRef.current) return;
       applyDetails(nextDetails);
     } catch (err) {
+      if (gen !== loadGenRef.current) return;
       setError(err instanceof Error ? err.message : "Could not load assignment");
     }
   }, [applyDetails, billId]);
 
   const persistItemAssignments = useCallback(
     (itemId: string, allocationMap: Record<string, number>) => {
+      markAssignmentsDirty(itemId);
       const assignments = Object.entries(allocationMap)
         .filter(([userId, quantity]) => quantity > 0 && !isPendingMember(userId))
         .map(([user_id, quantity]) => ({ user_id, quantity }));
@@ -114,23 +136,25 @@ function AssignContent() {
         setError(err instanceof Error ? err.message : "Could not save assignment");
       });
     },
-    [billId],
+    [billId, markAssignmentsDirty],
   );
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  // Live sync: other devices' member/assign changes should appear here.
+  // Live sync: other devices' changes — skip while our own saves are settling.
   useEffect(() => {
     let debounce = 0;
     const unsubscribe = subscribeBillRealtime(billId, (message) => {
+      if (Date.now() < suppressRealtimeUntilRef.current) return;
       if (message.type === "sync") {
         void load();
         return;
       }
       window.clearTimeout(debounce);
       debounce = window.setTimeout(() => {
+        if (Date.now() < suppressRealtimeUntilRef.current) return;
         void load();
       }, 180);
     });
@@ -410,6 +434,7 @@ function AssignContent() {
   function closeSplit() {
     if (splitItem) {
       const itemId = splitItem.id;
+      draftAllocationsRef.current = { ...draftAllocationsRef.current, [itemId]: allocation };
       setDraftAllocations((current) => ({ ...current, [itemId]: allocation }));
       persistItemAssignments(itemId, allocation);
     }
@@ -428,6 +453,7 @@ function AssignContent() {
   function saveAllocation() {
     if (!splitItem) return;
     const itemId = splitItem.id;
+    draftAllocationsRef.current = { ...draftAllocationsRef.current, [itemId]: allocation };
     setDraftAllocations((current) => ({ ...current, [itemId]: allocation }));
     persistItemAssignments(itemId, allocation);
     setError("");
@@ -437,6 +463,7 @@ function AssignContent() {
   function toggleItem(item: BillItem) {
     if (!details || !selectedUserId || item.quantity !== 1) return;
     const current =
+      draftAllocationsRef.current[item.id] ||
       draftAllocations[item.id] ||
       itemAllocation(
         item,
@@ -447,6 +474,7 @@ function AssignContent() {
       ? { ...current, [selectedUserId]: 0 }
       : { ...current, [selectedUserId]: 1 };
     setError("");
+    draftAllocationsRef.current = { ...draftAllocationsRef.current, [item.id]: next };
     setDraftAllocations((currentAllocations) => ({ ...currentAllocations, [item.id]: next }));
     persistItemAssignments(item.id, next);
   }
