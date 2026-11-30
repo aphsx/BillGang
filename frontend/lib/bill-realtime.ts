@@ -1,8 +1,15 @@
 import { getToken } from "@/lib/api";
 
 function wsBaseUrl() {
-  const configured = process.env.NEXT_PUBLIC_WS_URL?.trim();
-  if (configured) return configured.replace(/\/$/, "");
+  let configured = process.env.NEXT_PUBLIC_WS_URL?.trim() || "";
+  if (configured) {
+    configured = configured.replace(/\/$/, "");
+    // HTTPS pages cannot open ws:// — upgrade mixed-content URLs.
+    if (typeof window !== "undefined" && window.location.protocol === "https:" && configured.startsWith("ws://")) {
+      configured = `wss://${configured.slice("ws://".length)}`;
+    }
+    return configured;
+  }
   if (typeof window === "undefined") return "";
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${protocol}//${window.location.hostname}:3000`;
@@ -34,7 +41,13 @@ export function subscribeBillRealtime(
   const connect = () => {
     if (closed) return;
     const url = `${base}/ws/bills/${billId}?token=${encodeURIComponent(token)}`;
-    socket = new WebSocket(url);
+    try {
+      socket = new WebSocket(url);
+    } catch {
+      // Mixed-content / invalid URL must never crash the assign page.
+      socket = null;
+      return;
+    }
 
     socket.onopen = () => {
       attempt = 0;
