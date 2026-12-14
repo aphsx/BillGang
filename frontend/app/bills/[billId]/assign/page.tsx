@@ -60,8 +60,17 @@ function AssignContent() {
   const detailsRef = useRef<BillDetails | null>(null);
   const draftAllocationsRef = useRef<Record<string, Record<string, number>>>({});
   const draftsHydratedRef = useRef(false);
-  /** Items we just tapped — keep local UI until save settles; other items still sync via WS. */
-  const localTouchUntilRef = useRef<Record<string, number>>({});
+  /** Per-item FIFO promise queue so rapid taps never race out of order on the server. */
+  const itemQueueRef = useRef<Record<string, Promise<void>>>({});
+  /** In-flight full-item saves (PUT /assignments) — protect whole item until settled. */
+  const inFlightItemRef = useRef<Record<string, number>>({});
+  /** In-flight single-person toggles (POST/DELETE /assign) — protect only that (item, user) pair so others still sync live. */
+  const inFlightPairRef = useRef<Record<string, number>>({});
+  /** Short settle grace after save resolves so trailing WS echoes from own click don't jitter. */
+  const pairGraceUntilRef = useRef<Record<string, number>>({});
+  const itemGraceUntilRef = useRef<Record<string, number>>({});
+  /** Monotonic load sequence so stale GET /bills/:id responses never overwrite newer state. */
+  const loadSeqRef = useRef(0);
   detailsRef.current = details;
   draftAllocationsRef.current = draftAllocations;
 
@@ -85,23 +94,39 @@ function AssignContent() {
 
     for (const item of merged.items) {
       const local = previous[item.id];
-      const touched = (localTouchUntilRef.current[item.id] || 0) > now;
+      const itemBusy =
+        (inFlightItemRef.current[item.id] || 0) > 0 ||
+        (itemGraceUntilRef.current[item.id] || 0) > now;
+
       if (effectiveMode === "keep-local" && local) {
         nextDrafts[item.id] = local;
         continue;
       }
-      if (effectiveMode === "sync-remote-assigns" && touched && local) {
+      if (effectiveMode === "sync-remote-assigns" && itemBusy && local) {
         nextDrafts[item.id] = local;
         continue;
       }
+
       const serverAlloc = itemAllocation(item, memberIds);
-      const pendingOnly = Object.fromEntries(
-        Object.entries(local || {}).filter(
-          ([userId, qty]) =>
-            isPendingMember(userId) && pendingCreatesRef.current.has(userId) && qty > 0,
-        ),
-      );
-      nextDrafts[item.id] = { ...serverAlloc, ...pendingOnly };
+      const mergedItemAlloc: Record<string, number> = { ...serverAlloc };
+
+      if (local) {
+        for (const [userId, qty] of Object.entries(local)) {
+          if (isPendingMember(userId) && pendingCreatesRef.current.has(userId) && qty > 0) {
+            mergedItemAlloc[userId] = qty;
+            continue;
+          }
+          const pairKey = `${item.id}:${userId}`;
+          const pairBusy =
+            (inFlightPairRef.current[pairKey] || 0) > 0 ||
+            (pairGraceUntilRef.current[pairKey] || 0) > now;
+          if (pairBusy) {
+            mergedItemAlloc[userId] = qty;
+          }
+        }
+      }
+
+      nextDrafts[item.id] = mergedItemAlloc;
     }
 
     draftsHydratedRef.current = true;
@@ -111,28 +136,73 @@ function AssignContent() {
 
   const load = useCallback(
     async (mode: ApplyMode = "keep-local") => {
+      const seq = ++loadSeqRef.current;
       try {
         const nextDetails = await openBillAsMember(billId);
+        if (seq !== loadSeqRef.current) return;
         applyDetails(nextDetails, mode);
       } catch (err) {
+        if (seq !== loadSeqRef.current) return;
         setError(err instanceof Error ? err.message : "Could not load assignment");
       }
     },
     [applyDetails, billId],
   );
 
+  const enqueueItemOp = useCallback((itemId: string, op: () => Promise<void>) => {
+    const prev = itemQueueRef.current[itemId] ?? Promise.resolve();
+    const next = prev.then(op, op);
+    itemQueueRef.current[itemId] = next;
+    return next;
+  }, []);
+
   const persistItemAssignments = useCallback(
     (itemId: string, allocationMap: Record<string, number>) => {
-      // UI already updated — save immediately in background.
-      localTouchUntilRef.current[itemId] = Date.now() + 2500;
       const assignments = Object.entries(allocationMap)
         .filter(([userId, quantity]) => quantity > 0 && !isPendingMember(userId))
         .map(([user_id, quantity]) => ({ user_id, quantity }));
-      void api.setItemAssignments(billId, itemId, assignments).catch((err) => {
-        setError(err instanceof Error ? err.message : "Could not save assignment");
+
+      inFlightItemRef.current[itemId] = (inFlightItemRef.current[itemId] || 0) + 1;
+      void enqueueItemOp(itemId, async () => {
+        try {
+          await api.setItemAssignments(billId, itemId, assignments);
+          itemGraceUntilRef.current[itemId] = Date.now() + 600;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Could not save assignment");
+          void load("sync-remote-assigns");
+        } finally {
+          inFlightItemRef.current[itemId] = Math.max(0, (inFlightItemRef.current[itemId] || 1) - 1);
+        }
       });
     },
-    [billId],
+    [billId, enqueueItemOp, load],
+  );
+
+  const persistSingleToggle = useCallback(
+    (itemId: string, userId: string, assigned: boolean) => {
+      if (isPendingMember(userId)) return;
+      const pairKey = `${itemId}:${userId}`;
+      inFlightPairRef.current[pairKey] = (inFlightPairRef.current[pairKey] || 0) + 1;
+      void enqueueItemOp(itemId, async () => {
+        try {
+          if (assigned) {
+            await api.assign(billId, itemId, userId);
+          } else {
+            await api.unassign(billId, itemId, userId);
+          }
+          pairGraceUntilRef.current[pairKey] = Date.now() + 600;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Could not save assignment");
+          void load("sync-remote-assigns");
+        } finally {
+          inFlightPairRef.current[pairKey] = Math.max(
+            0,
+            (inFlightPairRef.current[pairKey] || 1) - 1,
+          );
+        }
+      });
+    },
+    [billId, enqueueItemOp, load],
   );
 
   useEffect(() => {
@@ -469,7 +539,7 @@ function AssignContent() {
     setError("");
     draftAllocationsRef.current = { ...draftAllocationsRef.current, [item.id]: next };
     setDraftAllocations((currentAllocations) => ({ ...currentAllocations, [item.id]: next }));
-    persistItemAssignments(item.id, next);
+    persistSingleToggle(item.id, selectedUserId, !removing);
   }
 
   function toggleSplitAllItem(item: BillItem) {

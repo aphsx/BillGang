@@ -424,8 +424,8 @@ export class BillService {
     await this.assertRosterMember(assignUserId, billId);
     await prisma.itemAssigns.upsert({
       where: { bill_item_id_user_id: { bill_item_id: itemId, user_id: assignUserId } },
-      create: { bill_item_id: itemId, user_id: assignUserId },
-      update: {},
+      create: { bill_item_id: itemId, user_id: assignUserId, assigned_quantity: 1 },
+      update: { assigned_quantity: 1 },
     });
     broadcast(billId, { type: "item_assigned", item_id: itemId, user_id: assignUserId });
   }

@@ -226,11 +226,22 @@ export function personAssignedDetails(
       (assign) => assign.user_id === userId && (assign.bill_item_id || assign.item_id) === item.id,
     );
     if (!assignment && !legacyAssigned) return [];
+    const explicitTotal = (item.item_assigns || []).reduce(
+      (sum, a) => sum + (a.assigned_quantity ?? 0),
+      0,
+    );
+    const scale =
+      assignment?.assigned_quantity !== null &&
+      assignment?.assigned_quantity !== undefined &&
+      explicitTotal > item.quantity
+        ? item.quantity / explicitTotal
+        : 1;
     const qty =
-      assignment?.assigned_quantity ??
-      (item.item_assigns && item.item_assigns.length > 0
-        ? item.quantity / item.item_assigns.length
-        : item.quantity);
+      assignment?.assigned_quantity !== null && assignment?.assigned_quantity !== undefined
+        ? assignment.assigned_quantity * scale
+        : item.item_assigns && item.item_assigns.length > 0
+          ? item.quantity / item.item_assigns.length
+          : item.quantity;
     return [
       {
         id: item.id,
