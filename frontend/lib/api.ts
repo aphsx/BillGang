@@ -190,10 +190,12 @@ export const api = {
     }),
   deleteItem: (billId: string, itemId: string) =>
     request<{ message: string }>(`/bills/${billId}/items/${itemId}`, { method: "DELETE" }),
-  assign: (billId: string, itemId: string, userId: string) =>
+  assign: (billId: string, itemId: string, userId: string, quantity?: number) =>
     request<{ message: string }>(`/bills/${billId}/items/${itemId}/assign`, {
       method: "POST",
-      body: JSON.stringify({ user_id: userId }),
+      body: JSON.stringify(
+        quantity !== undefined ? { user_id: userId, quantity } : { user_id: userId },
+      ),
     }),
   setItemAssignments: (
     billId: string,

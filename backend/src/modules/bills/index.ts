@@ -310,13 +310,19 @@ export const BillModule = new Elysia({ prefix: "/bills" })
         return { message: "Unauthorized" };
       }
       try {
-        await BillService.assignItem(userid, params.id, params.itemId, body.user_id);
+        await BillService.assignItem(userid, params.id, params.itemId, body.user_id, body.quantity);
         return { message: "Assigned" };
       } catch (err: any) {
         return handleError(err, set);
       }
     },
-    { params: BillItemIdParams, body: t.Object({ user_id: t.String() }) },
+    {
+      params: BillItemIdParams,
+      body: t.Object({
+        user_id: t.String(),
+        quantity: t.Optional(t.Integer({ minimum: 1 })),
+      }),
+    },
   )
 
   .put(

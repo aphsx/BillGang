@@ -419,13 +419,26 @@ export class BillService {
     return result.count > 0;
   }
 
-  static async assignItem(userid: string, billId: string, itemId: string, assignUserId: string) {
+  static async assignItem(
+    userid: string,
+    billId: string,
+    itemId: string,
+    assignUserId: string,
+    quantity = 1,
+  ) {
     await this.assertMember(userid, billId);
     await this.assertRosterMember(assignUserId, billId);
+    const item = await prisma.billItems.findFirst({
+      where: { id: itemId, bill_id: billId },
+    });
+    if (!item) throw new Error("NOT_FOUND");
+    if (quantity < 1 || quantity > item.quantity) {
+      throw new Error("ASSIGNMENT_QUANTITY_MISMATCH");
+    }
     await prisma.itemAssigns.upsert({
       where: { bill_item_id_user_id: { bill_item_id: itemId, user_id: assignUserId } },
-      create: { bill_item_id: itemId, user_id: assignUserId, assigned_quantity: 1 },
-      update: { assigned_quantity: 1 },
+      create: { bill_item_id: itemId, user_id: assignUserId, assigned_quantity: quantity },
+      update: { assigned_quantity: quantity },
     });
     broadcast(billId, { type: "item_assigned", item_id: itemId, user_id: assignUserId });
   }

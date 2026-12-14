@@ -178,15 +178,15 @@ function AssignContent() {
     [billId, enqueueItemOp, load],
   );
 
-  const persistSingleToggle = useCallback(
-    (itemId: string, userId: string, assigned: boolean) => {
+  const persistUserItemQuantity = useCallback(
+    (itemId: string, userId: string, quantity: number) => {
       if (isPendingMember(userId)) return;
       const pairKey = `${itemId}:${userId}`;
       inFlightPairRef.current[pairKey] = (inFlightPairRef.current[pairKey] || 0) + 1;
       void enqueueItemOp(itemId, async () => {
         try {
-          if (assigned) {
-            await api.assign(billId, itemId, userId);
+          if (quantity > 0) {
+            await api.assign(billId, itemId, userId, quantity);
           } else {
             await api.unassign(billId, itemId, userId);
           }
@@ -494,12 +494,19 @@ function AssignContent() {
     setError("");
   }
 
+  function commitSelectedSplit(item: BillItem) {
+    if (!selectedUserId) return;
+    const qty = allocation[selectedUserId] || 0;
+    const latest = draftAllocationsRef.current[item.id] || draftAllocations[item.id] || {};
+    const merged = { ...latest, [selectedUserId]: qty };
+    draftAllocationsRef.current = { ...draftAllocationsRef.current, [item.id]: merged };
+    setDraftAllocations((current) => ({ ...current, [item.id]: merged }));
+    persistUserItemQuantity(item.id, selectedUserId, qty);
+  }
+
   function closeSplit() {
     if (splitItem) {
-      const itemId = splitItem.id;
-      draftAllocationsRef.current = { ...draftAllocationsRef.current, [itemId]: allocation };
-      setDraftAllocations((current) => ({ ...current, [itemId]: allocation }));
-      persistItemAssignments(itemId, allocation);
+      commitSelectedSplit(splitItem);
     }
     setSplitItem(null);
   }
@@ -515,10 +522,7 @@ function AssignContent() {
 
   function saveAllocation() {
     if (!splitItem) return;
-    const itemId = splitItem.id;
-    draftAllocationsRef.current = { ...draftAllocationsRef.current, [itemId]: allocation };
-    setDraftAllocations((current) => ({ ...current, [itemId]: allocation }));
-    persistItemAssignments(itemId, allocation);
+    commitSelectedSplit(splitItem);
     setError("");
     setSplitItem(null);
   }
@@ -539,7 +543,7 @@ function AssignContent() {
     setError("");
     draftAllocationsRef.current = { ...draftAllocationsRef.current, [item.id]: next };
     setDraftAllocations((currentAllocations) => ({ ...currentAllocations, [item.id]: next }));
-    persistSingleToggle(item.id, selectedUserId, !removing);
+    persistUserItemQuantity(item.id, selectedUserId, removing ? 0 : 1);
   }
 
   function toggleSplitAllItem(item: BillItem) {
