@@ -23,8 +23,6 @@ interface SlipSharePreviewProps {
   onImageError: () => void;
 }
 
-const ACCENT = "#c45c26";
-
 export function SlipSharePreview({
   refObject,
   details,
@@ -45,40 +43,24 @@ export function SlipSharePreview({
   return (
     <div
       ref={refObject}
-      className="tp-slip tp-tear-bot w-full max-w-[310px] text-left sm:max-w-[330px]"
-      style={{
-        padding: "18px 16px",
-        filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-      }}
+      className="w-full max-w-[320px] rounded-2xl border border-slate-200 bg-white p-5 text-left text-slate-900 shadow-sm sm:max-w-[340px]"
     >
-      <div
-        className="flex items-center justify-between pb-2"
-        style={{ borderBottom: "1px dashed var(--rule)", fontSize: "11px" }}
-      >
-        <span style={{ fontWeight: 700, letterSpacing: "0.14em" }}>BILLGANG</span>
-        <span className="tp-faded">{billDate}</span>
+      <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
+        <span className="font-bold tracking-tight text-blue-600">BillGang</span>
+        <span className="text-slate-400">{billDate}</span>
       </div>
 
-      <div
-        className="flex items-center justify-between gap-3 py-2.5"
-        style={{ borderBottom: "1px dashed var(--rule)" }}
-      >
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 py-3">
         <div className="min-w-0 flex-1">
-          <h3 className="m-0 truncate font-bold" style={{ fontSize: "16px", lineHeight: 1.2 }}>
+          <h3 className="m-0 truncate text-base font-bold text-slate-900">
             {details.bill.name}
           </h3>
-          <div
-            className="mt-1 font-bold tabular-nums"
-            style={{ fontSize: "20px", color: ACCENT }}
-          >
+          <div className="mt-1 text-xl font-bold tabular-nums text-blue-600">
             {money(total)}
           </div>
         </div>
         {activeImage && !imageError && (
-          <div
-            className="h-12 w-12 shrink-0 overflow-hidden"
-            style={{ border: "1px solid var(--ink)", background: "var(--paper-shade)" }}
-          >
+          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               crossOrigin="anonymous"
@@ -91,15 +73,12 @@ export function SlipSharePreview({
         )}
       </div>
 
-      <div className="py-2">
-        <div
-          className="tp-faded flex items-center justify-between pb-1"
-          style={{ fontSize: "10px", fontWeight: 700 }}
-        >
+      <div className="py-3">
+        <div className="flex items-center justify-between pb-1.5 text-[11px] font-semibold text-slate-400">
           <span>ใครจ่ายเท่าไหร่</span>
           <span>ยอดที่ต้องโอน</span>
         </div>
-        <div className="space-y-0.5">
+        <div className="space-y-1">
           {debts.per_person.map((person) => {
             const isPayer = person.user_id === payerId;
             const isConfirmed = payments.some(
@@ -113,26 +92,24 @@ export function SlipSharePreview({
             return (
               <div
                 key={person.user_id}
-                className="flex items-center justify-between py-0.5"
-                style={{ fontSize: "13px", lineHeight: "1.3" }}
+                className="flex items-center justify-between py-0.5 text-sm"
               >
                 <div className="flex min-w-0 items-center gap-1.5 pr-2">
-                  <span className="truncate font-medium">{name}</span>
+                  <span className="truncate font-medium text-slate-800">{name}</span>
                   {isPayer && (
-                    <span
-                      className="shrink-0 px-1.5 py-0.5"
-                      style={{ fontSize: "9px", background: "var(--paper-shade)" }}
-                    >
+                    <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                       ผู้จ่าย
                     </span>
                   )}
                   {isConfirmed && !isPayer && (
-                    <span className="tp-faded shrink-0" style={{ fontSize: "9px" }}>
+                    <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
                       โอนแล้ว
                     </span>
                   )}
                 </div>
-                <span className="shrink-0 font-bold tabular-nums">{money(person.owed)}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-slate-900">
+                  {money(person.owed)}
+                </span>
               </div>
             );
           })}
@@ -140,80 +117,44 @@ export function SlipSharePreview({
       </div>
 
       {(vat > 0 || service > 0) && (
-        <div
-          className="tp-soft space-y-0.5 pb-1 pt-2"
-          style={{ fontSize: "10px", borderTop: "1px dashed var(--rule)" }}
-        >
+        <div className="space-y-1 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
           <div className="flex justify-between">
             <span>ยอดอาหาร</span>
-            <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>
-              {money(subtotal)}
-            </span>
+            <span className="font-medium tabular-nums text-slate-800">{money(subtotal)}</span>
           </div>
           {service > 0 && (
             <div className="flex justify-between">
               <span>Service Charge ({details.bill.service_charge_pct}%)</span>
-              <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>
-                {money(service)}
-              </span>
+              <span className="font-medium tabular-nums text-slate-800">{money(service)}</span>
             </div>
           )}
           {vat > 0 && (
             <div className="flex justify-between">
               <span>VAT ({details.bill.vat_pct}%)</span>
-              <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>
-                {money(vat)}
-              </span>
+              <span className="font-medium tabular-nums text-slate-800">{money(vat)}</span>
             </div>
           )}
         </div>
       )}
 
-      <div
-        className="mt-2.5 pt-2"
-        style={{ borderTop: "1px dashed var(--rule)", fontSize: "12px" }}
-      >
+      <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs">
         {payerPromptPay ? (
-          <div className="flex items-baseline justify-between">
-            <span className="tp-faded">พร้อมเพย์ ({payerName})</span>
-            <span className="font-mono font-bold tabular-nums">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-slate-500">พร้อมเพย์ ({payerName})</span>
+            <span className="font-semibold tabular-nums text-slate-900">
               {formatPromptPay(payerPromptPay)}
             </span>
           </div>
         ) : (
-          <div className="flex items-baseline justify-between">
-            <span className="tp-faded">โอนเงินให้</span>
-            <span className="font-semibold">{payerName}</span>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-slate-500">โอนเงินให้</span>
+            <span className="font-semibold text-slate-900">{payerName}</span>
           </div>
         )}
       </div>
 
-      <div className="mt-3 text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          crossOrigin="anonymous"
-          src="/thermal/mascot-result-ready.png"
-          alt="BillGang Mascot"
-          className="tp-px mx-auto mb-1"
-          width={48}
-          height={48}
-          style={{ width: "48px", height: "48px", imageRendering: "pixelated" }}
-        />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/thermal/assets/barcode.png"
-          alt="Barcode"
-          className="tp-px mx-auto"
-          width={140}
-          height={28}
-          style={{ width: "140px", height: "28px", objectFit: "contain" }}
-        />
-        <div
-          className="tp-faded mt-1.5 font-mono"
-          style={{ fontSize: "9px", letterSpacing: "0.1em" }}
-        >
-          THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ
-        </div>
+      <div className="mt-3 text-center text-[11px] text-slate-400">
+        BillGang · จ่ายแฟร์ เพื่อนอยู่ครบ
       </div>
     </div>
   );

@@ -23,11 +23,6 @@ interface StorySharePreviewProps {
   onImageError: () => void;
 }
 
-const ACCENT = "#c45c26";
-const INK = "#23211e";
-const PAPER = "#fbfaf6";
-const PAPER_SHADE = "#efece4";
-
 export function StorySharePreview({
   refObject,
   details,
@@ -48,45 +43,27 @@ export function StorySharePreview({
   return (
     <div
       ref={refObject}
-      className="tp-slip tp-tear-bot w-full max-w-[310px] text-left sm:max-w-[330px]"
-      style={{
-        padding: "18px 16px",
-        filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-      }}
+      className="w-full max-w-[320px] rounded-2xl border border-slate-200 bg-white p-5 text-left text-slate-900 shadow-sm sm:max-w-[340px]"
     >
-      {/* Header: Brand & Date */}
-      <div
-        className="flex items-center justify-between pb-2"
-        style={{ borderBottom: "2px solid var(--ink)", fontSize: "11px" }}
-      >
-        <span style={{ fontWeight: 800, letterSpacing: "0.16em" }}>BILLGANG</span>
-        <span className="tp-faded">{billDate}</span>
+      <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
+        <span className="font-bold tracking-tight text-blue-600">BillGang</span>
+        <span className="text-slate-400">{billDate}</span>
       </div>
 
-      {/* Bill Title & Total + Receipt Thumbnail */}
-      <div
-        className="flex items-center justify-between gap-3 py-3"
-        style={{ borderBottom: "1px dashed var(--ink)" }}
-      >
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 py-3.5">
         <div className="min-w-0 flex-1">
-          <span className="tp-faded block text-[10px] font-bold uppercase tracking-wider">
+          <span className="block text-[11px] font-semibold text-slate-400">
             {details.bill.status === "settled" ? "ชำระครบแล้ว" : "สรุปยอดบิล"}
           </span>
-          <h3 className="m-0 truncate font-bold" style={{ fontSize: "17px", lineHeight: 1.25 }}>
+          <h3 className="m-0 mt-0.5 truncate text-lg font-bold text-slate-900">
             {details.bill.name}
           </h3>
-          <div
-            className="mt-1 font-bold tabular-nums"
-            style={{ fontSize: "24px", color: ACCENT }}
-          >
+          <div className="mt-1 text-2xl font-bold tabular-nums text-blue-600">
             {money(total)}
           </div>
         </div>
         {activeImage && !imageError && (
-          <div
-            className="h-14 w-14 shrink-0 overflow-hidden"
-            style={{ border: "2px solid var(--ink)", background: "var(--paper-shade)" }}
-          >
+          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               crossOrigin="anonymous"
@@ -99,159 +76,91 @@ export function StorySharePreview({
         )}
       </div>
 
-      {/* Section Header: Inverse Band */}
-      <div
-        className="tp-band tp-band-latin my-2.5 text-center"
-        style={{
-          fontSize: "11px",
-          padding: "4px 8px",
-          letterSpacing: "0.14em",
-        }}
-      >
-        ใครจ่ายเท่าไหร่ · WHO PAYS WHAT
-      </div>
+      <div className="py-3">
+        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          ใครจ่ายเท่าไหร่ · Who pays what
+        </div>
 
-      {/* People List */}
-      <div className="space-y-1 py-1">
-        {debts.per_person.map((person) => {
-          const isPayer = person.user_id === payerId;
-          const isConfirmed = payments.some(
-            (p) =>
-              p.from_user_id === person.user_id &&
-              p.to_user_id === payerId &&
-              p.status === "confirmed",
-          );
-          const email = person.user?.email?.endsWith("@billgang.local") ? "" : person.user?.email;
-          const name = person.user?.display_name || email || "สมาชิก";
-          return (
-            <div
-              key={person.user_id}
-              className="flex items-center justify-between px-1 py-1.5"
-              style={{ fontSize: "13px" }}
-            >
-              <div className="flex min-w-0 items-center gap-1.5 pr-2">
-                <span className="truncate font-semibold">{name}</span>
-                {isPayer && (
-                  <span
-                    className="shrink-0 px-1.5 py-0.5 font-bold"
-                    style={{
-                      fontSize: "9px",
-                      background: INK,
-                      color: PAPER,
-                    }}
-                  >
-                    คนจ่าย
-                  </span>
-                )}
-                {isConfirmed && !isPayer && (
-                  <span
-                    className="shrink-0 px-1.5 py-0.5 font-bold"
-                    style={{
-                      fontSize: "9px",
-                      background: PAPER_SHADE,
-                      color: INK,
-                    }}
-                  >
-                    โอนแล้ว
-                  </span>
-                )}
+        <div className="space-y-1.5">
+          {debts.per_person.map((person) => {
+            const isPayer = person.user_id === payerId;
+            const isConfirmed = payments.some(
+              (p) =>
+                p.from_user_id === person.user_id &&
+                p.to_user_id === payerId &&
+                p.status === "confirmed",
+            );
+            const email = person.user?.email?.endsWith("@billgang.local") ? "" : person.user?.email;
+            const name = person.user?.display_name || email || "สมาชิก";
+            return (
+              <div
+                key={person.user_id}
+                className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-2 text-sm"
+              >
+                <div className="flex min-w-0 items-center gap-1.5 pr-2">
+                  <span className="truncate font-semibold text-slate-900">{name}</span>
+                  {isPayer && (
+                    <span className="shrink-0 rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      คนจ่าย
+                    </span>
+                  )}
+                  {isConfirmed && !isPayer && (
+                    <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                      โอนแล้ว
+                    </span>
+                  )}
+                </div>
+                <span className="shrink-0 font-bold tabular-nums text-slate-900">
+                  {money(person.owed)}
+                </span>
               </div>
-              <span className="shrink-0 font-bold tabular-nums">{money(person.owed)}</span>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
-      {/* Extra line items (subtotal, service, vat) if any */}
       {(vat > 0 || service > 0) && (
-        <>
-          <hr className="tp-dash" style={{ margin: "10px 0 8px" }} />
-          <div className="tp-soft space-y-1" style={{ fontSize: "11px" }}>
-            <div className="flex justify-between">
-              <span>ยอดรวมอาหาร</span>
-              <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>
-                {money(subtotal)}
-              </span>
-            </div>
-            {service > 0 && (
-              <div className="flex justify-between">
-                <span>Service Charge ({details.bill.service_charge_pct}%)</span>
-                <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>
-                  {money(service)}
-                </span>
-              </div>
-            )}
-            {vat > 0 && (
-              <div className="flex justify-between">
-                <span>VAT ({details.bill.vat_pct}%)</span>
-                <span className="font-medium tabular-nums" style={{ color: "var(--ink)" }}>
-                  {money(vat)}
-                </span>
-              </div>
-            )}
+        <div className="space-y-1 border-t border-slate-100 py-2.5 text-xs text-slate-500">
+          <div className="flex justify-between">
+            <span>ยอดรวมอาหาร</span>
+            <span className="font-medium tabular-nums text-slate-800">{money(subtotal)}</span>
           </div>
-        </>
+          {service > 0 && (
+            <div className="flex justify-between">
+              <span>Service Charge ({details.bill.service_charge_pct}%)</span>
+              <span className="font-medium tabular-nums text-slate-800">{money(service)}</span>
+            </div>
+          )}
+          {vat > 0 && (
+            <div className="flex justify-between">
+              <span>VAT ({details.bill.vat_pct}%)</span>
+              <span className="font-medium tabular-nums text-slate-800">{money(vat)}</span>
+            </div>
+          )}
+        </div>
       )}
 
-      {/* PromptPay / Transfer target */}
-      <hr className="tp-dash" style={{ margin: "10px 0" }} />
-      <div
-        className="p-2.5"
-        style={{
-          background: PAPER_SHADE,
-          border: "1px solid rgba(35, 33, 30, 0.12)",
-        }}
-      >
+      <div className="mt-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
         {payerPromptPay ? (
           <div>
-            <div className="flex items-center justify-between text-[11px] tp-faded">
+            <div className="flex items-center justify-between text-xs text-slate-500">
               <span>โอนเงินเข้าพร้อมเพย์</span>
-              <span className="font-medium">{payerName}</span>
+              <span className="font-medium text-slate-700">{payerName}</span>
             </div>
-            <div className="mt-1 flex items-baseline justify-between">
-              <span
-                className="font-mono font-bold tabular-nums"
-                style={{ fontSize: "16px", color: ACCENT, letterSpacing: "0.06em" }}
-              >
-                {formatPromptPay(payerPromptPay)}
-              </span>
+            <div className="mt-1 text-base font-bold tabular-nums text-blue-700">
+              {formatPromptPay(payerPromptPay)}
             </div>
           </div>
         ) : (
-          <div className="flex items-baseline justify-between text-[12px]">
-            <span className="tp-faded">โอนเงินให้</span>
-            <span className="font-bold">{payerName}</span>
+          <div className="flex items-baseline justify-between text-xs">
+            <span className="text-slate-500">โอนเงินให้</span>
+            <span className="font-bold text-slate-900">{payerName}</span>
           </div>
         )}
       </div>
 
-      {/* Footer Barcode & Tagline with Mascot */}
-      <div className="mt-3.5 text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          crossOrigin="anonymous"
-          src="/thermal/mascot-result-ready.png"
-          alt="BillGang Mascot"
-          className="tp-px mx-auto mb-1.5"
-          width={56}
-          height={56}
-          style={{ width: "56px", height: "56px", imageRendering: "pixelated" }}
-        />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/thermal/assets/barcode.png"
-          alt="Barcode"
-          className="tp-px mx-auto"
-          width={180}
-          height={36}
-          style={{ width: "180px", height: "36px", objectFit: "contain" }}
-        />
-        <div
-          className="tp-faded mt-2 font-mono"
-          style={{ fontSize: "10px", letterSpacing: "0.12em" }}
-        >
-          THANK YOU · จ่ายแฟร์ เพื่อนอยู่ครบ
-        </div>
+      <div className="mt-3.5 text-center text-[11px] text-slate-400">
+        BillGang · จ่ายแฟร์ เพื่อนอยู่ครบ
       </div>
     </div>
   );

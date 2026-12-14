@@ -6,7 +6,7 @@ import { money } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type { BillDetails, DebtSummary, Payment, Transfer, User } from "@/lib/types";
 import { Avatar } from "@/components/ui";
-import { panelStyle, paymentHref, transferPayment } from "./constants";
+import { paymentHref, transferPayment } from "./constants";
 
 interface BillPendingTransfersProps {
   billId: string;
@@ -38,24 +38,16 @@ export function BillPendingTransfers({
   const { t } = useI18n();
 
   return (
-    <div className="mb-3" style={panelStyle}>
-      <div className="mb-3 pb-3" style={{ borderBottom: "1px dashed var(--rule)" }}>
-        <div className="font-bold" style={{ fontSize: "15px" }}>
+    <section className="mb-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+      <div className="mb-3 border-b border-slate-100 pb-3">
+        <h2 className="m-0 text-sm font-semibold text-slate-900">
           {t("summary.pendingPayments")}
-        </div>
-        <div className="tp-faded" style={{ fontSize: "12px" }}>
-          {t("paid.title")}
-        </div>
+        </h2>
+        <div className="mt-0.5 text-xs text-slate-500">{t("paid.title")}</div>
       </div>
 
       {debts.transfers.length === 0 ? (
-        <p
-          className="tp-soft m-0 px-3 py-2.5"
-          style={{
-            fontSize: "13px",
-            background: "var(--paper-shade)",
-          }}
-        >
+        <p className="m-0 rounded-xl bg-emerald-50 px-3.5 py-3 text-xs font-medium text-emerald-700">
           {details.bill.status === "settled"
             ? t("summary.allSettled")
             : markingPaid
@@ -80,68 +72,55 @@ export function BillPendingTransfers({
             return (
               <li
                 key={`${transfer.from_user_id}-${transfer.to_user_id}-${index}`}
-                className="flex items-center justify-between gap-3 px-3 py-2.5"
-                style={{ background: "var(--paper-shade)" }}
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/75 px-3 py-2.5"
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <Avatar user={getPersonUser(transfer.from_user_id)} />
+                  <Avatar size="small" user={getPersonUser(transfer.from_user_id)} />
                   <span className="min-w-0">
-                    <strong className="block truncate" style={{ fontSize: "13px" }}>
+                    <strong className="block truncate text-sm font-semibold text-slate-900">
                       {getPersonName(transfer.from_user_id)}
                     </strong>
-                    <small className="tp-soft block" style={{ fontSize: "11px" }}>
+                    <small className="block truncate text-xs text-slate-500">
                       {t("summary.transferPrompt")} {getPersonName(transfer.to_user_id)}
                     </small>
                   </span>
                 </span>
                 {payment?.status === "confirmed" ? (
-                  <span
-                    className="inline-flex items-center gap-1 font-bold"
-                    style={{ fontSize: "11px" }}
-                  >
-                    <CheckCircle2 size={12} />
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                    <CheckCircle2 size={13} />
                     {t("summary.paidBadge")}
                   </span>
                 ) : viewOnly ? (
-                  <span className="font-bold" style={{ fontSize: "13px" }}>
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
                     {money(transfer.amount)}
                   </span>
                 ) : isLocalTransfer ? (
                   <button
                     type="button"
-                    className="tp-btn cursor-pointer"
+                    className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
                     disabled={confirmingTransfer === transferKey}
                     onClick={() => onSelectTransferToConfirm(transfer)}
-                    style={{
-                      minHeight: "36px",
-                      padding: "0 12px",
-                      fontSize: "12px",
-                    }}
                   >
                     {confirmingTransfer === transferKey
                       ? t("common.saving")
-                      : t("summary.markPaid")}
+                      : `${t("summary.markPaid")} · ${money(transfer.amount)}`}
                   </button>
                 ) : isMine ? (
                   <Link
-                    className="tp-btn inline-flex no-underline"
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white no-underline transition-colors hover:bg-blue-700"
                     href={paymentHref(billId, transfer, payment)}
-                    style={{
-                      minHeight: "36px",
-                      padding: "0 12px",
-                      fontSize: "12px",
-                      gap: "4px",
-                    }}
                   >
-                    {payment ? t("summary.confirmPayment") : money(transfer.amount)}
+                    <span>
+                      {payment ? t("summary.confirmPayment") : money(transfer.amount)}
+                    </span>
                     <ArrowRight size={14} />
                   </Link>
                 ) : payment ? (
-                  <span className="tp-faded font-bold" style={{ fontSize: "11px" }}>
+                  <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
                     {t("paid.waitingPayerConfirm")}
                   </span>
                 ) : (
-                  <span className="font-bold" style={{ fontSize: "13px" }}>
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
                     {money(transfer.amount)}
                   </span>
                 )}
@@ -150,6 +129,6 @@ export function BillPendingTransfers({
           })}
         </ul>
       )}
-    </div>
+    </section>
   );
 }

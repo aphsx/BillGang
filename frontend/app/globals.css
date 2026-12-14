@@ -1,19 +1,54 @@
-@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #2c3246;
-  --color-muted: #8e95a9;
-  --color-line: #dcdfea;
-  --color-blue: #4e54c8;
-  --color-blue-dark: #4146aa;
-  --color-soft: #e4e6ff;
-  --color-input: #f2f4fc;
-  --color-green: #34c759;
-  --color-success: #27ae60;
-  --color-red: #e84545;
-  --color-bg: #f6f8fd;
-  --font-sans: "Roboto", Arial, sans-serif;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
+  --color-blue: #2563eb;
+  --color-blue-dark: #1d4ed8;
+  --color-soft: #eff6ff;
+  --color-input: #f8fafc;
+  --color-green: #059669;
+  --color-success: #059669;
+  --color-red: #dc2626;
+  --color-bg: #f8fafc;
+  --font-sans: "Inter", "IBM Plex Sans Thai", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --border: #e2e8f0;
+  --ink: #0f172a;
+  --ink-soft: #475569;
+  --ink-muted: #64748b;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --warning: #d97706;
+  --warning-soft: #fffbeb;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+}
+
+html,
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 html,

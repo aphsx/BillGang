@@ -13,7 +13,7 @@ export function ReceiptLightbox({ imageUrl, onClose }: ReceiptLightboxProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 px-4 backdrop-blur-xs"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -21,17 +21,9 @@ export function ReceiptLightbox({ imageUrl, onClose }: ReceiptLightboxProps) {
     >
       <button
         type="button"
-        className="tp-btn tp-btn-paper absolute right-4 top-4 cursor-pointer"
+        className="absolute right-4 top-4 grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white/90 text-slate-900 shadow-md hover:bg-white"
         onClick={onClose}
         aria-label={t("common.close")}
-        style={{
-          minHeight: "40px",
-          minWidth: "40px",
-          padding: 0,
-          justifyContent: "center",
-          border: "2px solid var(--ink)",
-          boxShadow: "none",
-        }}
       >
         <X size={18} />
       </button>
@@ -39,7 +31,7 @@ export function ReceiptLightbox({ imageUrl, onClose }: ReceiptLightboxProps) {
       <img
         src={imageUrl}
         alt="Receipt"
-        className="max-h-[85vh] max-w-full border-2 border-[var(--ink)] object-contain"
+        className="max-h-[85vh] max-w-full rounded-xl object-contain shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       />
     </div>

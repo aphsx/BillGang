@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronRight, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { api, money } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -43,7 +43,7 @@ function remapAllocationKeys(
 function AssignContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user, patchUser } = useAuth();
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [selectedUserId, setSelectedUserId] = useState("");
@@ -533,32 +533,36 @@ function AssignContent() {
   const allocatedUnits = Object.values(allocation).reduce((sum, quantity) => sum + quantity, 0);
   const remainingUnits = splitItem ? Math.max(splitItem.quantity - allocatedUnits, 0) : 0;
 
+  const unassignedCount = details
+    ? details.items.filter((item) => assignedIdsForItem(item).size === 0).length
+    : 0;
+
   if (!details) {
     return (
       <>
-        <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
+        <main className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
           {error ? (
-            <div className="tp-alert tp-alert-error" role="alert">
+            <div
+              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+              role="alert"
+            >
               {error}
             </div>
           ) : (
             <MascotLoading fullScreen={false} />
           )}
-        </div>
-        <div className="fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2">
-          <button
-            type="button"
-            className="tp-btn"
-            disabled
-            style={{
-              width: "100%",
-              minHeight: "48px",
-              justifyContent: "center",
-              fontSize: "14px",
-            }}
-          >
-            {t("assign.proceedToSummary")}
-          </button>
+        </main>
+        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-xs">
+          <div className="mx-auto w-full max-w-md px-4 py-3">
+            <button
+              type="button"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white opacity-50"
+              disabled
+            >
+              <span>{t("assign.proceedToSummary")}</span>
+              <ArrowRight size={16} />
+            </button>
+          </div>
         </div>
       </>
     );
@@ -566,101 +570,105 @@ function AssignContent() {
 
   return (
     <>
-      <div className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
-        <div
-          className="receipt-title mb-4 truncate"
-          style={{ fontWeight: 700, WebkitTextStroke: "0.35px currentColor" }}
-        >
-          {details.bill.name}
+      <main className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
+        <div className="mb-4 flex items-baseline justify-between gap-3">
+          <h1 className="m-0 truncate text-lg font-bold text-slate-900">{details.bill.name}</h1>
+          <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-600">
+            {money(total)}
+          </span>
         </div>
 
+        {/* Payer selector card */}
         <button
           type="button"
-          className="tp-slip tp-tear-bot mb-3 flex w-full cursor-pointer items-center gap-3 text-left"
+          className="mb-3 flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-2xs transition-colors hover:border-slate-300"
           data-testid="payer-toggle"
           onClick={() => setPayerOpen(!payerOpen)}
-          style={{
-            padding: "12px 14px",
-            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-          }}
         >
-          <span className="min-w-0 flex-1">
-            <span className="label tp-faded block" style={{ fontSize: "11px" }}>
-              {t("summary.payer")}
+          <span className="flex min-w-0 flex-1 items-center gap-2.5">
+            {payer && <Avatar size="small" user={payer.user} />}
+            <span className="min-w-0">
+              <span className="block text-[11px] font-medium text-slate-500">
+                {t("summary.payer")}
+              </span>
+              <strong className="block truncate text-sm font-semibold text-slate-900">
+                {payer ? fullName(payer.user) : t("summary.selectPayer")}
+              </strong>
             </span>
-            <strong style={{ fontSize: "15px" }}>
-              {payer ? fullName(payer.user) : t("summary.selectPayer")}
-            </strong>
           </span>
-          <span className="tp-faded">›</span>
+          <ChevronDown
+            size={17}
+            className={`shrink-0 text-slate-400 transition-transform ${payerOpen ? "rotate-180" : ""}`}
+          />
         </button>
 
         {payerOpen && (
           <div
-            className="tp-slip tp-tear-bot mb-3"
+            className="mb-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs"
             data-testid="payer-list"
-            style={{
-              padding: "14px",
-              filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-            }}
           >
-            <strong className="mb-2 block" style={{ fontSize: "14px" }}>
+            <div className="mb-2 text-xs font-semibold text-slate-500">
               {t("summary.whoPaid")}
-            </strong>
-            {orderedMembers.map((member) => {
-              const isOwner = member.user_id === details.bill.created_by;
-              return (
-                <div
-                  className="flex w-full items-center gap-1.5 py-2"
-                  key={member.user_id}
-                >
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left"
-                    data-testid={`payer-${member.user_id}`}
-                    onClick={() => void setPayer(member.user_id)}
+            </div>
+            <div className="grid gap-1">
+              {orderedMembers.map((member) => {
+                const isOwner = member.user_id === details.bill.created_by;
+                const isPayer = details.bill.paid_by === member.user_id;
+                return (
+                  <div
+                    className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-slate-50"
+                    key={member.user_id}
                   >
-                    <Avatar size="small" user={member.user} />
-                    <span className="min-w-0 flex-1 truncate">{fullName(member.user)}</span>
-                    {details.bill.paid_by === member.user_id && <Check size={18} />}
-                  </button>
-                  <button
-                    type="button"
-                    className="grid h-8 w-8 shrink-0 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
-                    aria-label={t("assign.editName")}
-                    data-testid={`edit-person-${member.user_id}`}
-                    onClick={() => openEditName(member.user_id)}
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  {!isOwner && (
                     <button
                       type="button"
-                      className="grid h-8 w-8 shrink-0 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
-                      aria-label={t("assign.removePerson")}
-                      data-testid={`remove-person-${member.user_id}`}
-                      onClick={() => void removePerson(member.user_id)}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left"
+                      data-testid={`payer-${member.user_id}`}
+                      onClick={() => void setPayer(member.user_id)}
                     >
-                      <Trash2 size={14} />
+                      <Avatar size="small" user={member.user} />
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">
+                        {fullName(member.user)}
+                      </span>
+                      {isPayer && <Check size={16} className="shrink-0 text-blue-600" />}
                     </button>
-                  )}
-                </div>
-              );
-            })}
+                    <button
+                      type="button"
+                      className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      aria-label={t("assign.editName")}
+                      data-testid={`edit-person-${member.user_id}`}
+                      onClick={() => openEditName(member.user_id)}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    {!isOwner && (
+                      <button
+                        type="button"
+                        className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
+                        aria-label={t("assign.removePerson")}
+                        data-testid={`remove-person-${member.user_id}`}
+                        onClick={() => void removePerson(member.user_id)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
-        <div
-          className="tp-slip tp-tear-bot mb-3"
-          style={{
-            padding: "12px 14px",
-            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-          }}
-        >
-          <span className="label tp-faded mb-2 block" style={{ fontSize: "11px" }}>
-            {t("summary.assignedTo")}
-          </span>
-          <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-2">
+        {/* Person selector */}
+        <section className="mb-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-700">
+              {locale === "th" ? "1. เลือกคน" : "1. Pick a person"}
+            </span>
+            <span className="text-[11px] text-slate-400">
+              {orderedMembers.length} {t("common.members")}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {orderedMembers.map((member) => {
               const selected = selectedUserId === member.user_id;
               return (
@@ -670,78 +678,78 @@ function AssignContent() {
                   data-testid={`assign-person-${member.user_id}`}
                   aria-pressed={selected}
                   onClick={() => setSelectedUserId(member.user_id)}
-                  className="grid w-14 flex-none cursor-pointer justify-items-center gap-1 border-0 bg-transparent p-0 text-xs"
-                  style={{
-                    fontWeight: selected ? 700 : 400,
-                    color: selected ? "var(--accent)" : "var(--ink-faded)",
-                  }}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full border py-1 pl-1.5 pr-3 text-xs font-semibold transition-all ${
+                    selected
+                      ? "border-blue-600 bg-blue-600 text-white shadow-2xs"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                  }`}
                 >
-                  <span
-                    className="grid h-8 w-8 place-items-center overflow-hidden"
-                    style={{
-                      border: selected ? "2px solid var(--accent)" : "2px solid var(--ink)",
-                      background: "var(--paper-shade)",
-                    }}
-                  >
-                    <Avatar size="tiny" className="h-6 w-6 rounded-none text-xs" user={member.user} />
-                  </span>
-                  <span className="text-center text-[11px] leading-tight">
-                    {shortName(member.user)}
-                  </span>
+                  <Avatar
+                    size="tiny"
+                    className={`h-6 w-6 text-[11px] ${selected ? "bg-white/20 text-white" : ""}`}
+                    user={member.user}
+                  />
+                  <span className="max-w-20 truncate">{shortName(member.user)}</span>
                 </button>
               );
             })}
             <button
               type="button"
-              className="grid w-14 flex-none cursor-pointer justify-items-center gap-1 border-0 bg-transparent p-0 text-xs"
-              style={{ color: "var(--accent)" }}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-dashed border-blue-300 bg-blue-50/50 px-3 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-50"
               data-testid="add-person"
               onClick={() => setAddPersonOpen(true)}
             >
-              <span
-                className="grid h-8 w-8 place-items-center"
-                style={{ border: "2px dashed var(--accent)" }}
-              >
-                <Plus size={17} />
-              </span>
-              <span className="text-center text-[11px] leading-tight">+</span>
+              <Plus size={14} />
+              <span>{locale === "th" ? "เพิ่มคน" : "Add"}</span>
             </button>
           </div>
-        </div>
+        </section>
 
         {error && (
-          <div className="tp-alert tp-alert-error mb-3" role="alert">
+          <div
+            className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+            role="alert"
+          >
             {error}
           </div>
         )}
 
-        <div
-          className="tp-slip tp-tear-bot mb-3"
-          style={{
-            padding: "14px",
-            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-          }}
-        >
-          <div className="mb-3">
-            <div className="font-bold" style={{ fontSize: "15px" }}>
-              {selectedMember
-                ? t("assign.selectPeople", { name: shortName(selectedMember.user) })
-                : t("assign.assignToMembers")}
+        {/* Items list */}
+        <section className="mb-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <div>
+              <div className="text-xs font-semibold text-slate-700">
+                {selectedMember
+                  ? locale === "th"
+                    ? `2. แตะรายการที่ ${shortName(selectedMember.user)} สั่ง`
+                    : `2. Tap items for ${shortName(selectedMember.user)}`
+                  : t("assign.assignToMembers")}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500">
+                {unassignedCount > 0
+                  ? locale === "th"
+                    ? `เหลืออีก ${unassignedCount} รายการที่ยังไม่ได้เลือกคน`
+                    : `${unassignedCount} unassigned item${unassignedCount > 1 ? "s" : ""}`
+                  : locale === "th"
+                    ? "ครบทุกรายการแล้ว"
+                    : "All items assigned"}
+              </div>
             </div>
-            <div className="tp-faded" style={{ fontSize: "12px" }}>
-              {money(total)} · {details.items.length}
-            </div>
+            <span className="text-xs font-medium tabular-nums text-slate-400">
+              {details.items.length} {t("summary.items")}
+            </span>
           </div>
 
           <ul className="m-0 grid list-none gap-2 p-0">
             {details.items.length === 0 ? (
-              <li className="tp-faded" style={{ fontSize: "13px" }}>
+              <li className="py-4 text-center text-sm text-slate-400">
                 {t("items.noItemsYet")}
               </li>
             ) : (
               details.items.map((item) => {
                 const assigned = assignedIdsForItem(item);
                 const selectedHasItem = Boolean(selectedUserId && assigned.has(selectedUserId));
+                const isUnassigned = assigned.size === 0;
                 const stackedUsers = details.members
                   .filter((member) => assigned.has(member.user_id))
                   .map((member) => member.user);
@@ -749,97 +757,105 @@ function AssignContent() {
                   <li key={item.id}>
                     <button
                       type="button"
-                      className="flex w-full min-w-0 cursor-pointer items-center gap-3 border-2 border-[var(--ink)] px-3 py-2.5 text-left"
-                      style={{
-                        background: selectedHasItem ? "var(--paper-shade)" : "var(--paper)",
-                        borderColor: selectedHasItem ? "var(--accent)" : "var(--ink)",
-                      }}
+                      className={`flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
+                        selectedHasItem
+                          ? "border-blue-500 bg-blue-50/70"
+                          : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60"
+                      }`}
                       data-testid={`assign-item-${item.id}`}
                       data-assigned={selectedHasItem ? "true" : "false"}
                       onClick={() =>
                         item.quantity === 1 ? void toggleItem(item) : openSplit(item)
                       }
                     >
+                      <span
+                        className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-colors ${
+                          selectedHasItem
+                            ? "border-blue-600 bg-blue-600 text-white"
+                            : isUnassigned
+                              ? "border-amber-300 bg-amber-50"
+                              : "border-slate-300 bg-white"
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {selectedHasItem ? (
+                          <Check size={13} strokeWidth={2.8} />
+                        ) : isUnassigned ? (
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                        ) : null}
+                      </span>
+
                       <span className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 truncate">
-                          <strong className="truncate" style={{ fontSize: "14px" }}>
+                          <strong className="truncate text-sm font-semibold text-slate-900">
                             {item.name}
                           </strong>
                           {item.unit_price < 0 && (
-                            <span
-                              className="shrink-0 px-1.5 py-0.5 font-bold"
-                              style={{
-                                fontSize: "9px",
-                                background: "var(--accent)",
-                                color: "var(--paper)",
-                                letterSpacing: "0.05em",
-                              }}
-                            >
+                            <span className="shrink-0 rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
                               ส่วนลด
                             </span>
                           )}
                         </div>
                         <span
-                          className="block font-medium"
-                          style={{
-                            fontSize: "12px",
-                            color: item.unit_price < 0 ? "var(--accent)" : "var(--ink-faded)",
-                          }}
+                          className={`mt-0.5 block text-xs tabular-nums ${
+                            item.unit_price < 0 ? "font-medium text-blue-600" : "text-slate-500"
+                          }`}
                         >
-                          x{item.quantity} · {money(item.unit_price)}
+                          ×{item.quantity} · {money(item.unit_price)}
                         </span>
                       </span>
+
                       <AvatarStack users={stackedUsers} />
-                      {item.quantity > 1 && <span className="tp-faded">›</span>}
+                      {item.quantity > 1 && (
+                        <ChevronRight size={16} className="shrink-0 text-slate-400" />
+                      )}
                     </button>
                   </li>
                 );
               })
             )}
           </ul>
-        </div>
-      </div>
+        </section>
+      </main>
 
-      <div className="fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2">
-        <button
-          type="button"
-          className="tp-btn"
-          onClick={() => continueToSummary()}
-          disabled={savingBill}
-          style={{
-            width: "100%",
-            minHeight: "48px",
-            justifyContent: "center",
-            fontSize: "14px",
-          }}
-        >
-          {savingBill ? t("common.saving") : t("assign.proceedToSummary")}
-        </button>
+      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-xs">
+        <div className="mx-auto w-full max-w-md px-4 py-3">
+          <button
+            type="button"
+            className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => continueToSummary()}
+            disabled={savingBill}
+          >
+            <span>{savingBill ? t("common.saving") : t("assign.proceedToSummary")}</span>
+            <ArrowRight size={16} />
+          </button>
+        </div>
       </div>
 
       {(addPersonOpen || editingUserId) && (
         <div
-          className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-5"
+          className="fixed inset-0 z-50 grid place-items-end bg-slate-900/40 px-4 pb-5 backdrop-blur-[1px] sm:place-items-center"
           role="dialog"
           aria-modal="true"
         >
           <form
-            className="tp-slip tp-tear-top w-full max-w-md"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
             onSubmit={editingUserId ? saveEditName : addPerson}
-            style={{ padding: "20px 18px" }}
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <div className="font-bold" style={{ fontSize: "16px" }}>
-                  {editingUserId ? t("assign.editName") : "+"}
-                </div>
-                <p className="tp-faded" style={{ fontSize: "13px", margin: "4px 0 0" }}>
-                  {t("profile.displayName")}
-                </p>
+                <h2 className="m-0 text-base font-bold text-slate-900">
+                  {editingUserId
+                    ? t("assign.editName")
+                    : locale === "th"
+                      ? "เพิ่มเพื่อนในบิล"
+                      : "Add person"}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">{t("profile.displayName")}</p>
               </div>
               <button
                 type="button"
-                className="grid h-9 w-9 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 aria-label="Close"
                 onClick={() => {
                   setAddPersonOpen(false);
@@ -850,40 +866,35 @@ function AssignContent() {
                 <X size={18} />
               </button>
             </div>
-            <label className="label tp-faded mb-1.5 block" style={{ fontSize: "12px" }} htmlFor="person-name">
+            <label
+              className="mb-1.5 block text-xs font-semibold text-slate-700"
+              htmlFor="person-name"
+            >
               {t("profile.displayName")}
             </label>
             <input
               id="person-name"
-              className="tp-input"
+              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/15"
               autoFocus
               value={personName}
               onChange={(event) => setPersonName(event.target.value)}
               maxLength={255}
-              style={{ minHeight: "44px" }}
             />
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                className="tp-btn tp-btn-paper"
+                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 onClick={() => {
                   setAddPersonOpen(false);
                   setEditingUserId(null);
                   setPersonName("");
-                }}
-                style={{
-                  minHeight: "48px",
-                  justifyContent: "center",
-                  border: "2px solid var(--ink)",
-                  boxShadow: "none",
                 }}
               >
                 {t("common.cancel")}
               </button>
               <button
                 type="submit"
-                className="tp-btn"
-                style={{ minHeight: "48px", justifyContent: "center" }}
+                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700"
               >
                 {t("common.ok")}
               </button>
@@ -894,23 +905,23 @@ function AssignContent() {
 
       {splitItem && (
         <div
-          className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-5"
+          className="fixed inset-0 z-50 grid place-items-end bg-slate-900/40 px-4 pb-5 backdrop-blur-[1px] sm:place-items-center"
           role="dialog"
           aria-modal="true"
         >
-          <div className="tp-slip tp-tear-top w-full max-w-md" style={{ padding: "20px 18px" }}>
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="font-bold" style={{ fontSize: "16px" }}>
-                  {shortName(selectedMember?.user)}
-                </div>
-                <p className="tp-faded" style={{ fontSize: "13px", margin: "4px 0 0" }}>
-                  {splitItem.name} · x{splitItem.quantity}
+                <h2 className="m-0 truncate text-base font-bold text-slate-900">
+                  {splitItem.name}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {shortName(selectedMember?.user)} · ×{splitItem.quantity}
                 </p>
               </div>
               <button
                 type="button"
-                className="grid h-9 w-9 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 aria-label="Close"
                 onClick={closeSplit}
               >
@@ -919,50 +930,53 @@ function AssignContent() {
             </div>
 
             {selectedMember && (
-              <div className="mb-3 flex items-center gap-2 border-2 border-[var(--ink)] px-3 py-2">
+              <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
                 <Avatar size="small" user={selectedMember.user} />
-                <span className="min-w-0 flex-1 truncate font-bold">
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
                   {shortName(selectedMember.user)}
                 </span>
                 <button
                   type="button"
-                  className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer disabled:opacity-40"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40"
                   onClick={() => changeAllocation(selectedMember.user_id, -1)}
                   disabled={(allocation[selectedMember.user_id] || 0) === 0}
+                  aria-label="decrease"
                 >
-                  −
+                  <Minus size={14} />
                 </button>
-                <strong className="tp-num w-5 text-center">
+                <strong className="w-6 text-center text-sm font-bold tabular-nums text-slate-900">
                   {allocation[selectedMember.user_id] || 0}
                 </strong>
                 <button
                   type="button"
-                  className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer disabled:opacity-40"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40"
                   onClick={() => changeAllocation(selectedMember.user_id, 1)}
                   disabled={(allocation[selectedMember.user_id] || 0) >= splitItem.quantity}
+                  aria-label="increase"
                 >
-                  <Plus size={15} />
+                  <Plus size={14} />
                 </button>
               </div>
             )}
 
             <div
-              className="mb-3 border-2 border-[var(--ink)] px-3 py-2 text-center text-sm font-bold"
-              style={{
-                background: remainingUnits === 0 ? "var(--paper-shade)" : "var(--paper)",
-                color: remainingUnits === 0 ? "var(--accent)" : "var(--ink)",
-              }}
+              className={`mb-4 rounded-xl px-3 py-2 text-center text-xs font-semibold ${
+                remainingUnits === 0
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-amber-50 text-amber-700"
+              }`}
             >
               {remainingUnits === 0
                 ? t("assign.allAssigned")
-                : `${remainingUnits} / ${splitItem.quantity}`}
+                : locale === "th"
+                  ? `เหลืออีก ${remainingUnits} จาก ${splitItem.quantity}`
+                  : `${remainingUnits} of ${splitItem.quantity} remaining`}
             </div>
 
             <button
               type="button"
-              className="tp-btn w-full"
+              className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700"
               onClick={saveAllocation}
-              style={{ minHeight: "48px", justifyContent: "center" }}
             >
               {t("common.done")}
             </button>

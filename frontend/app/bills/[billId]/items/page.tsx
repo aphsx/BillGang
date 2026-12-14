@@ -12,8 +12,8 @@ import { useI18n } from "@/lib/i18n";
 import { MascotLoading } from "@/components/mascot-loading";
 import { HeaderActions } from "@/components/app-frame";
 import { AddItemBar, ScanReceiptButton } from "@/components/static-chrome";
-
 import { OcrLoading } from "@/components/ocr-loading";
+
 const OCR_MAX_WAIT_MS = 90_000;
 const OCR_DRAFT_KEY = (billId: string) => `billgang:ocr-draft:${billId}`;
 
@@ -33,7 +33,7 @@ function ItemsPageContent() {
   const { billId } = useParams<{ billId: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ocrState = searchParams.get("ocr");
   const [details, setDetails] = useState<BillDetails | null>(null);
   const [form, setForm] = useState({ name: "", quantity: "1", price: "" });
@@ -121,6 +121,7 @@ function ItemsPageContent() {
       setError("Enter an item name and price");
       return;
     }
+    setError("");
     const optimistic: BillItem = {
       id: `pending-${Date.now()}`,
       bill_id: billId,
@@ -218,9 +219,10 @@ function ItemsPageContent() {
   }
 
   const displayedItems = [...(details?.items ?? []), ...draftItems];
+  const subtotal = displayedItems.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
   const reviewingOcr = ocrState === "review";
   const waitingForOcr = ocrState === "processing" && ocrLoading;
-  const canFinish = Boolean(details) && !waitingForOcr && (!reviewingOcr || draftBill);
+  const canFinish = Boolean(details) && !waitingForOcr && (!reviewingOcr || Boolean(draftBill));
 
   if (waitingForOcr) return <OcrLoading />;
 
@@ -229,41 +231,40 @@ function ItemsPageContent() {
       <HeaderActions>
         <button
           type="button"
-          className="tp-btn tp-btn-paper"
+          className="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={saving || !canFinish}
           onClick={() => void finishItems()}
-          style={{
-            minHeight: "32px",
-            padding: "0 12px",
-            fontSize: "12px",
-            boxShadow: "none",
-          }}
         >
           {saving ? t("common.saving") : t("common.done")}
         </button>
       </HeaderActions>
 
-      <div className="mx-auto w-full max-w-md px-4 pb-72 pt-4">
-        <div className="mb-4 flex items-center gap-3">
-          <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-            <div
-              className="receipt-title truncate"
-              style={{ fontWeight: 700, WebkitTextStroke: "0.35px currentColor" }}
-            >
+      <main className="mx-auto w-full max-w-md px-4 pb-60 pt-4">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="m-0 truncate text-lg font-bold text-slate-900">
               {details?.bill.name || "\u00a0"}
-            </div>
-            <ScanReceiptButton billId={billId} />
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              {displayedItems.length} {t("summary.items")} · {money(subtotal)}
+            </p>
           </div>
-          <div
-            className="tp-sprite tp-clip-adding-up shrink-0"
-            style={{ ["--s" as string]: 1.1 }}
-            role="img"
-            aria-hidden="true"
-          />
+          <ScanReceiptButton billId={billId} />
         </div>
 
+        {reviewingOcr && (
+          <div className="mb-3 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-medium text-blue-800">
+            {locale === "th"
+              ? "ตรวจสอบรายการที่สแกนด้านล่าง แก้ไขจำนวนหรือลบรายการได้ แล้วกดถัดไป"
+              : "Review the scanned items below, adjust quantities if needed, then continue."}
+          </div>
+        )}
+
         {error && (
-          <div className="tp-alert tp-alert-error mb-3" role="alert">
+          <div
+            className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+            role="alert"
+          >
             {error}
           </div>
         )}
@@ -271,52 +272,34 @@ function ItemsPageContent() {
         {!details ? (
           <MascotLoading fullScreen={false} />
         ) : displayedItems.length === 0 ? (
-          <div
-            className="tp-slip tp-tear-bot tp-center"
-            style={{
-              padding: "28px 20px",
-              filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-            }}
-          >
-            <p className="body" style={{ margin: "0 0 12px" }}>
-              {t("items.noItemsYet")}
+          <div className="rounded-2xl border border-slate-200 bg-white px-5 py-8 text-center shadow-2xs">
+            <p className="m-0 text-sm font-medium text-slate-700">{t("items.noItemsYet")}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {locale === "th"
+                ? "เพิ่มรายการด้านล่าง หรือสแกนใบเสร็จเพื่อดึงรายการอัตโนมัติ"
+                : "Add items below or scan a receipt to import them automatically."}
             </p>
             <Link
               href={`/bills/${billId}/ocr`}
-              className="tp-btn inline-flex no-underline"
-              style={{
-                minHeight: "44px",
-                padding: "0 18px",
-                fontSize: "14px",
-                gap: "8px",
-              }}
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 no-underline transition-colors hover:bg-slate-50"
             >
-              <ScanLine size={16} />
-              {t("newBill.scanReceipt")}
+              <ScanLine size={16} className="text-blue-600" />
+              <span>{t("newBill.scanReceipt")}</span>
             </Link>
           </div>
         ) : (
-          <ul className="m-0 grid list-none gap-3 p-0">
+          <ul className="m-0 grid list-none gap-2 p-0">
             {displayedItems.map((item) => (
               <li key={item.id}>
-                <article
-                  className="tp-slip tp-tear-bot w-full"
-                  style={{
-                    padding: "12px 14px",
-                    filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-                  }}
-                >
+                <article className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-2xs">
                   <div className="flex items-center gap-3">
                     <div className="min-w-0 flex-1">
-                      <div
-                        className="truncate font-bold"
-                        style={{ fontSize: "15px", lineHeight: 1.3 }}
-                      >
+                      <div className="truncate text-sm font-semibold text-slate-900">
                         {item.name}
                       </div>
-                      <div className="tp-soft" style={{ fontSize: "12px" }}>
+                      <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
                         {money(item.unit_price)} ·{" "}
-                        <span className="tp-num font-bold text-[var(--ink)]">
+                        <span className="font-semibold text-slate-900">
                           {money(item.quantity * item.unit_price)}
                         </span>
                       </div>
@@ -325,31 +308,28 @@ function ItemsPageContent() {
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
-                        className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                        className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100"
                         onClick={() =>
                           changeQuantity(item, Math.max(1, item.quantity - 1))
                         }
                         aria-label="decrease"
                       >
-                        <Minus size={15} />
+                        <Minus size={14} />
                       </button>
-                      <span
-                        className="tp-num min-w-6 text-center"
-                        style={{ fontSize: "14px" }}
-                      >
+                      <span className="min-w-6 text-center text-sm font-semibold tabular-nums text-slate-900">
                         {item.quantity}
                       </span>
                       <button
                         type="button"
-                        className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                        className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100"
                         onClick={() => changeQuantity(item, item.quantity + 1)}
                         aria-label="increase"
                       >
-                        <Plus size={15} />
+                        <Plus size={14} />
                       </button>
                       <button
                         type="button"
-                        className="grid h-8 w-8 place-items-center border-2 border-[var(--ink)] bg-[var(--paper)] cursor-pointer text-red-600"
+                        className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                         onClick={() => void remove(item)}
                         aria-label={t("items.deleteItem")}
                       >
@@ -362,17 +342,19 @@ function ItemsPageContent() {
             ))}
           </ul>
         )}
-      </div>
+      </main>
 
       <AddItemBar
         name={form.name}
         quantity={form.quantity}
         price={form.price}
         saving={saving}
+        canContinue={canFinish}
         onName={(name) => setForm((current) => ({ ...current, name }))}
         onQuantity={(quantity) => setForm((current) => ({ ...current, quantity }))}
         onPrice={(price) => setForm((current) => ({ ...current, price }))}
         onSubmit={addItem}
+        onContinue={() => void finishItems()}
       />
     </>
   );

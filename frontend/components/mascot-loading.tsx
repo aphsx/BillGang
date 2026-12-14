@@ -1,47 +1,41 @@
 "use client";
 
 import React from "react";
+import { Loader2 } from "lucide-react";
 
 interface MascotLoadingProps {
   /** Full screen viewport height or fit within container */
   fullScreen?: boolean;
-  /** Custom mascot clip: defaults to tp-clip-scanning-items or tp-clip-calculating */
+  /** Kept for backward compatibility with existing callers */
   clip?: string;
   className?: string;
 }
 
 export function MascotLoading({
   fullScreen = true,
-  clip = "tp-clip-scanning-items",
   className = "",
 }: MascotLoadingProps) {
   if (fullScreen) {
     return (
       <div
-        className={`tp-desk flex min-h-[100dvh] w-full flex-col items-center justify-center gap-4 px-4 ${className}`}
+        className={`flex min-h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-slate-50 px-4 ${className}`}
         role="status"
         aria-live="polite"
       >
-        <div
-          className={`tp-sprite ${clip}`}
-          role="img"
-          aria-label="Loading..."
-        />
+        <Loader2 className="h-7 w-7 animate-spin text-blue-600" aria-hidden="true" />
+        <span className="text-sm font-medium text-slate-500">Loading…</span>
       </div>
     );
   }
 
   return (
     <div
-      className={`grid min-h-48 w-full place-items-center py-8 ${className}`}
+      className={`flex min-h-40 w-full flex-col items-center justify-center gap-2.5 py-10 ${className}`}
       role="status"
       aria-live="polite"
     >
-      <div
-        className={`tp-sprite ${clip}`}
-        role="img"
-        aria-label="Loading..."
-      />
+      <Loader2 className="h-6 w-6 animate-spin text-blue-600" aria-hidden="true" />
+      <span className="text-sm text-slate-500">Loading…</span>
     </div>
   );
 }

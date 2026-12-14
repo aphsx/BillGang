@@ -11,6 +11,7 @@ import {
   type SetStateAction,
 } from "react";
 import { usePathname } from "next/navigation";
+import { ArrowLeft, Check, Plus, QrCode, Receipt } from "lucide-react";
 import { Protected, useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { shortName } from "@/components/ui";
@@ -31,7 +32,7 @@ export function useHomeTab() {
 
 const SummaryViewOnlyContext = createContext<Dispatch<SetStateAction<boolean>> | null>(null);
 
-/** Summary page marks shared / non-member viewers so the shell skips assign back-nav. */
+/** Summary page marks shared / non-member viewers so the shell skips assign back-nav and stepper. */
 export function SummaryViewOnly({ active }: { active: boolean }) {
   const setViewOnly = useContext(SummaryViewOnlyContext);
   useLayoutEffect(() => {
@@ -42,7 +43,7 @@ export function SummaryViewOnly({ active }: { active: boolean }) {
   return null;
 }
 
-/** Mount page-specific printer-bar actions (e.g. Items "Done") without replacing the bar. */
+/** Mount page-specific header actions without replacing the header. */
 export function HeaderActions({ children }: { children: ReactNode }) {
   const setActions = useContext(HeaderActionsContext);
   useLayoutEffect(() => {
@@ -53,23 +54,18 @@ export function HeaderActions({ children }: { children: ReactNode }) {
   return null;
 }
 
-const paperBtn = {
-  minHeight: "32px",
-  padding: "0 10px",
-  fontSize: "12px",
-  boxShadow: "none",
-} as const;
-
-const backLinkStyle = {
-  color: "var(--on-slot)",
-  fontFamily: "var(--font-mono)",
-  fontSize: "14px",
-  textDecoration: "none",
-} as const;
+type BillStep = "items" | "assign" | "summary";
 
 type Shell =
   | { kind: "home"; protect: true }
-  | { kind: "back"; href: string; protect: boolean; summary?: boolean };
+  | {
+      kind: "back";
+      href: string;
+      protect: boolean;
+      summary?: boolean;
+      billId?: string;
+      step?: BillStep;
+    };
 
 function resolveShell(pathname: string): Shell | null {
   if (pathname === "/") return { kind: "home", protect: true };
@@ -83,13 +79,22 @@ function resolveShell(pathname: string): Shell | null {
   if (!billMatch) return null;
   const billId = billMatch[1];
   const page = billMatch[2];
-  if (page === "ocr") return { kind: "back", href: `/bills/${billId}/items`, protect: true };
-  if (page === "items") return { kind: "back", href: "/", protect: true };
-  if (page === "assign") return { kind: "back", href: `/bills/${billId}/items`, protect: true };
-  if (page === "invite" || page === "paid") {
-    return { kind: "back", href: `/bills/${billId}/summary`, protect: true };
+  if (page === "ocr") return { kind: "back", href: `/bills/${billId}/items`, protect: true, billId };
+  if (page === "items") return { kind: "back", href: "/", protect: true, billId, step: "items" };
+  if (page === "assign") {
+    return { kind: "back", href: `/bills/${billId}/items`, protect: true, billId, step: "assign" };
   }
-  return { kind: "back", href: `/bills/${billId}/assign`, protect: false, summary: true };
+  if (page === "invite" || page === "paid") {
+    return { kind: "back", href: `/bills/${billId}/summary`, protect: true, billId };
+  }
+  return {
+    kind: "back",
+    href: `/bills/${billId}/assign`,
+    protect: false,
+    summary: true,
+    billId,
+    step: "summary",
+  };
 }
 
 function LangButton() {
@@ -98,8 +103,7 @@ function LangButton() {
     <button
       type="button"
       onClick={() => setLocale(locale === "th" ? "en" : "th")}
-      className="tp-btn tp-btn-paper"
-      style={paperBtn}
+      className="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
       title={locale === "th" ? "English" : "ไทย"}
     >
       {locale === "th" ? "EN" : "ไทย"}
@@ -114,27 +118,11 @@ function HomeProfileLink() {
   return (
     <Link
       href="/profile"
-      className="tp-btn tp-btn-paper"
+      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white pl-1 pr-2.5 text-xs font-medium text-slate-700 no-underline transition-colors hover:bg-slate-50"
       aria-label={t("profile.title")}
       title={user.display_name || t("profile.title")}
-      style={{
-        minHeight: "32px",
-        padding: "0 8px 0 4px",
-        gap: "6px",
-        fontSize: "12px",
-        boxShadow: "none",
-      }}
     >
-      <span
-        className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden font-bold"
-        style={{
-          border: "2px solid var(--ink)",
-          background: "var(--paper-shade)",
-          color: "var(--ink)",
-          fontSize: "11px",
-          lineHeight: 1,
-        }}
-      >
+      <span className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-50 text-[11px] font-semibold text-blue-700">
         {user.avatar_url ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
@@ -147,7 +135,7 @@ function HomeProfileLink() {
   );
 }
 
-function PrinterBar({
+function TopBar({
   left,
   actions,
 }: {
@@ -155,13 +143,10 @@ function PrinterBar({
   actions: ReactNode;
 }) {
   return (
-    <header className="tp-printer sticky top-0 z-40 w-full">
-      <div
-        className="tp-printer-in mx-auto w-full max-w-md"
-        style={{ padding: "12px 16px 14px", minHeight: 58 }}
-      >
+    <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+      <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between gap-3 px-4">
         {left}
-        <nav className="tp-nav" style={{ gap: "8px" }} aria-label="main">
+        <nav className="flex items-center gap-2" aria-label="main">
           <LangButton />
           {actions}
         </nav>
@@ -170,71 +155,125 @@ function PrinterBar({
   );
 }
 
-function ShellLeft({ shell }: { shell: Shell }) {
+function ShellLeft({ shell, viewOnly }: { shell: Shell; viewOnly: boolean }) {
   const { t } = useI18n();
 
   if (shell.kind === "home") {
     return (
-      <Link href="/" className="tp-brand" style={{ gap: "8px", color: "var(--on-slot)" }}>
-        <span
-          className="tp-sprite tp-clip-idle-wave"
-          style={{
-            ["--s" as string]: 0.4,
-            filter: "brightness(0) invert(1)",
-          }}
-          aria-hidden="true"
-        />
-        <span className="logo-word" style={{ fontSize: "18px" }}>
-          BILLGANG
+      <Link href="/" className="inline-flex items-center gap-2 text-slate-900 no-underline">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-600 text-white">
+          <Receipt size={17} strokeWidth={2.2} />
         </span>
+        <span className="text-base font-bold tracking-tight">BillGang</span>
       </Link>
     );
   }
 
+  const href = shell.summary && viewOnly ? "/" : shell.href;
   return (
-    <Link href={shell.href} className="tp-brand" style={backLinkStyle}>
-      ← {t("common.back")}
+    <Link
+      href={href}
+      className="inline-flex items-center gap-1.5 rounded-lg py-1 pr-2 text-sm font-medium text-slate-700 no-underline transition-colors hover:text-slate-900"
+    >
+      <ArrowLeft size={16} />
+      <span>{t("common.back")}</span>
     </Link>
+  );
+}
+
+function BillStepper({ billId, current }: { billId: string; current: BillStep }) {
+  const { locale } = useI18n();
+  const steps: { id: BillStep; label: string; href: string }[] = [
+    {
+      id: "items",
+      label: locale === "th" ? "รายการ" : "Items",
+      href: `/bills/${billId}/items`,
+    },
+    {
+      id: "assign",
+      label: locale === "th" ? "แบ่งคน" : "Assign",
+      href: `/bills/${billId}/assign`,
+    },
+    {
+      id: "summary",
+      label: locale === "th" ? "สรุปยอด" : "Summary",
+      href: `/bills/${billId}/summary`,
+    },
+  ];
+  const currentIndex = steps.findIndex((s) => s.id === current);
+
+  return (
+    <div className="sticky top-14 z-30 border-b border-slate-200 bg-white">
+      <nav
+        className="mx-auto grid w-full max-w-md grid-cols-3 gap-1 px-4 py-2"
+        aria-label="Bill workflow steps"
+      >
+        {steps.map((step, index) => {
+          const isCurrent = index === currentIndex;
+          const isDone = index < currentIndex;
+          return (
+            <Link
+              key={step.id}
+              href={step.href}
+              aria-current={isCurrent ? "step" : undefined}
+              className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold no-underline transition-colors ${
+                isCurrent
+                  ? "bg-blue-50 text-blue-700"
+                  : isDone
+                    ? "text-slate-700 hover:bg-slate-50"
+                    : "text-slate-400 hover:bg-slate-50 hover:text-slate-600"
+              }`}
+            >
+              <span
+                className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${
+                  isCurrent
+                    ? "bg-blue-600 text-white"
+                    : isDone
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {isDone ? <Check size={12} strokeWidth={2.5} /> : index + 1}
+              </span>
+              <span className="truncate">{step.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
 
 function HomeBillTabs() {
   const { t } = useI18n();
   const { tab, setTab } = useHomeTab();
-  const tabStyle = {
-    padding: "12px 10px",
-    fontWeight: 700,
-    fontSize: "14px",
-    lineHeight: 1.2,
-    filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-  } as const;
 
   return (
-    <div className="sticky z-30" style={{ top: 58 }}>
-      <div className="tp-desk px-4 pb-3 pt-4">
-        <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-3">
+    <div className="sticky top-14 z-30 bg-slate-50/95 backdrop-blur-xs">
+      <div className="mx-auto w-full max-w-md px-4 pb-2 pt-3">
+        <div className="grid grid-cols-2 rounded-xl bg-slate-200/75 p-1" role="tablist">
           <button
             type="button"
-            className={`tp-slip tp-tear-bot w-full cursor-pointer text-center ${
-              tab === "active" ? "" : "opacity-55"
+            role="tab"
+            aria-selected={tab === "active"}
+            className={`cursor-pointer rounded-lg py-2 text-sm font-semibold transition-all ${
+              tab === "active"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
-            style={{
-              ...tabStyle,
-              color: tab === "active" ? "var(--accent)" : "var(--ink-faded)",
-            }}
             onClick={() => setTab("active")}
           >
             {t("home.active")}
           </button>
           <button
             type="button"
-            className={`tp-slip tp-tear-bot w-full cursor-pointer text-center ${
-              tab === "settled" ? "" : "opacity-55"
+            role="tab"
+            aria-selected={tab === "settled"}
+            className={`cursor-pointer rounded-lg py-2 text-sm font-semibold transition-all ${
+              tab === "settled"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
-            style={{
-              ...tabStyle,
-              color: tab === "settled" ? "var(--accent)" : "var(--ink-faded)",
-            }}
             onClick={() => setTab("settled")}
           >
             {t("home.settled")}
@@ -245,20 +284,27 @@ function HomeBillTabs() {
   );
 }
 
-function CreateBillFab() {
-  const { t } = useI18n();
+function HomeBottomBar() {
+  const { t, locale } = useI18n();
   return (
-    <Link
-      href="/bills/new"
-      className="tp-btn fixed bottom-6 left-1/2 z-30 w-[min(100%-2rem,28rem)] -translate-x-1/2"
-      style={{
-        minHeight: "48px",
-        justifyContent: "center",
-        fontSize: "15px",
-      }}
-    >
-      {t("home.createNewBill")}
-    </Link>
+    <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-xs">
+      <div className="mx-auto flex w-full max-w-md items-center gap-2.5 px-4 py-3">
+        <Link
+          href="/join"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 no-underline transition-colors hover:bg-slate-50"
+        >
+          <QrCode size={16} />
+          <span>{locale === "th" ? "เข้าร่วม" : "Join"}</span>
+        </Link>
+        <Link
+          href="/bills/new"
+          className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white no-underline shadow-xs transition-colors hover:bg-blue-700"
+        >
+          <Plus size={17} strokeWidth={2.3} />
+          <span>{t("home.createNewBill")}</span>
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -268,12 +314,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const [actions, setActions] = useState<ReactNode>(null);
   const [homeTab, setHomeTab] = useState<HomeTab>("active");
   const [summaryViewOnly, setSummaryViewOnly] = useState(false);
-  void summaryViewOnly;
+
+  const showStepper =
+    shell?.kind === "back" && shell.billId && shell.step && !(shell.summary && summaryViewOnly);
 
   const framed = shell ? (
-    <div className="tp-desk min-h-screen">
-      <PrinterBar
-        left={<ShellLeft shell={shell} />}
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <TopBar
+        left={<ShellLeft shell={shell} viewOnly={summaryViewOnly} />}
         actions={
           <>
             {shell.kind === "home" ? <HomeProfileLink /> : null}
@@ -282,12 +330,15 @@ export function AppFrame({ children }: { children: ReactNode }) {
         }
       />
       {shell.kind === "home" ? <HomeBillTabs /> : null}
+      {showStepper && shell.billId && shell.step ? (
+        <BillStepper billId={shell.billId} current={shell.step} />
+      ) : null}
       {shell.protect ? (
         <Protected fallback={<MascotLoading fullScreen={false} />}>{children}</Protected>
       ) : (
         children
       )}
-      {shell.kind === "home" ? <CreateBillFab /> : null}
+      {shell.kind === "home" ? <HomeBottomBar /> : null}
     </div>
   ) : (
     children

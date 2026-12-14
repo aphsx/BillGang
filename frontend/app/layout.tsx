@@ -3,7 +3,6 @@ import { AuthProvider } from "@/lib/auth";
 import { I18nProvider } from "@/lib/i18n";
 import { AppFrame } from "@/components/app-frame";
 import "./globals.css";
-import "./thermal.css";
 
 export const metadata: Metadata = {
   title: "BillGang | Split bills together",
@@ -12,8 +11,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="th" data-theme="paper">
-      <body className="min-h-screen">
+    <html lang="th">
+      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
         <I18nProvider>
           <AuthProvider>
             <AppFrame>{children}</AppFrame>

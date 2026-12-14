@@ -1,14 +1,5 @@
 import type { Payment, Transfer } from "@/lib/types";
 
-/** Plain paper panel styling — used for breakdown and transfer panels */
-export const panelStyle = {
-  background: "var(--paper)",
-  color: "var(--ink)",
-  border: "none",
-  padding: "14px",
-  boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.12)",
-} as const;
-
 /** Find payment record matching a debt transfer */
 export function transferPayment(payments: Payment[], transfer: Transfer): Payment | undefined {
   return payments.find(

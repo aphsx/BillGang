@@ -141,18 +141,12 @@ function PaymentContent() {
         {qrData ? (
           <button
             type="button"
-            className="tp-btn tp-btn-paper"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             aria-label="Save QR code"
             title="Save QR code"
             onClick={() => downloadSvg("payment-qr", `billgang_qr_${amount.toFixed(2)}.svg`)}
-            style={{
-              minHeight: "32px",
-              minWidth: "32px",
-              padding: "0 8px",
-              boxShadow: "none",
-            }}
           >
-            <Download size={16} />
+            <Download size={15} />
           </button>
         ) : null}
       </HeaderActions>

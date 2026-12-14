@@ -34,18 +34,6 @@ type BillShareModalProps = {
   total: number;
 };
 
-const PAPER = "#fbfaf6";
-const PAPER_SHADE = "#efece4";
-const INK = "#23211e";
-const DESK = "#dedbd3";
-
-const panelStyle = {
-  background: PAPER,
-  color: INK,
-  padding: "14px",
-  boxShadow: "4px 5px 0 rgba(35, 33, 30, 0.12)",
-} as const;
-
 export function BillShareModal({
   isOpen,
   onClose,
@@ -169,7 +157,7 @@ export function BillShareModal({
     const prefix = isSlip
       ? `bill-${safeBillName}`
       : `billgang-story-${details.bill.id.slice(0, 6)}`;
-    return captureElementToOptimizedImage(node, prefix, PAPER);
+    return captureElementToOptimizedImage(node, prefix, "#ffffff");
   };
 
   const handleNativeShare = async () => {
@@ -217,80 +205,40 @@ export function BillShareModal({
     }
   };
 
-  const tabBtn = (active: boolean) =>
-    ({
-      minHeight: "34px",
-      padding: "0 12px",
-      fontSize: "12px",
-      gap: "6px",
-      border: "none",
-      boxShadow: "none",
-      background: active ? INK : "transparent",
-      color: active ? PAPER : INK,
-      cursor: "pointer",
-      fontWeight: 700,
-      display: "inline-flex",
-      alignItems: "center",
-    }) as const;
-
   return (
     <div
-      className="tp-desk fixed inset-0 z-50 flex items-end justify-center overscroll-contain sm:items-center sm:p-4"
-      style={{ background: "rgba(27, 26, 24, 0.55)" }}
+      className="fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-slate-900/50 backdrop-blur-[1px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        className="flex h-[92dvh] max-h-[92dvh] w-full max-w-md flex-col overflow-hidden sm:h-auto sm:max-h-[88vh]"
-        style={{
-          background: DESK,
-          boxShadow: "6px 8px 0 rgba(35, 33, 30, 0.2)",
-        }}
-      >
-        <div
-          className="mx-auto mt-2.5 h-1 w-9 shrink-0 sm:hidden"
-          style={{ background: "rgba(35, 33, 30, 0.25)" }}
-        />
+      <div className="flex h-[92dvh] max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl bg-slate-100 shadow-2xl sm:h-auto sm:max-h-[88vh] sm:rounded-2xl">
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-slate-300 sm:hidden" />
 
-        <div
-          className="flex shrink-0 items-center justify-between px-4 py-3 sm:px-5"
-          style={{ background: PAPER, boxShadow: "0 2px 0 rgba(35, 33, 30, 0.08)" }}
-        >
-          <h2 className="m-0 font-bold" style={{ fontSize: "15px", color: INK }}>
-            {t("share.modalTitle")}
-          </h2>
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
+          <h2 className="m-0 text-sm font-bold text-slate-900">{t("share.modalTitle")}</h2>
           <button
             type="button"
-            className="tp-btn tp-btn-paper cursor-pointer"
+            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             onClick={onClose}
             aria-label={t("common.close")}
-            style={{
-              minHeight: "36px",
-              minWidth: "36px",
-              padding: 0,
-              justifyContent: "center",
-              boxShadow: "none",
-            }}
           >
             <X size={16} />
           </button>
         </div>
 
-        <div
-          className="flex shrink-0 items-center justify-between gap-2 px-4 py-2.5 sm:px-5"
-          style={{ background: PAPER }}
-        >
-          <div
-            className="inline-flex items-center p-0.5"
-            style={{ background: PAPER_SHADE }}
-          >
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 sm:px-5">
+          <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5">
             <button
               type="button"
               onClick={() => setFormat("slip")}
-              style={tabBtn(format === "slip")}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all ${
+                format === "slip"
+                  ? "bg-white text-slate-900 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
               <Receipt size={13} />
               แชร์เข้าแชท
@@ -298,7 +246,11 @@ export function BillShareModal({
             <button
               type="button"
               onClick={() => setFormat("story")}
-              style={tabBtn(format === "story")}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all ${
+                format === "story"
+                  ? "bg-white text-slate-900 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
               <Smartphone size={13} />
               สตอรี่ IG
@@ -348,10 +300,7 @@ export function BillShareModal({
           </div>
 
           {toastMessage && (
-            <div
-              className="my-2 inline-flex shrink-0 items-center gap-1.5 px-3.5 py-1 text-xs font-bold"
-              style={{ background: INK, color: PAPER }}
-            >
+            <div className="my-2 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1 text-xs font-semibold text-white">
               <Check size={13} />
               {toastMessage}
             </div>
@@ -359,28 +308,17 @@ export function BillShareModal({
         </div>
 
         <div
-          className="shrink-0 px-4 py-3 sm:px-5"
-          style={{
-            ...panelStyle,
-            paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
-            boxShadow: "0 -3px 0 rgba(35, 33, 30, 0.08)",
-          }}
+          className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-5"
+          style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
         >
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={generating}
               onClick={() => void handleNativeShare()}
-              className="tp-btn flex-1 cursor-pointer"
-              style={{
-                minHeight: "44px",
-                justifyContent: "center",
-                fontSize: "13px",
-                gap: "8px",
-                opacity: generating ? 0.5 : 1,
-              }}
+              className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
             >
-              <Share2 size={15} />
+              <Share2 size={14} />
               <span>{generating ? t("share.downloading") : t("summary.shareBill")}</span>
             </button>
 
@@ -389,17 +327,9 @@ export function BillShareModal({
               disabled={generating}
               onClick={() => void handleDownloadImage()}
               title={t("paid.saveQr")}
-              className="tp-btn tp-btn-paper cursor-pointer"
-              style={{
-                minHeight: "44px",
-                padding: "0 12px",
-                fontSize: "12px",
-                gap: "6px",
-                boxShadow: "none",
-                opacity: generating ? 0.5 : 1,
-              }}
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
-              <Download size={15} />
+              <Download size={14} />
               <span>{t("common.save")}</span>
             </button>
 
@@ -408,17 +338,9 @@ export function BillShareModal({
               disabled={generating}
               onClick={() => void handleCopyText()}
               title={t("share.copySummaryText")}
-              className="tp-btn tp-btn-paper cursor-pointer"
-              style={{
-                minHeight: "44px",
-                padding: "0 12px",
-                fontSize: "12px",
-                gap: "6px",
-                boxShadow: "none",
-                opacity: generating ? 0.5 : 1,
-              }}
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
-              {copiedText ? <Check size={15} /> : <Copy size={15} />}
+              {copiedText ? <Check size={14} /> : <Copy size={14} />}
               <span>{copiedText ? t("common.copied") : t("common.copy")}</span>
             </button>
 
@@ -429,16 +351,9 @@ export function BillShareModal({
                 router.push("/");
               }}
               title={locale === "th" ? "เสร็จสิ้น" : "Done"}
-              className="tp-btn tp-btn-paper cursor-pointer"
-              style={{
-                minHeight: "44px",
-                padding: "0 14px",
-                fontSize: "13px",
-                gap: "6px",
-                boxShadow: "none",
-              }}
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <Check size={15} />
+              <Check size={14} />
               <span>{locale === "th" ? "เสร็จสิ้น" : "Done"}</span>
             </button>
           </div>

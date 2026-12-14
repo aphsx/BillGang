@@ -70,166 +70,131 @@ function ProfileContent() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center px-4 py-6 pb-10">
-        <section
-          className="tp-slip tp-tear-top tp-tear-bot tp-receipt w-full"
-          style={{
-            padding: "28px 22px 22px",
-            filter: "drop-shadow(4px 5px 0 rgba(35, 33, 30, 0.12))",
-          }}
-        >
-          <div className="receipt-title tp-center" style={{ fontSize: "18px" }}>
-            {t("profile.title").toUpperCase()}
+    <main className="mx-auto flex w-full max-w-md flex-col px-4 py-6 pb-10">
+      <section className="w-full rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+        <div className="mb-5 text-center">
+          <div className="flex justify-center">
+            <Avatar size="large" user={user || undefined} />
           </div>
-          <div className="tp-center tp-faded" style={{ fontSize: "12px", marginTop: "2px" }}>
-            {t("profile.yourProfile")}
+          <h1 className="mt-3 text-lg font-bold text-slate-900">
+            {user?.display_name || "—"}
+          </h1>
+          {user?.email && !user.email.endsWith("@billgang.local") ? (
+            <p className="mt-0.5 truncate text-xs text-slate-500">{user.email}</p>
+          ) : null}
+        </div>
+
+        {error && (
+          <div
+            className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+            role="alert"
+          >
+            {error}
           </div>
+        )}
+        {message && (
+          <div
+            className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700"
+            role="status"
+          >
+            {message}
+          </div>
+        )}
 
-          <hr className="tp-dash" style={{ margin: "14px 0 16px" }} />
+        {!editing ? (
+          <>
+            <dl className="m-0 mb-5 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50/75 px-3.5">
+              <div className="flex items-center justify-between gap-3 py-3 text-sm">
+                <dt className="text-slate-500">{t("profile.displayName")}</dt>
+                <dd className="m-0 font-medium text-slate-900">{user?.display_name || "—"}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3 text-sm">
+                <dt className="text-slate-500">{t("profile.promptpayNumber")}</dt>
+                <dd className="m-0 font-medium tabular-nums text-slate-900">
+                  {user?.promptpay_number || "—"}
+                </dd>
+              </div>
+            </dl>
 
-          <div className="tp-center mb-4">
-            <div className="flex justify-center">
-              <Avatar size="large" user={user || undefined} />
-            </div>
-            <p
-              className="font-bold mt-3"
-              style={{ fontSize: "16px", margin: "12px 0 0" }}
+            <button
+              type="button"
+              className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+              onClick={startEdit}
             >
-              {user?.display_name || "—"}
-            </p>
-            {user?.email && !user.email.endsWith("@billgang.local") ? (
-              <p className="tp-soft truncate" style={{ fontSize: "13px", margin: "4px 0 0" }}>
-                {user.email}
-              </p>
-            ) : null}
-          </div>
-
-          <hr className="tp-dash" style={{ margin: "0 0 16px" }} />
-
-          {error && (
-            <div className="tp-alert tp-alert-error mb-4" role="alert">
-              {error}
+              {t("common.edit")}
+            </button>
+          </>
+        ) : (
+          <form onSubmit={submit} className="grid gap-4">
+            <div>
+              <label
+                htmlFor="name"
+                className="mb-1.5 block text-xs font-semibold text-slate-700"
+              >
+                {t("profile.displayName")}
+              </label>
+              <input
+                id="name"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
             </div>
-          )}
-          {message && (
-            <div className="tp-alert mb-4" role="status">
-              {message}
+
+            <div>
+              <label
+                htmlFor="promptpay"
+                className="mb-1.5 block text-xs font-semibold text-slate-700"
+              >
+                {t("profile.promptpayNumber")}
+              </label>
+              <input
+                id="promptpay"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                value={promptpay}
+                onChange={(e) => setPromptpay(e.target.value)}
+                placeholder={t("profile.promptpayPlaceholder")}
+              />
             </div>
-          )}
 
-          {!editing ? (
-            <>
-              <div className="flex flex-col gap-3 mb-4">
-                <div className="tp-line">
-                  <span className="tp-faded">{t("profile.displayName")}</span>
-                  <span>{user?.display_name || "—"}</span>
-                </div>
-                <div className="tp-line">
-                  <span className="tp-faded">{t("profile.promptpayNumber")}</span>
-                  <span>{user?.promptpay_number || "—"}</span>
-                </div>
-              </div>
+            <div>
+              <label
+                htmlFor="avatar"
+                className="mb-1.5 block text-xs font-semibold text-slate-700"
+              >
+                {t("profile.avatarImage")}
+              </label>
+              <input
+                id="avatar"
+                className="block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-200/80 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-200"
+                type="file"
+                accept="image/*"
+                onChange={(e) => setAvatar(e.target.files?.[0] || null)}
+              />
+            </div>
 
+            <div className="mt-1 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                className="tp-btn w-full"
-                style={{
-                  minHeight: "48px",
-                  justifyContent: "center",
-                  fontSize: "15px",
-                }}
-                onClick={startEdit}
-              >
-                {t("common.edit")}
-              </button>
-            </>
-          ) : (
-            <form onSubmit={submit} className="flex flex-col gap-4">
-              <div>
-                <label
-                  htmlFor="name"
-                  className="label block tp-faded"
-                  style={{ fontSize: "12px", marginBottom: "6px" }}
-                >
-                  {t("profile.displayName")}
-                </label>
-                <input
-                  id="name"
-                  className="tp-input"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="promptpay"
-                  className="label block tp-faded"
-                  style={{ fontSize: "12px", marginBottom: "6px" }}
-                >
-                  {t("profile.promptpayNumber")}
-                </label>
-                <input
-                  id="promptpay"
-                  className="tp-input"
-                  value={promptpay}
-                  onChange={(e) => setPromptpay(e.target.value)}
-                  placeholder={t("profile.promptpayPlaceholder")}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="avatar"
-                  className="label block tp-faded"
-                  style={{ fontSize: "12px", marginBottom: "6px" }}
-                >
-                  {t("profile.avatarImage")}
-                </label>
-                <input
-                  id="avatar"
-                  className="tp-input"
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setAvatar(e.target.files?.[0] || null)}
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="tp-btn w-full"
+                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 disabled={saving}
-                style={{
-                  minHeight: "48px",
-                  justifyContent: "center",
-                  fontSize: "15px",
-                  marginTop: "4px",
-                }}
-              >
-                {saving ? t("common.saving") : t("profile.saveProfile")}
-              </button>
-
-              <button
-                type="button"
-                className="tp-btn tp-btn-paper w-full"
-                disabled={saving}
-                style={{
-                  minHeight: "44px",
-                  justifyContent: "center",
-                  fontSize: "14px",
-                  border: "2px solid var(--ink)",
-                  boxShadow: "none",
-                }}
                 onClick={cancelEdit}
               >
                 {t("common.cancel")}
               </button>
-            </form>
-          )}
-
-        </section>
-    </div>
+              <button
+                type="submit"
+                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                disabled={saving}
+              >
+                {saving ? t("common.saving") : t("profile.saveProfile")}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+    </main>
   );
 }
 
