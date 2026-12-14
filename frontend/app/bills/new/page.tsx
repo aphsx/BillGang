@@ -11,11 +11,6 @@ function NewBillPageContent() {
     <main className="mx-auto flex w-full max-w-md flex-col px-4 py-6">
       <div className="mb-5">
         <h1 className="m-0 text-xl font-bold text-slate-900">{t("newBill.header")}</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {locale === "th"
-            ? "เลือกวิธีสร้างบิล จากนั้นแบ่งรายการและดูยอดที่ต้องโอนได้ทันที"
-            : "Choose how to start your bill. You can add or edit items anytime."}
-        </p>
       </div>
 
       <div className="grid gap-3">
@@ -59,38 +54,6 @@ function NewBillPageContent() {
           </span>
           <ChevronRight size={18} className="shrink-0 text-slate-400 group-hover:text-slate-600" />
         </Link>
-      </div>
-
-      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
-        <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-          {locale === "th" ? "ขั้นตอนการหารบิล" : "How it works"}
-        </div>
-        <ol className="m-0 mt-2.5 grid list-none gap-2 p-0 text-sm text-slate-600">
-          <li className="flex items-center gap-2.5">
-            <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
-              1
-            </span>
-            <span>
-              {locale === "th" ? "เพิ่มหรือสแกนรายการอาหารและราคา" : "Scan or enter your receipt items"}
-            </span>
-          </li>
-          <li className="flex items-center gap-2.5">
-            <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
-              2
-            </span>
-            <span>
-              {locale === "th" ? "เลือกคนจ่ายและแตะเลือกรายการของแต่ละคน" : "Pick who paid and tap who had what"}
-            </span>
-          </li>
-          <li className="flex items-center gap-2.5">
-            <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
-              3
-            </span>
-            <span>
-              {locale === "th" ? "ดูยอดสรุปและแชร์พร้อมเพย์ให้เพื่อนโอน" : "View totals and share PromptPay to settle up"}
-            </span>
-          </li>
-        </ol>
       </div>
     </main>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronDown, ChevronRight, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronRight, Minus, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { api, money } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -472,6 +472,38 @@ function AssignContent() {
     persistItemAssignments(item.id, next);
   }
 
+  function toggleSplitAllItem(item: BillItem) {
+    if (!details || orderedMembers.length === 0) return;
+    const memberIds = orderedMembers.map((member) => member.user_id);
+    const current = draftAllocationsRef.current[item.id] || draftAllocations[item.id] || itemAllocation(item, memberIds);
+    const allAssigned = memberIds.every((id) => (current[id] || 0) > 0);
+    const next: Record<string, number> = {};
+    for (const id of memberIds) {
+      next[id] = allAssigned ? 0 : item.quantity;
+    }
+    setError("");
+    draftAllocationsRef.current = { ...draftAllocationsRef.current, [item.id]: next };
+    setDraftAllocations((currentAllocations) => ({ ...currentAllocations, [item.id]: next }));
+    persistItemAssignments(item.id, next);
+  }
+
+  function splitAllItemsEvenly() {
+    if (!details || orderedMembers.length === 0 || details.items.length === 0) return;
+    const memberIds = orderedMembers.map((member) => member.user_id);
+    const nextDrafts = { ...draftAllocationsRef.current };
+    for (const item of details.items) {
+      const next: Record<string, number> = {};
+      for (const id of memberIds) {
+        next[id] = item.quantity;
+      }
+      nextDrafts[item.id] = next;
+      persistItemAssignments(item.id, next);
+    }
+    setError("");
+    draftAllocationsRef.current = nextDrafts;
+    setDraftAllocations(nextDrafts);
+  }
+
   function continueToSummary() {
     if (!details || savingBill) return;
     const currentDrafts = splitItem
@@ -716,8 +748,8 @@ function AssignContent() {
 
         {/* Items list */}
         <section className="mb-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <div>
+          <div className="mb-3 flex items-start justify-between gap-2">
+            <div className="min-w-0">
               <div className="text-xs font-semibold text-slate-700">
                 {selectedMember
                   ? locale === "th"
@@ -735,9 +767,20 @@ function AssignContent() {
                     : "All items assigned"}
               </div>
             </div>
-            <span className="text-xs font-medium tabular-nums text-slate-400">
-              {details.items.length} {t("summary.items")}
-            </span>
+            {orderedMembers.length > 1 && details.items.length > 0 ? (
+              <button
+                type="button"
+                onClick={splitAllItemsEvenly}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              >
+                <Users size={12} />
+                <span>{locale === "th" ? "หารเท่ากันหมด" : "Split all evenly"}</span>
+              </button>
+            ) : (
+              <span className="text-xs font-medium tabular-nums text-slate-400">
+                {details.items.length} {t("summary.items")}
+              </span>
+            )}
           </div>
 
           <ul className="m-0 grid list-none gap-2 p-0">
@@ -750,14 +793,17 @@ function AssignContent() {
                 const assigned = assignedIdsForItem(item);
                 const selectedHasItem = Boolean(selectedUserId && assigned.has(selectedUserId));
                 const isUnassigned = assigned.size === 0;
+                const isSharedByAll =
+                  orderedMembers.length > 1 &&
+                  orderedMembers.every((member) => assigned.has(member.user_id));
                 const stackedUsers = details.members
                   .filter((member) => assigned.has(member.user_id))
                   .map((member) => member.user);
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className="flex items-stretch gap-1.5">
                     <button
                       type="button"
-                      className={`flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
+                      className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
                         selectedHasItem
                           ? "border-blue-500 bg-blue-50/70"
                           : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60"
@@ -810,6 +856,25 @@ function AssignContent() {
                         <ChevronRight size={16} className="shrink-0 text-slate-400" />
                       )}
                     </button>
+
+                    {orderedMembers.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => toggleSplitAllItem(item)}
+                        aria-pressed={isSharedByAll}
+                        title={locale === "th" ? "หารเมนูนี้ทุกคน" : "Split this item among everyone"}
+                        className={`flex shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border px-2.5 text-[11px] font-semibold transition-colors ${
+                          isSharedByAll
+                            ? "border-blue-500 bg-blue-600 text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                        }`}
+                      >
+                        <Users size={13} />
+                        <span className="mt-0.5 leading-none">
+                          {locale === "th" ? "ทุกคน" : "All"}
+                        </span>
+                      </button>
+                    )}
                   </li>
                 );
               })
