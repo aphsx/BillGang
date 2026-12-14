@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { Minus, Plus, ScanLine, Trash2 } from "lucide-react";
+import { Minus, Pencil, Plus, ScanLine, Trash2, X } from "lucide-react";
 import { api, money } from "@/lib/api";
 import { openBillAsMember } from "@/lib/bill-access";
 import { persistDraftItems } from "@/lib/bill-persist";
@@ -42,6 +42,8 @@ function ItemsPageContent() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(ocrState === "processing");
+  const [editingItem, setEditingItem] = useState<BillItem | null>(null);
+  const [editForm, setEditForm] = useState({ name: "", quantity: "1", price: "" });
 
   const load = useCallback(async () => {
     try {
@@ -218,6 +220,54 @@ function ItemsPageContent() {
       );
   }
 
+  function openEdit(item: BillItem) {
+    setEditingItem(item);
+    setEditForm({
+      name: item.name,
+      quantity: String(item.quantity),
+      price: String(item.unit_price),
+    });
+    setError("");
+  }
+
+  function saveEdit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!editingItem) return;
+    const trimmedName = editForm.name.trim();
+    const nextQty = Math.max(1, Math.round(Number(editForm.quantity) || 1));
+    const nextPrice = Number(editForm.price);
+    if (!trimmedName || !Number.isFinite(nextPrice)) {
+      setError(locale === "th" ? "กรอกชื่อรายการและราคาให้ถูกต้อง" : "Enter a valid item name and price");
+      return;
+    }
+
+    const target = editingItem;
+    const patch = { name: trimmedName, quantity: nextQty, unit_price: nextPrice };
+    setEditingItem(null);
+    setError("");
+
+    setDetails(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((row) => (row.id === target.id ? { ...row, ...patch } : row)),
+        },
+    );
+    if (target.id.startsWith("pending-")) {
+      setDraftItems((current) =>
+        current.map((row) => (row.id === target.id ? { ...row, ...patch } : row)),
+      );
+      return;
+    }
+    void api
+      .updateItem(billId, target.id, patch)
+      .then(load)
+      .catch((err) => {
+        void load();
+        setError(err instanceof Error ? err.message : "Could not update item");
+      });
+  }
+
   const displayedItems = [...(details?.items ?? []), ...draftItems];
   const subtotal = displayedItems.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
   const reviewingOcr = ocrState === "review";
@@ -329,6 +379,14 @@ function ItemsPageContent() {
                       </button>
                       <button
                         type="button"
+                        className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600"
+                        onClick={() => openEdit(item)}
+                        aria-label={t("common.edit")}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        type="button"
                         className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                         onClick={() => void remove(item)}
                         aria-label={t("items.deleteItem")}
@@ -356,6 +414,113 @@ function ItemsPageContent() {
         onSubmit={addItem}
         onContinue={() => void finishItems()}
       />
+
+      {editingItem && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-end bg-slate-900/40 px-4 pb-5 backdrop-blur-[1px] sm:place-items-center"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingItem(null);
+          }}
+        >
+          <form
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+            onSubmit={saveEdit}
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="m-0 text-base font-bold text-slate-900">
+                {locale === "th" ? "แก้ไขรายการ" : "Edit item"}
+              </h2>
+              <button
+                type="button"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label={t("common.close")}
+                onClick={() => setEditingItem(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="grid gap-3">
+              <div>
+                <label
+                  htmlFor="edit-item-name"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  {t("items.itemNamePlaceholder")}
+                </label>
+                <input
+                  id="edit-item-name"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                  autoFocus
+                  required
+                  value={editForm.name}
+                  onChange={(e) => setEditForm((current) => ({ ...current, name: e.target.value }))}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="edit-item-qty"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  >
+                    {locale === "th" ? "จำนวน" : "Quantity"}
+                  </label>
+                  <input
+                    id="edit-item-qty"
+                    type="number"
+                    min="1"
+                    required
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm tabular-nums text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                    value={editForm.quantity}
+                    onChange={(e) =>
+                      setEditForm((current) => ({ ...current, quantity: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="edit-item-price"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  >
+                    {t("items.price")}
+                  </label>
+                  <input
+                    id="edit-item-price"
+                    type="number"
+                    step=".01"
+                    required
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm tabular-nums text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                    value={editForm.price}
+                    onChange={(e) =>
+                      setEditForm((current) => ({ ...current, price: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                onClick={() => setEditingItem(null)}
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="submit"
+                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                {t("common.save")}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </>
   );
 }
