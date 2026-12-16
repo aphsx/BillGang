@@ -22,6 +22,7 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState("");
   const [markingPaid, setMarkingPaid] = useState(false);
+  const [joining, setJoining] = useState(false);
   const [confirmingTransfer, setConfirmingTransfer] = useState("");
   const [transferToConfirm, setTransferToConfirm] = useState<Transfer | null>(null);
   const [autoSettleAttempted, setAutoSettleAttempted] = useState(false);
@@ -152,6 +153,25 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
     [billId, load],
   );
 
+  const joinBill = useCallback(async () => {
+    setJoining(true);
+    setError("");
+    try {
+      const nextDetails = await api.joinBill(billId);
+      setDetails(nextDetails);
+      const [debt, paymentResult] = await Promise.all([
+        api.debts(billId),
+        api.payments(billId),
+      ]);
+      setDebts(debt);
+      setPayments(paymentResult.payments);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not join bill");
+    } finally {
+      setJoining(false);
+    }
+  }, [billId]);
+
   return {
     user,
     viewOnly,
@@ -160,6 +180,7 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
     payments,
     error,
     markingPaid,
+    joining,
     confirmingTransfer,
     transferToConfirm,
     setTransferToConfirm,
@@ -172,6 +193,7 @@ export function useBillSummary({ billId, publicView, authUser }: UseBillSummaryO
     persistSaving: persistJob?.status === "saving",
     load,
     markBillPaid,
+    joinBill,
     confirmLocalTransfer,
   };
 }

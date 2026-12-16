@@ -32,6 +32,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
     payments,
     error,
     markingPaid,
+    joining,
     confirmingTransfer,
     transferToConfirm,
     setTransferToConfirm,
@@ -44,6 +45,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
     persistSaving,
     load,
     markBillPaid,
+    joinBill,
     confirmLocalTransfer,
   } = useBillSummary({ billId, publicView, authUser });
 
@@ -101,6 +103,7 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
   );
   const unassignedCount = details.items.filter((item) => assignedQuantity(item) < item.quantity).length;
   const payerId = details.bill.paid_by || details.bill.created_by;
+  const isMember = Boolean(user && details.members.some((m) => m.user_id === user.id));
   const canMarkBillPaid =
     details.bill.status !== "settled" &&
     debts.transfers.length === 0 &&
@@ -170,6 +173,25 @@ function SummaryContent({ publicView }: { publicView: boolean }) {
           <div className="mb-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm font-semibold text-emerald-800">
             <CheckCircle2 size={18} className="shrink-0 text-emerald-600" />
             <span>{t("summary.allSettled")}</span>
+          </div>
+        )}
+
+        {!viewOnly && user && !isMember && (
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-medium text-blue-900">
+            <span>
+              {locale === "th"
+                ? "คุณกำลังดูบิลผ่านลิงก์ (ยังไม่ได้เข้าร่วมบิล)"
+                : "Viewing via link (not in this bill yet)"}
+            </span>
+            <button
+              type="button"
+              disabled={joining}
+              onClick={() => void joinBill()}
+              data-testid="join-bill-button"
+              className="shrink-0 cursor-pointer rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+            >
+              {joining ? t("join.joining") : t("join.joinButton")}
+            </button>
           </div>
         )}
 

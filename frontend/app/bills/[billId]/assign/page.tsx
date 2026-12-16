@@ -56,6 +56,7 @@ function AssignContent() {
   const [allocation, setAllocation] = useState<Record<string, number>>({});
   const [draftAllocations, setDraftAllocations] = useState<Record<string, Record<string, number>>>({});
   const [savingBill, setSavingBill] = useState(false);
+  const [joiningSelf, setJoiningSelf] = useState(false);
   const pendingCreatesRef = useRef<Map<string, PendingCreate>>(new Map());
   const detailsRef = useRef<BillDetails | null>(null);
   const draftAllocationsRef = useRef<Record<string, Record<string, number>>>({});
@@ -613,6 +614,25 @@ function AssignContent() {
     router.push(`/bills/${billId}/summary`);
   }
 
+  const isCurrentUserMember = Boolean(
+    user && details?.members.some((member) => member.user_id === user.id),
+  );
+
+  async function joinSelf() {
+    if (!user || joiningSelf) return;
+    setJoiningSelf(true);
+    setError("");
+    try {
+      const nextDetails = await api.joinBill(billId);
+      applyDetails(nextDetails, "sync-remote-assigns");
+      setSelectedUserId(user.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    } finally {
+      setJoiningSelf(false);
+    }
+  }
+
   const total = useMemo(
     () => details?.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0) || 0,
     [details],
@@ -808,6 +828,17 @@ function AssignContent() {
               <Plus size={14} />
               <span>{locale === "th" ? "เพิ่มคน" : "Add"}</span>
             </button>
+            {user && !isCurrentUserMember && (
+              <button
+                type="button"
+                disabled={joiningSelf}
+                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-blue-600 bg-white px-3 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-60"
+                data-testid="join-bill"
+                onClick={() => void joinSelf()}
+              >
+                <span>{joiningSelf ? t("join.joining") : t("join.joinButton")}</span>
+              </button>
+            )}
           </div>
         </section>
 

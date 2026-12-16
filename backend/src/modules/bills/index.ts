@@ -403,10 +403,13 @@ export const BillModule = new Elysia({ prefix: "/bills" })
 
   .post(
     "/join/:code",
-    async ({ params, set }) => {
+    async ({ params, userid, set }) => {
+      if (!userid) {
+        set.status = 401;
+        return { message: "Unauthorized" };
+      }
       try {
-        // Invite codes open the shared summary — they do not add members.
-        return await BillService.resolveInviteCode(params.code);
+        return await BillService.joinByCode(userid, params.code);
       } catch (err: any) {
         return handleError(err, set);
       }
@@ -422,7 +425,6 @@ export const BillModule = new Elysia({ prefix: "/bills" })
         return { message: "Unauthorized" };
       }
       try {
-        // No auto-join: only existing members (creator / manual guests) can load.
         return await BillService.joinBill(userid, params.id);
       } catch (err: any) {
         return handleError(err, set);

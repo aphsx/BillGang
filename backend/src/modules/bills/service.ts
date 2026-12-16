@@ -541,35 +541,34 @@ export class BillService {
     return { invite_code: bill.invite_code, deep_link: deepLink };
   }
 
-  /** Resolve invite code → bill id for share links (does not add members). */
-  static async resolveInviteCode(code: string) {
+  /** Explicit manual join by invite code — only called when a user submits/clicks Join. */
+  static async joinByCode(userid: string, code: string) {
     const bill = await prisma.bills.findUnique({
       where: { invite_code: code.toUpperCase() },
       select: { id: true },
     });
     if (!bill) throw new Error("NOT_FOUND");
+    await this.joinBill(userid, bill.id);
     return { bill_id: bill.id };
   }
 
-  /**
-   * @deprecated Membership join removed — creator adds people manually.
-   * Kept for old clients: only returns the bill if already a member.
-   */
-  static async joinByCode(userid: string, code: string) {
-    const bill = await prisma.bills.findUnique({
-      where: { invite_code: code.toUpperCase() },
-    });
-    if (!bill) throw new Error("NOT_FOUND");
-    return this.joinBill(userid, bill.id);
-  }
-
-  /**
-   * @deprecated No longer auto-adds members when opening a shared link.
-   */
+  /** Explicit manual join — only called when a user clicks Join themselves. */
   static async joinBill(userid: string, billId: string) {
     const bill = await prisma.bills.findUnique({ where: { id: billId } });
     if (!bill) throw new Error("NOT_FOUND");
-    await this.assertMember(userid, billId);
+
+    const existing = await prisma.billMembers.findUnique({
+      where: { bill_id_user_id: { bill_id: billId, user_id: userid } },
+    });
+    if (!existing) {
+      const member = await prisma.billMembers.create({
+        data: { bill_id: billId, user_id: userid, role: "guest" },
+        include: { user: { select: memberUserSelect } },
+      });
+      broadcast(billId, { type: "member_added", member });
+      UserStatsService.onBillJoined(userid).catch(console.error);
+    }
+
     return this.getBill(userid, billId);
   }
 

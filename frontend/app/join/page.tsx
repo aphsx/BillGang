@@ -23,14 +23,12 @@ function JoinContent() {
   const [joining, setJoining] = useState(false);
   const [scanning, setScanning] = useState(false);
   const scannerRef = useRef<Html5Qrcode | null>(null);
-  const autoJoined = useRef(false);
 
   const joinByCode = useCallback(async (inviteCode: string) => {
     setError("");
     setJoining(true);
     try {
       const result = await api.join(inviteCode);
-      // Codes open the shared summary only — visitors are not added as members.
       router.push(`/bills/${result.bill_id}/summary`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
@@ -38,14 +36,11 @@ function JoinContent() {
     }
   }, [router, t]);
 
-  // Opened from shared invite link: /join?code=ABC12345
+  // Pre-fill code from ?code=ABC12345 without auto-joining.
   useEffect(() => {
     const fromQuery = extractCode(searchParams.get("code") || "");
-    if (!fromQuery || autoJoined.current) return;
-    autoJoined.current = true;
-    setCode(fromQuery);
-    void joinByCode(fromQuery);
-  }, [joinByCode, searchParams]);
+    if (fromQuery) setCode(fromQuery);
+  }, [searchParams]);
 
   useEffect(() => {
     if (!scanning) return;
